@@ -1815,7 +1815,7 @@ function jfabReclamp() {
 // diálogo. El estado real lo fija el propio cliente vía RPC segura.
 function mostrarAvisoGrabacion() {
     _jaimeAvisoActual = {
-        texto: 'Antes de tu próxima clase necesitamos tu permiso para grabar y prepararte el resumen. Solo se graba la voz del adiestrador.',
+        texto: 'Antes de tu próxima clase necesitamos tu permiso para grabar la clase y prepararte el resumen.',
         ctaLabel: 'Ver permiso',
         ctaAccion: abrirModalGrabacion,
     };
