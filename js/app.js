@@ -6196,8 +6196,11 @@ async function stAlternarPodio() {
 }
 
 // ── carga de los datos que no vienen con la rutina ─────────
-async function cargarDatosStats(perroId) {
-    // Conductas. Aditivo: si falla, la tarjeta queda en su estado vacío.
+// Conductas en seguimiento + su último año de apuntes. Vive aparte de
+// cargarDatosStats porque el resumen de Mis citas también las necesita y
+// no tiene por qué cargar además el test de bienestar.
+async function cargarConductasPerro(perroId) {
+    // Aditivo: si falla, quien la use se queda en su estado vacío.
     try {
         const { data: segs, error } = await supabase
             .from('seguimientos_conducta')
@@ -6224,6 +6227,10 @@ async function cargarDatosStats(perroId) {
         console.error('[stats] conductas:', e);
         _condCache = null;
     }
+}
+
+async function cargarDatosStats(perroId) {
+    await cargarConductasPerro(perroId);
 
     // Test de bienestar. Misma RPC que ya usa la pestaña Salud.
     try {
@@ -7237,6 +7244,145 @@ async function confirmarReserva() {
 
 // ===================== Tab Mis citas =====================
 
+// ───────────────────────────────────────────────────────────
+// "Cómo empezamos esta clase" — 29/11/2026.
+//
+// Encabezado de Mis citas: en dos líneas, lo que se ha hecho DESDE LA
+// CLASE ANTERIOR hasta ahora. Entrenos hechos sobre los pedidos,
+// ejercicios activos en la rutina y apuntes de conducta por color.
+// Aparece a partir de la segunda clase (necesita una clase pasada para
+// tener desde dónde contar) y también cuando no hay próxima reservada:
+// el deber entre clases no depende de que ya hayan reservado.
+//
+// Todo se calcula en el front con lo que ya está cargado al arrancar
+// (_regsAnio, _progresoCache, _asignadoDesde, state.rutinaFilas). Lo
+// único que puede faltar son las conductas, que solo las carga la
+// pestaña de progreso: se piden una vez y se repinta la tira.
+// ───────────────────────────────────────────────────────────
+
+let _rcCondPedidas = false;
+
+// La clase más reciente que YA pasó. Vale 'realizada' y también
+// 'confirmada' con fecha pasada: si Charly no la marcó todavía, la clase
+// se dio igual y el resumen tiene que contar desde ahí.
+function rcUltimaClasePasada(ahora) {
+    return (state.citas || [])
+        .filter((c) => c.estado !== 'cancelada')
+        .filter((c) => _datetimeCita(c) < ahora)
+        .sort((a, b) => _compararCitasAsc(b, a))[0] || null;
+}
+
+// Objetivo del tramo = mínimo semanal × (días del tramo / 7), contando
+// solo desde que se asignó cada ejercicio. Mismo criterio que la tarjeta
+// "cuánto entrenáis" de Mi progreso, para que los dos números cuadren.
+function rcDatos(desdeMs) {
+    const ahora = Date.now();
+    const dias = Math.max(0, (ahora - desdeMs) / 86400000);
+
+    let hecho = 0;
+    let pedido = 0;
+    [..._progresoCache.values()]
+        .filter((r) => r.min_semanal != null && r.min_semanal > 0)
+        .forEach((r) => {
+            const id = r.ejercicio_asignado_id;
+            const inicio = _asignadoDesde.get(id);
+            const ventana = Number.isFinite(inicio)
+                ? Math.max(0, Math.min(dias, (ahora - inicio) / 86400000))
+                : dias;
+            pedido += Math.max(1, Math.round((r.min_semanal * ventana) / 7));
+            hecho += _regsAnio.reduce((a, x) => (
+                x.ejercicio_asignado_id === id && new Date(x.registrado_en).getTime() >= desdeMs ? a + 1 : a
+            ), 0);
+        });
+
+    const ejercicios = (state.rutinaFilas || [])
+        .filter((f) => (f.ejercicios?.categoria || 'ejercicio') === 'ejercicio').length;
+
+    const cond = { hay: false, verde: 0, amarillo: 0, rojo: 0, total: 0 };
+    if (_condCache && _condCache.segs.length > 0) {
+        cond.hay = true;
+        const d = new Date(desdeMs);
+        const corte = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+        _condCache.regs.forEach((r) => {
+            if (String(r.fecha) < corte) return;
+            if (cond[r.color] === undefined) return;
+            cond[r.color]++;
+            cond.total++;
+        });
+    }
+
+    return { dias: Math.round(dias), hecho, pedido, ejercicios, cond };
+}
+
+function rcFechaCorta(cita) {
+    const [y, m, d] = String(cita.fecha).split('-').map(Number);
+    if (!y || !m || !d) return '';
+    return `${d} ${SEG_MESES_C[m - 1]}`;
+}
+
+// Devuelve el HTML de la tira, o '' si no hay nada que contar.
+function rcTiraHTML(ahora) {
+    const ultima = rcUltimaClasePasada(ahora);
+    if (!ultima) return '';
+
+    const desdeMs = _datetimeCita(ultima).getTime();
+    const d = rcDatos(desdeMs);
+
+    const desde = ultima.numero_clase != null
+        ? `desde la clase ${ultima.numero_clase} · ${rcFechaCorta(ultima)}`
+        : `desde el ${rcFechaCorta(ultima)}`;
+
+    const items = [];
+
+    // Verde al llegar al objetivo, rojo por debajo de la mitad, ámbar en medio.
+    const pct = d.pedido > 0 ? Math.min(100, Math.round((d.hecho * 100) / d.pedido)) : null;
+    const nivel = pct == null ? '' : (pct >= 100 ? 'ok' : (pct < 50 ? 'flojo' : 'medio'));
+
+    if (d.pedido > 0) {
+        items.push(`<span class="rc__it"><b class="rc__n--${nivel}">${d.hecho}</b><small>/${d.pedido} entrenos</small></span>`);
+    } else if (d.hecho > 0) {
+        items.push(`<span class="rc__it"><b>${d.hecho}</b><small>entrenos</small></span>`);
+    }
+
+    if (d.ejercicios > 0) {
+        items.push(`<span class="rc__it"><b>${d.ejercicios}</b><small>${d.ejercicios === 1 ? 'ejercicio' : 'ejercicios'}</small></span>`);
+    }
+
+    if (d.cond.hay) {
+        const dots = d.cond.total > 0
+            ? `<span class="rc__dots"><i class="rc__dot rc__dot--v"></i>${d.cond.verde}<i class="rc__dot rc__dot--a"></i>${d.cond.amarillo}<i class="rc__dot rc__dot--r"></i>${d.cond.rojo}</span>`
+            : '';
+        items.push(`<span class="rc__it"><b>${d.cond.total}</b><small>${d.cond.total === 1 ? 'apunte' : 'apuntes'}</small>${dots}</span>`);
+    }
+
+    if (items.length === 0) return '';
+
+    const barra = pct != null
+        ? `<span class="rc__bar"><i class="rc__bar--${nivel}" style="width:${pct}%"></i></span>`
+        : '';
+
+    return `
+        <button type="button" class="rc" id="rc-tira" aria-label="Ver Mi progreso">
+            <span class="rc__tit"><span>Cómo empezamos esta clase</span><span class="rc__desde">${escapeHTML(desde)}</span></span>
+            <span class="rc__row">${items.join('<span class="rc__sep"></span>')}</span>
+            ${barra}
+        </button>`;
+}
+
+// Las conductas solo las carga la pestaña de progreso. Si el cliente
+// entra directo a Mis citas, se piden una vez y se repinta.
+function rcPedirConductas() {
+    if (_rcCondPedidas || _condCache) return;
+    const perroId = state.perroSeleccionadoId;
+    if (!perroId) return;
+    _rcCondPedidas = true;
+    cargarConductasPerro(perroId).then(() => {
+        const panel = document.getElementById('tab-mis-citas');
+        if (panel && !panel.hasAttribute('hidden')) renderTabMisCitas();
+    }).catch(() => {});
+}
+
+
 function renderTabMisCitas() {
     const cont = document.getElementById('mis-citas-content');
     if (!cont) return;
@@ -7280,6 +7426,10 @@ function renderTabMisCitas() {
     const [destacada, ...resto] = proximas;
     const html = [];
 
+    // Encabezado: cómo se llega a esta clase desde la anterior.
+    const tira = rcTiraHTML(ahora);
+    if (tira) html.push(tira);
+
     if (destacada) {
         html.push(`<h3 class="seccion-titulo">Próxima clase</h3>`);
         html.push(renderCitaDestacada(destacada, ahora));
@@ -7300,6 +7450,13 @@ function renderTabMisCitas() {
     }
 
     cont.innerHTML = html.join('');
+
+    // La tira lleva al detalle: Mi progreso.
+    document.getElementById('rc-tira')?.addEventListener('click', () => {
+        showTab('rutina');
+        cambiarRutinaModo('progreso');
+    });
+    rcPedirConductas();
 
     // Wire up botones cancelar
     cont.querySelectorAll('[data-cancelar-cita]').forEach((btn) => {
