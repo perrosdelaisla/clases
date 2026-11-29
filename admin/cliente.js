@@ -38,6 +38,7 @@ async function bootstrap() {
     bindMapsUbicacion();
     bindGrabacion();
     bindEstadoSelector();
+    bindVisorFoto();
     bindBackNavigation();
     instalarNavegacionSinPila();
 
@@ -210,13 +211,29 @@ function renderPerroCard(p) {
     const meta = [raza, edad].filter(Boolean).join(' · ') || 'Sin datos';
 
     // Miniatura circular: la inicial vive siempre de fondo; si hay foto_url la
-    // imagen la tapa. onerror la quita si falla → nunca queda imagen rota.
+    // imagen la tapa. onerror la quita si falla → nunca queda imagen rota
+    // (y de paso apaga el visor, para no abrir una foto que no carga).
+    //
+    // 29/11/2026 — Con foto, la miniatura se toca para verla en grande. Vive
+    // dentro del <a> de la tarjeta, así que el handler frena la navegación:
+    // tocar la foto abre el visor, tocar el resto sigue llevando a la ficha.
     const foto = (p.foto_url || '').trim();
     const inicial = escapeHTML((p.nombre || '').trim().charAt(0).toUpperCase() || '🐶');
-    const miniatura = `
+    const miniatura = foto ? `
+        <span class="perro-foto perro-foto--abrible" role="button" tabindex="0"
+              data-foto="${escapeHTML(foto)}" data-perro="${nombre}"
+              aria-label="Ver la foto de ${nombre} en grande">
+            <span class="perro-foto__ini" aria-hidden="true">${inicial}</span>
+            <img src="${escapeHTML(foto)}" alt="" loading="lazy"
+                 onerror="this.parentElement.classList.remove('perro-foto--abrible');this.remove()">
+            <span class="perro-foto__lupa" aria-hidden="true">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round">
+                    <circle cx="10.5" cy="10.5" r="6.5"/><line x1="15.5" y1="15.5" x2="21" y2="21"/>
+                </svg>
+            </span>
+        </span>` : `
         <span class="perro-foto" aria-hidden="true">
             <span class="perro-foto__ini">${inicial}</span>
-            ${foto ? `<img src="${escapeHTML(foto)}" alt="" loading="lazy" onerror="this.remove()">` : ''}
         </span>`;
 
     return `
@@ -571,6 +588,97 @@ async function guardarUbicacionMaps() {
     }
 }
 
+// ===================== Visor de la foto del perro =====================
+// 29/11/2026 — Antes la foto solo se veía en el círculo de 52 px. Ahora la
+// miniatura se toca y la foto se abre a pantalla casi completa, con el
+// nombre debajo. Se cierra con la X, tocando el fondo, con Esc y con el
+// back de Android (ver bindBackNavigation).
+
+function bindVisorFoto() {
+    const lista = document.getElementById('perros-lista');
+    if (lista) {
+        // Delegado: las tarjetas se repintan, los listeners no se pierden.
+        lista.addEventListener('click', (e) => {
+            const mini = e.target.closest('.perro-foto--abrible');
+            if (!mini) return;
+            // La miniatura vive dentro del <a>: sin esto, navega a la ficha.
+            e.preventDefault();
+            e.stopPropagation();
+            abrirVisorFoto(mini.dataset.foto, mini.dataset.perro);
+        });
+        lista.addEventListener('keydown', (e) => {
+            if (e.key !== 'Enter' && e.key !== ' ') return;
+            const mini = e.target.closest('.perro-foto--abrible');
+            if (!mini) return;
+            e.preventDefault();
+            e.stopPropagation();
+            abrirVisorFoto(mini.dataset.foto, mini.dataset.perro);
+        });
+    }
+
+    const visor = document.getElementById('visor-foto');
+    if (visor) {
+        visor.addEventListener('click', (e) => {
+            if (e.target.closest('[data-cerrar-visor]')) cerrarVisorFoto();
+        });
+    }
+
+    document.addEventListener('keydown', (e) => {
+        if (e.key !== 'Escape') return;
+        if (visorFotoAbierto()) cerrarVisorFoto();
+    });
+}
+
+function visorFotoAbierto() {
+    const v = document.getElementById('visor-foto');
+    return !!v && !v.hasAttribute('hidden');
+}
+
+function abrirVisorFoto(url, nombre) {
+    const visor = document.getElementById('visor-foto');
+    const img = document.getElementById('visor-foto-img');
+    if (!visor || !img || !url) return;
+
+    const yaAbierto = !visor.hasAttribute('hidden');
+
+    img.src = url;
+    img.alt = nombre ? `Foto de ${nombre}` : 'Foto del perro';
+    setText('visor-foto-nombre', nombre || '');
+
+    visor.removeAttribute('hidden');
+    visor.setAttribute('aria-hidden', 'false');
+    requestAnimationFrame(() => visor.classList.add('is-open'));
+    document.body.style.overflow = 'hidden';
+
+    const cerrar = visor.querySelector('.visor-foto__close');
+    if (cerrar) setTimeout(() => cerrar.focus(), 80);
+
+    // Back navigation: igual que el modal de invitar, pusheamos una entrada
+    // al abrir para que el back físico cierre el visor y no salga de la ficha.
+    if (!yaAbierto && !navegandoPorPopstate) {
+        history.pushState({ pdli: 'visor-foto' }, '');
+    }
+}
+
+function cerrarVisorFoto() {
+    const visor = document.getElementById('visor-foto');
+    if (!visor || visor.hasAttribute('hidden')) return;
+    visor.classList.remove('is-open');
+    document.body.style.overflow = '';
+    setTimeout(() => {
+        visor.setAttribute('hidden', '');
+        visor.setAttribute('aria-hidden', 'true');
+        // Suelta la imagen: si la foto es grande, no la deja en memoria.
+        const img = document.getElementById('visor-foto-img');
+        if (img) img.removeAttribute('src');
+    }, 250);
+    if (!navegandoPorPopstate) {
+        cierreUiPendiente = true;
+        history.back();
+    }
+}
+
+
 // ===================== Invitar a la app =====================
 
 function bindInvitarUI() {
@@ -638,8 +746,9 @@ function cerrarModalInvitar() {
 
 // ═══════════════════════════════════════════════════════════
 // BACK NAVIGATION — captura del botón atrás Android.
-// Cliente.html tiene una sola UI modal (invitar). El handler la cierra
-// si está abierta; si no, deja pasar el back natural → vuelve a la
+// Cliente.html tiene dos UIs flotantes: el visor de la foto del perro y
+// el modal de invitar. El handler cierra la que esté abierta; si no hay
+// ninguna, deja pasar el back natural → vuelve a la
 // lista de clientes del admin (index.html). No hay doble-tap aquí
 // porque cliente.html es pantalla intermedia, no home.
 // ═══════════════════════════════════════════════════════════
@@ -662,7 +771,15 @@ function bindBackNavigation() {
             return;
         }
 
-        // Prioridad 1: modal abierto → cerrar.
+        // Prioridad 1: visor de la foto abierto → cerrar.
+        if (visorFotoAbierto()) {
+            history.pushState({ pdli: 'anchor' }, '');
+            navegandoPorPopstate = true;
+            try { cerrarVisorFoto(); } finally { navegandoPorPopstate = false; }
+            return;
+        }
+
+        // Prioridad 2: modal abierto → cerrar.
         const m = document.getElementById('modal-invitar');
         if (m && !m.hasAttribute('hidden')) {
             history.pushState({ pdli: 'anchor' }, '');

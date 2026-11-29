@@ -5,7 +5,7 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
     <meta name="theme-color" content="#111111">
     <title>Cliente — Admin Perros de la Isla</title>
-    <link rel="stylesheet" href="./styles.css?v=57">
+    <link rel="stylesheet" href="./styles.css?v=58">
     <link rel="preload" as="image" href="../img/jaime.png" fetchpriority="high">
     <link rel="stylesheet" href="./jaime.css?v=11">
 </head>
@@ -215,9 +215,25 @@
         </div>
     </div>
 
+    <!-- Visor de la foto del perro: se abre al tocar la miniatura de la
+         lista. La X está fija arriba a la derecha, el fondo también cierra. -->
+    <div class="visor-foto" id="visor-foto" hidden aria-hidden="true">
+        <div class="visor-foto__overlay" data-cerrar-visor></div>
+        <button type="button" class="visor-foto__close" data-cerrar-visor aria-label="Cerrar la foto">
+            <svg viewBox="0 0 24 24" stroke="currentColor" fill="none" stroke-width="2" stroke-linecap="round" aria-hidden="true">
+                <line x1="6" y1="6" x2="18" y2="18"/>
+                <line x1="18" y1="6" x2="6" y2="18"/>
+            </svg>
+        </button>
+        <div class="visor-foto__panel" role="dialog" aria-modal="true" aria-label="Foto del perro">
+            <img class="visor-foto__img" id="visor-foto-img" alt="">
+            <p class="visor-foto__nombre" id="visor-foto-nombre"></p>
+        </div>
+    </div>
+
     <div class="toast" id="toast" hidden role="status" aria-live="polite"></div>
 
     <script src="../js/vendor/supabase.umd.js?v=1"></script>
-    <script type="module" src="./cliente.js?v=43"></script>
+    <script type="module" src="./cliente.js?v=44"></script>
 </body>
 </html>

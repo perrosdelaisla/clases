@@ -687,6 +687,115 @@ body {
     object-fit: cover;
 }
 
+/* 29/11/2026 — La miniatura con foto se toca para verla en grande. La pista
+   es una lupa minúscula sobre un degradado al pie del círculo: se ve, no
+   ensucia la lista y no la recorta el borde redondo. */
+.perro-foto--abrible {
+    cursor: zoom-in;
+    box-shadow: inset 0 0 0 1px rgba(245, 239, 224, 0.18);
+    transition: transform 0.12s ease;
+    -webkit-tap-highlight-color: transparent;
+}
+.perro-foto--abrible:active { transform: scale(0.93); }
+.perro-foto--abrible:focus-visible {
+    outline: 2px solid var(--color-green-txt);
+    outline-offset: 2px;
+}
+.perro-foto__lupa {
+    position: absolute;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    height: 42%;
+    display: flex;
+    align-items: flex-end;
+    justify-content: center;
+    padding-bottom: 3px;
+    background: linear-gradient(to top, rgba(0, 0, 0, 0.6), rgba(0, 0, 0, 0));
+    color: #fff;
+    opacity: 0.9;
+    pointer-events: none;
+}
+.perro-foto__lupa svg { width: 11px; height: 11px; }
+/* Si la foto no carga, el onerror quita --abrible: la lupa se va con ella. */
+.perro-foto:not(.perro-foto--abrible) .perro-foto__lupa { display: none; }
+
+/* ---------- Visor de la foto del perro ---------- */
+.visor-foto {
+    position: fixed;
+    inset: 0;
+    z-index: 120;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 1rem;
+}
+.visor-foto[hidden] { display: none; }
+
+.visor-foto__overlay {
+    position: absolute;
+    inset: 0;
+    background: rgba(0, 0, 0, 0.9);
+    opacity: 0;
+    transition: opacity 0.2s ease;
+}
+.visor-foto.is-open .visor-foto__overlay { opacity: 1; }
+
+.visor-foto__panel {
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 0.6rem;
+    max-width: min(560px, 100%);
+    opacity: 0;
+    transform: scale(0.96);
+    transition: opacity 0.2s ease, transform 0.25s cubic-bezier(0.32, 0.72, 0, 1);
+}
+.visor-foto.is-open .visor-foto__panel {
+    opacity: 1;
+    transform: none;
+}
+
+.visor-foto__img {
+    display: block;
+    max-width: 100%;
+    max-height: 72vh;
+    border-radius: 18px;
+    object-fit: contain;
+    background: var(--color-surface);
+    box-shadow: 0 24px 70px rgba(0, 0, 0, 0.7);
+}
+
+.visor-foto__nombre {
+    font-family: var(--font-display);
+    font-size: 1.5rem;
+    line-height: 1;
+    letter-spacing: 0.04em;
+    color: var(--color-text);
+    text-align: center;
+    margin: 0;
+}
+
+.visor-foto__close {
+    position: absolute;
+    top: calc(env(safe-area-inset-top, 0px) + 0.5rem);
+    right: 0.75rem;
+    z-index: 1;
+    width: var(--tap);
+    height: var(--tap);
+    padding: 0;
+    border: none;
+    border-radius: 50%;
+    background: rgba(35, 35, 35, 0.8);
+    color: var(--color-text);
+    cursor: pointer;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+}
+.visor-foto__close svg { width: 20px; height: 20px; }
+
 /* Columna de texto a la derecha de la miniatura. min-width:0 → permite el
    word-break del nombre sin desbordar la tarjeta en móvil. */
 .perro-card__texto {
