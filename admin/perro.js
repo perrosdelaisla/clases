@@ -171,6 +171,7 @@ async function cargarYRenderPerro(perroId) {
     state.perro = data;
     renderPerro(data);
     showScreen('perro');
+    cargarResumenInicio(data);
     initJaime({
         pantalla: 'perro',
         perroId: state.perroId,
@@ -186,6 +187,157 @@ async function cargarYRenderPerro(perroId) {
         },
         toast: (msg, tipo) => toast(msg, tipo),
     });
+}
+
+// ═══════════════════════════════════════════════════════════
+// "Cómo empezamos esta clase" — 30/11/2026
+//
+// Tira entre la cabecera y las pestañas: cómo llega el cliente a la
+// clase de hoy DESDE LA CLASE ANTERIOR. Entrenos hechos sobre los
+// pedidos, ejercicios activos y apuntes de conducta por color.
+//
+// Mismo criterio que la tira de "Mis citas" de la app del cliente
+// (ver PDLI_RESUMEN_INICIO_CLASE.md), para que los dos vean el mismo
+// número: objetivo = mínimo semanal × días/7, contando solo desde que
+// se asignó cada ejercicio.
+//
+// Es aditivo: si falla cualquier consulta, la tira no se muestra y la
+// ficha sigue igual que siempre.
+// ═══════════════════════════════════════════════════════════
+
+const RINI_MESES = ['ene', 'feb', 'mar', 'abr', 'may', 'jun', 'jul', 'ago', 'sep', 'oct', 'nov', 'dic'];
+
+function riIsoLocal(d) {
+    return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+}
+
+// 'YYYY-MM-DD' + 'HH:MM' → ms locales. Igual que _datetimeCita en la app.
+function riMsCita(c) {
+    const [y, m, d] = String(c.fecha).split('-').map(Number);
+    const [hh, mm] = String(c.hora || '00:00').split(':').map(Number);
+    return new Date(y, m - 1, d, hh || 0, mm || 0, 0).getTime();
+}
+
+function riFechaCorta(c) {
+    const [y, m, d] = String(c.fecha).split('-').map(Number);
+    return (y && m && d) ? `${d} ${RINI_MESES[m - 1]}` : '';
+}
+
+async function cargarResumenInicio(perro) {
+    const caja = document.getElementById('resumen-inicio');
+    if (!caja || !perro) return;
+    const clienteId = perro.clientes?.id || perro.cliente_id;
+    if (!clienteId) return;
+
+    try {
+        // 1. La clase más reciente que YA pasó. Vale 'realizada' y también
+        // 'confirmada' con fecha pasada: la clase se dio aunque no esté marcada.
+        const { data: citas, error: eC } = await supabase
+            .from('citas')
+            .select('fecha, hora, estado, numero_clase')
+            .eq('cliente_id', clienteId)
+            .neq('estado', 'cancelada')
+            .lte('fecha', riIsoLocal(new Date()))
+            .order('fecha', { ascending: false })
+            .order('hora', { ascending: false })
+            .limit(10);
+        if (eC) throw eC;
+
+        const ahora = Date.now();
+        const ultima = (citas || []).find((c) => riMsCita(c) <= ahora);
+        if (!ultima) return;                 // todavía no hubo ninguna clase
+        const desdeMs = riMsCita(ultima);
+        const dias = Math.max(0, (ahora - desdeMs) / 86400000);
+
+        // 2. Rutina activa y conductas en seguimiento.
+        const [asigRes, segRes] = await Promise.all([
+            supabase.from('ejercicios_asignados')
+                .select('id, min_semanal, asignado_en, ejercicios (categoria)')
+                .eq('perro_id', perro.id)
+                .eq('activo', true),
+            supabase.from('seguimientos_conducta')
+                .select('id')
+                .eq('perro_id', perro.id)
+                .eq('activo', true),
+        ]);
+        if (asigRes.error) throw asigRes.error;
+        const asignados = asigRes.data || [];
+        const conObjetivo = asignados.filter((a) => a.min_semanal != null && a.min_semanal > 0);
+        const segIds = (segRes.data || []).map((x) => x.id);
+
+        // 3. Lo que se ha hecho desde esa clase.
+        const [regsRes, condRes] = await Promise.all([
+            conObjetivo.length
+                ? supabase.from('registros_ejercicio')
+                    .select('ejercicio_asignado_id')
+                    .in('ejercicio_asignado_id', conObjetivo.map((a) => a.id))
+                    .gte('registrado_en', new Date(desdeMs).toISOString())
+                : Promise.resolve({ data: [] }),
+            segIds.length
+                ? supabase.from('registros_conducta')
+                    .select('color')
+                    .in('seguimiento_id', segIds)
+                    .gte('fecha', riIsoLocal(new Date(desdeMs)))
+                : Promise.resolve({ data: [] }),
+        ]);
+
+        // Objetivo del tramo, ejercicio a ejercicio: si uno se asignó hace
+        // tres días no se le puede pedir el tramo entero.
+        let pedido = 0;
+        conObjetivo.forEach((a) => {
+            const inicio = a.asignado_en ? new Date(a.asignado_en).getTime() : NaN;
+            const ventana = Number.isFinite(inicio)
+                ? Math.max(0, Math.min(dias, (ahora - inicio) / 86400000))
+                : dias;
+            pedido += Math.max(1, Math.round((a.min_semanal * ventana) / 7));
+        });
+        const hecho = (regsRes.data || []).length;
+
+        const ejercicios = asignados
+            .filter((a) => (a.ejercicios?.categoria || 'ejercicio') === 'ejercicio').length;
+
+        const cond = { verde: 0, amarillo: 0, rojo: 0, total: 0 };
+        (condRes.data || []).forEach((r) => {
+            if (cond[r.color] === undefined) return;
+            cond[r.color]++;
+            cond.total++;
+        });
+
+        // ── pintar ──
+        const pct = pedido > 0 ? Math.min(100, Math.round((hecho * 100) / pedido)) : null;
+        const nivel = pct == null ? '' : (pct >= 100 ? 'ok' : (pct < 50 ? 'flojo' : 'medio'));
+
+        const items = [];
+        if (pedido > 0) {
+            items.push(`<span class="rini__it"><b class="rini--${nivel}">${hecho}</b><small>/${pedido} entrenos</small></span>`);
+        } else if (hecho > 0) {
+            items.push(`<span class="rini__it"><b>${hecho}</b><small>entrenos</small></span>`);
+        }
+        if (ejercicios > 0) {
+            items.push(`<span class="rini__it"><b>${ejercicios}</b><small>${ejercicios === 1 ? 'ejercicio' : 'ejercicios'}</small></span>`);
+        }
+        if (segIds.length > 0) {
+            const dots = cond.total > 0
+                ? `<span class="rini__dot rini__dot--v"></span>${cond.verde}<span class="rini__dot rini__dot--a"></span>${cond.amarillo}<span class="rini__dot rini__dot--r"></span>${cond.rojo}`
+                : '';
+            items.push(`<span class="rini__it"><b>${cond.total}</b><small>${cond.total === 1 ? 'apunte' : 'apuntes'}</small>${dots}</span>`);
+        }
+        if (items.length === 0) return;
+
+        const desde = ultima.numero_clase != null
+            ? `desde la clase ${ultima.numero_clase} · ${riFechaCorta(ultima)}`
+            : `desde el ${riFechaCorta(ultima)}`;
+
+        caja.innerHTML = `
+            <span class="rini__tit"><span>Cómo empezamos esta clase</span><span class="rini__desde">${escapeHTML(desde)}</span></span>
+            <span class="rini__row">${items.join('<span class="rini__sep"></span>')}</span>
+            ${pct != null ? `<span class="rini__bar"><i class="rini--${nivel}" style="width:${pct}%"></i></span>` : ''}`;
+        caja.hidden = false;
+        caja.onclick = () => activarTab('progreso', { updateUrl: true });
+    } catch (e) {
+        console.error('[resumen-inicio]', e);
+        caja.hidden = true;
+    }
 }
 
 function renderPerro(p) {

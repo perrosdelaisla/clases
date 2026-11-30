@@ -5,7 +5,7 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
     <meta name="theme-color" content="#111111">
     <title>Perro — Admin Perros de la Isla</title>
-    <link rel="stylesheet" href="./styles.css?v=80">
+    <link rel="stylesheet" href="./styles.css?v=81">
     <link rel="preload" as="image" href="../img/jaime.png" fetchpriority="high">
     <link rel="stylesheet" href="./jaime.css?v=11">
 </head>
@@ -73,6 +73,10 @@
                     <span class="admin-toggle__hint">Cliente verá "hasta 14 clases" (en lugar del estándar 4-12).</span>
                 </label>
             </section>
+
+            <!-- Cómo empezamos esta clase: lo rellena cargarResumenInicio()
+                 en perro.js. Oculto mientras no haya una clase pasada. -->
+            <button type="button" class="rini" id="resumen-inicio" hidden></button>
 
             <nav class="tabs" id="tabs" role="tablist" aria-label="Secciones del perro">
                 <button type="button" class="tab" data-tab="plan" role="tab" aria-selected="false">Protocolo</button>
@@ -439,6 +443,6 @@
     <div class="toast" id="toast" hidden role="status" aria-live="polite"></div>
 
     <script src="../js/vendor/supabase.umd.js?v=1"></script>
-    <script type="module" src="./perro.js?v=73"></script>
+    <script type="module" src="./perro.js?v=74"></script>
 </body>
 </html>
