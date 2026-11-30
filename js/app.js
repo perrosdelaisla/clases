@@ -7279,10 +7279,21 @@ function rcDatos(desdeMs) {
     const ahora = Date.now();
     const dias = Math.max(0, (ahora - desdeMs) / 86400000);
 
+    // 30/11/2026 — Solo categoría "ejercicio". Antes entraba cualquier cosa
+    // con mínimo semanal (hay cambios de rutina y tareas con frecuencia), y
+    // entonces el "de N" hablaba de más cosas que el número de ejercicios de
+    // al lado. Ahora los dos números hablan de lo mismo.
+    const idsEjercicio = new Set(
+        (state.rutinaFilas || [])
+            .filter((f) => (f.ejercicios?.categoria || 'ejercicio') === 'ejercicio')
+            .map((f) => f.id)
+    );
+
     let hecho = 0;
     let pedido = 0;
     [..._progresoCache.values()]
         .filter((r) => r.min_semanal != null && r.min_semanal > 0)
+        .filter((r) => idsEjercicio.has(r.ejercicio_asignado_id))
         .forEach((r) => {
             const id = r.ejercicio_asignado_id;
             const inicio = _asignadoDesde.get(id);
@@ -7339,7 +7350,7 @@ function rcTiraHTML(ahora) {
     const nivel = pct == null ? '' : (pct >= 100 ? 'ok' : (pct < 50 ? 'flojo' : 'medio'));
 
     if (d.pedido > 0) {
-        items.push(`<span class="rc__it"><b class="rc__n--${nivel}">${d.hecho}</b><small>/${d.pedido} entrenos</small></span>`);
+        items.push(`<span class="rc__it"><b class="rc__n--${nivel}">${d.hecho}</b><small>de ${d.pedido} entrenos</small></span>`);
     } else if (d.hecho > 0) {
         items.push(`<span class="rc__it"><b>${d.hecho}</b><small>entrenos</small></span>`);
     }
@@ -7364,7 +7375,7 @@ function rcTiraHTML(ahora) {
     return `
         <button type="button" class="rc" id="rc-tira" aria-label="Ver Mi progreso">
             <span class="rc__tit"><span>Cómo empezamos esta clase</span><span class="rc__desde">${escapeHTML(desde)}</span></span>
-            <span class="rc__row">${items.join('<span class="rc__sep"></span>')}</span>
+            <span class="rc__row">${items.join('')}</span>
             ${barra}
         </button>`;
 }

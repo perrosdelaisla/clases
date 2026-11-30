@@ -2107,8 +2107,7 @@ body {
 }
 .rini__desde { text-transform: none; letter-spacing: 0.3px; text-align: right; }
 
-.rini__row { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
-.rini__sep { width: 1px; align-self: stretch; min-height: 20px; background: var(--color-border); }
+.rini__row { display: flex; align-items: center; gap: 6px 18px; flex-wrap: wrap; }
 .rini__it { display: flex; align-items: baseline; gap: 5px; font-size: 12.5px; color: var(--color-muted); }
 .rini__it b {
     font-family: var(--font-display);

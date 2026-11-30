@@ -262,7 +262,12 @@ async function cargarResumenInicio(perro) {
         ]);
         if (asigRes.error) throw asigRes.error;
         const asignados = asigRes.data || [];
-        const conObjetivo = asignados.filter((a) => a.min_semanal != null && a.min_semanal > 0);
+        // 30/11/2026 — Solo categoría "ejercicio": hay cambios de rutina y
+        // tareas con frecuencia, y si entraban aquí el "de N" hablaba de más
+        // cosas que el número de ejercicios de al lado.
+        const conObjetivo = asignados.filter((a) =>
+            a.min_semanal != null && a.min_semanal > 0
+            && (a.ejercicios?.categoria || 'ejercicio') === 'ejercicio');
         const segIds = (segRes.data || []).map((x) => x.id);
 
         // 3. Lo que se ha hecho desde esa clase.
@@ -309,7 +314,7 @@ async function cargarResumenInicio(perro) {
 
         const items = [];
         if (pedido > 0) {
-            items.push(`<span class="rini__it"><b class="rini--${nivel}">${hecho}</b><small>/${pedido} entrenos</small></span>`);
+            items.push(`<span class="rini__it"><b class="rini--${nivel}">${hecho}</b><small>de ${pedido} entrenos</small></span>`);
         } else if (hecho > 0) {
             items.push(`<span class="rini__it"><b>${hecho}</b><small>entrenos</small></span>`);
         }
@@ -330,7 +335,7 @@ async function cargarResumenInicio(perro) {
 
         caja.innerHTML = `
             <span class="rini__tit"><span>Cómo empezamos esta clase</span><span class="rini__desde">${escapeHTML(desde)}</span></span>
-            <span class="rini__row">${items.join('<span class="rini__sep"></span>')}</span>
+            <span class="rini__row">${items.join('')}</span>
             ${pct != null ? `<span class="rini__bar"><i class="rini--${nivel}" style="width:${pct}%"></i></span>` : ''}`;
         caja.hidden = false;
         caja.onclick = () => activarTab('progreso', { updateUrl: true });

@@ -1433,8 +1433,7 @@ body {
 }
 .rc__desde { text-transform: none; letter-spacing: 0.3px; font-weight: 600; text-align: right; }
 
-.rc__row { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
-.rc__sep { width: 1px; align-self: stretch; min-height: 18px; background: var(--color-border); }
+.rc__row { display: flex; align-items: center; gap: 6px 18px; flex-wrap: wrap; }
 .rc__it { display: flex; align-items: baseline; gap: 4px; font-size: 11.5px; color: var(--color-muted); }
 .rc__it b {
     font-family: var(--font-display);
