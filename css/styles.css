@@ -2659,6 +2659,9 @@ body {
     flex-wrap: wrap;
 }
 
+/* 30/11/2026 — Los botones quedaban pegados a la píldora de estado. */
+.cita-destacada__acciones { margin-top: 16px; }
+
 .cita-modificar-btn {
     background: transparent;
     border: 1px solid var(--pdli-oliva);
