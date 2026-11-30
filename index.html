@@ -14,7 +14,7 @@
     <meta name="apple-mobile-web-app-title" content="PDLI Clases">
     <link rel="apple-touch-icon" href="/clases/img/icon-192.png">
 
-    <link rel="stylesheet" href="./css/styles.css?v=83">
+    <link rel="stylesheet" href="./css/styles.css?v=84">
     <link rel="stylesheet" href="./css/home.css?v=37">
     <link rel="stylesheet" href="./css/home-bridge.css?v=52">
     <link rel="stylesheet" href="./css/seguimiento.css?v=5">
@@ -172,6 +172,10 @@
                 <p class="error-message" id="login-error" hidden></p>
             </form>
 
+            <!-- Solo iPhone con la app ya instalada: quien viene del correo de
+                 invitación ya tiene su código y no hace falta pedir otro. -->
+            <button type="button" class="btn-link" id="login-ya-tengo-codigo" hidden>Ya tengo mi código</button>
+
             <p class="slogan">Tu perro merece ser feliz hoy</p>
         </main>
     </section>
@@ -206,6 +210,86 @@
             <p class="muted" id="codigo-aviso" hidden></p>
             <button type="button" class="btn-link" id="codigo-reenviar">Reenviar código</button>
             <button type="button" class="btn-link" id="login-otra-vez">Probar con otro email</button>
+        </main>
+    </section>
+
+    <!-- ───────── INSTALAR PRIMERO (iPhone, 30/11/2026) ─────────
+         En iPhone, Safari y la app instalada no comparten la sesión: quien
+         entraba en Safari y después instalaba tenía que pedir OTRO código.
+         Ahora, si llega desde el correo de invitación con un iPhone, primero
+         instala y pega el código una sola vez, ya dentro de la app.
+         Siempre queda la salida "Seguir sin instalar" (el flujo de siempre). -->
+    <section class="screen" id="screen-instalar-ios" hidden>
+        <main class="login-cliente instalar-ios">
+            <div class="brand brand--splash">
+                <div class="logo-circle">
+                    <img src="./img/logo.png" alt="" class="logo-circle__img">
+                </div>
+                <div class="brand__text">
+                    <span class="brand__name">PERROS DE LA ISLA</span>
+                    <span class="brand__tagline">Adiestramiento canino profesional</span>
+                </div>
+            </div>
+
+            <!-- Vista A: los pasos para instalar -->
+            <div class="instalar-ios__bloque" id="instalar-ios-pasos">
+                <h1 class="title-display instalar-ios__titulo">Primero, instala la app</h1>
+                <p class="lead">Así entras una sola vez y te llegan los avisos de tus clases.</p>
+                <ol class="ios-steps">
+                    <li class="ios-step">
+                        <span class="ios-step__num">1</span>
+                        <div class="ios-step__body">
+                            <p id="instalar-ios-paso1">Toca el icono <strong>Compartir</strong>. Si no lo ves, toca antes los tres puntos <strong>···</strong> de la barra de Safari.</p>
+                            <span class="ios-step__icon" aria-hidden="true">
+                                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">
+                                    <path d="M16 6L12 2L8 6"/>
+                                    <line x1="12" y1="2" x2="12" y2="14"/>
+                                    <path d="M5 12V19A2 2 0 0 0 7 21H17A2 2 0 0 0 19 19V12"/>
+                                </svg>
+                            </span>
+                        </div>
+                    </li>
+                    <li class="ios-step">
+                        <span class="ios-step__num">2</span>
+                        <div class="ios-step__body">
+                            <p>Baja un poco y toca <strong>"Añadir a pantalla de inicio"</strong>.</p>
+                            <span class="ios-step__icon" aria-hidden="true">
+                                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round">
+                                    <rect x="3" y="3" width="18" height="18" rx="4"/>
+                                    <line x1="12" y1="8" x2="12" y2="16"/>
+                                    <line x1="8" y1="12" x2="16" y2="12"/>
+                                </svg>
+                            </span>
+                        </div>
+                    </li>
+                    <li class="ios-step">
+                        <span class="ios-step__num">3</span>
+                        <div class="ios-step__body">
+                            <p>Confirma tocando <strong>"Añadir"</strong> arriba a la derecha.</p>
+                        </div>
+                    </li>
+                    <li class="ios-step">
+                        <span class="ios-step__num">4</span>
+                        <div class="ios-step__body">
+                            <p>Abre la app desde su icono nuevo, <strong>PDLI Clases</strong>, y pega allí tu código.</p>
+                        </div>
+                    </li>
+                </ol>
+                <p class="muted instalar-ios__nota">¿Ya la tenías instalada? Ábrela y pulsa «Ya tengo mi código».</p>
+                <button type="button" class="btn-link" id="instalar-ios-no-aparece">No me aparece esa opción</button>
+            </div>
+
+            <!-- Vista B: este navegador no deja instalar (el de otra app) -->
+            <div class="instalar-ios__bloque" id="instalar-ios-otro" hidden>
+                <h1 class="title-display instalar-ios__titulo">Abre este enlace en Safari</h1>
+                <p class="lead">Desde este navegador no se puede instalar la app. Ábrela en Safari y sigue desde allí: es un momento.</p>
+                <a class="btn btn-primary" id="instalar-ios-abrir-safari" href="#">Abrir en Safari</a>
+                <p class="muted instalar-ios__nota">Si el botón no hace nada, busca en el menú de esta pantalla la opción «Abrir en Safari» o «Abrir en el navegador».</p>
+                <button type="button" class="btn-link" id="instalar-ios-copiar">Copiar el enlace</button>
+                <p class="muted instalar-ios__nota" id="instalar-ios-copiado" hidden>Enlace copiado. Pégalo en Safari; después tendrás que volver a copiar tu código del correo.</p>
+            </div>
+
+            <button type="button" class="btn-link" id="instalar-ios-seguir">Seguir sin instalar</button>
         </main>
     </section>
 
@@ -1794,7 +1878,7 @@
                 <li class="ios-step">
                     <span class="ios-step__num">1</span>
                     <div class="ios-step__body">
-                        <p>Toca el icono <strong>Compartir</strong> en la barra inferior de Safari.</p>
+                        <p id="ios-modal-paso1">Toca el icono <strong>Compartir</strong>. Si no lo ves, toca antes los tres puntos <strong>···</strong> de la barra de Safari.</p>
                         <span class="ios-step__icon" aria-hidden="true">
                             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">
                                 <path d="M16 6L12 2L8 6"/>
@@ -1836,6 +1920,6 @@
          inicialice. Ambos son scripts clásicos (no módulos) a propósito. -->
     <script src="./js/tutorial-pasos.js?v=7"></script>
     <script src="./js/tutorial.js?v=5"></script>
-    <script type="module" src="./js/app.js?v=209"></script>
+    <script type="module" src="./js/app.js?v=210"></script>
 </body>
 </html>

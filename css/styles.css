@@ -988,6 +988,44 @@ body {
     height: 100%;
 }
 
+/* ===================== Instalar primero (iPhone, invitación) =====================
+   Reutiliza .login-cliente y los pasos del modal de iOS (.ios-steps). Aquí los
+   pasos van sobre el fondo crema, así que la tarjeta pasa a blanca. */
+
+.instalar-ios {
+    justify-content: flex-start;
+    padding-top: 2.25rem;
+}
+
+.instalar-ios__titulo { font-size: 2.4rem; }
+
+.instalar-ios__bloque {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 1rem;
+    width: 100%;
+}
+
+.instalar-ios__bloque[hidden] { display: none; }
+
+.instalar-ios .ios-steps {
+    width: 100%;
+    margin: 0.25rem 0 0;
+    text-align: left;
+}
+
+.instalar-ios .ios-step { background: var(--color-surface); }
+
+.instalar-ios__nota {
+    font-family: var(--font-body);
+    font-size: 0.9rem;
+    line-height: 1.5;
+    max-width: 24rem;
+}
+
+.instalar-ios a.btn-primary { text-decoration: none; }
+
 /* =====================================================================
    Layout principal: header + main + bottom nav
    ===================================================================== */

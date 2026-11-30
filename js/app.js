@@ -81,6 +81,7 @@ const SCREENS = {
     loading: document.getElementById('screen-loading'),
     login: document.getElementById('screen-login'),
     'login-sent': document.getElementById('screen-login-sent'),
+    'instalar-ios': document.getElementById('screen-instalar-ios'),
     'error-vinculo': document.getElementById('screen-error-vinculo'),
     'error-carga': document.getElementById('screen-error-carga'),
     welcome: document.getElementById('screen-welcome'),
@@ -208,10 +209,20 @@ async function bootstrap() {
         // Lo llevamos directo a la pantalla de código con el email cargado,
         // sin pedir otro código (eso invalidaría el de la invitación).
         if (inviteEmail) {
-            mostrarPantallaCodigoInvitacion(inviteEmail);
+            // iPhone en el navegador: primero instala, y el código lo pega
+            // una sola vez ya dentro de la app (ver mostrarInstalarPrimeroIOS).
+            if (isIOS() && !isStandalone()) mostrarInstalarPrimeroIOS(inviteEmail);
+            else mostrarPantallaCodigoInvitacion(inviteEmail);
         } else {
-            await esperarIntro();
-            showScreen('login');
+            // iPhone, app recién instalada: si la invitación viajó con la
+            // instalación, vamos directo al código con el correo ya puesto.
+            const invitePendiente = (isIOS() && isStandalone()) ? leerInviteCookie() : null;
+            if (invitePendiente) {
+                mostrarPantallaCodigoInvitacion(invitePendiente);
+            } else {
+                await esperarIntro();
+                showScreen('login');
+            }
         }
         return;
     }
@@ -238,6 +249,7 @@ function onSesionLista(session) {
 
 async function arrancarSesion(session) {
     state.session = session;
+    borrarInviteCookie();   // ya entró: la invitación pendiente no hace falta
     showScreen('loading');
 
     try {
@@ -401,8 +413,20 @@ function bindEventos() {
         if (pwaHint) pwaHint.hidden = false;
     }
 
+    // iPhone con la app instalada: quien viene del correo de invitación ya
+    // tiene su código. Este enlace lo lleva a pegarlo sin pedir otro (pedir
+    // otro invalidaría el de la invitación y le haría volver al correo).
+    const yaTengo = document.getElementById('login-ya-tengo-codigo');
+    if (yaTengo) {
+        if (isIOS() && isStandalone()) yaTengo.hidden = false;
+        yaTengo.addEventListener('click', irACodigoQueYaTengo);
+    }
+
+    bindInstalarPrimeroIOS();
+
     const otraVez = document.getElementById('login-otra-vez');
     if (otraVez) otraVez.addEventListener('click', () => {
+        borrarInviteCookie();
         document.getElementById('login-email').value = '';
         showScreen('login');
     });
@@ -961,6 +985,150 @@ function mostrarPantallaCodigoInvitacion(email) {
     showScreen('login-sent');
     if (codigoInput) codigoInput.focus();
     iniciarCooldownReenvio();
+}
+
+// ───────── Instalar primero en iPhone (30/11/2026) ─────────
+// En iPhone, Safari y la app instalada guardan sus datos por separado: quien
+// entraba en Safari y después instalaba, al abrir el icono tenía que pedir
+// OTRO código y volver al correo. Ahora, si llega desde el correo de
+// invitación con un iPhone, primero instala y pega el código una sola vez,
+// ya dentro de la app. Android no cambia: allí la sesión sí se conserva.
+
+const INVITE_COOKIE = 'pdli_invite';
+let _inviteInstalarIOS = null;
+
+// Desde iOS 17.2, al añadir una web a la pantalla de inicio el sistema copia
+// las cookies del navegador a la app instalada (localStorage NO). Guardamos el
+// correo de la invitación en una cookie corta para que la app recién instalada
+// arranque directa en la pantalla del código. No lleva ningún secreto: es el
+// mismo correo que ya viaja en el enlace. Si el iPhone no la copia, no pasa
+// nada: en el login queda el enlace "Ya tengo mi código".
+function guardarInviteCookie(email) {
+    try {
+        document.cookie = `${INVITE_COOKIE}=${encodeURIComponent(email)}; Max-Age=172800; Path=/clases/; SameSite=Lax; Secure`;
+    } catch (_e) { /* sin cookies: seguimos igual */ }
+}
+
+function leerInviteCookie() {
+    try {
+        const m = document.cookie.match(new RegExp(`(?:^|;\\s*)${INVITE_COOKIE}=([^;]*)`));
+        if (!m) return null;
+        const email = decodeURIComponent(m[1]).trim().toLowerCase();
+        return EMAIL_RE.test(email) ? email : null;
+    } catch (_e) { return null; }
+}
+
+function borrarInviteCookie() {
+    try {
+        document.cookie = `${INVITE_COOKIE}=; Max-Age=0; Path=/clases/; SameSite=Lax; Secure`;
+    } catch (_e) { /* nada */ }
+}
+
+// Qué navegador de iPhone tenemos delante, para dar los pasos que tocan:
+//   'safari'  → Safari (o la vista de Safari que abre Gmail): se puede instalar.
+//   'chrome'  → Chrome para iPhone: se puede, pero Compartir está en otro sitio.
+//   'interno' → el navegador de dentro de otra app: ahí NO existe "Añadir a
+//               pantalla de inicio" y hay que salir a Safari.
+//   'otro'    → cualquier otro (Firefox, Edge…): pasos genéricos.
+function navegadorIOS() {
+    const ua = navigator.userAgent || '';
+    if (/FBAN|FBAV|FB_IAB|Instagram|LinkedInApp|MicroMessenger|Line\/|GSA\/|Twitter|TikTok|musical_ly|Snapchat|Pinterest/i.test(ua)) return 'interno';
+    if (/CriOS/i.test(ua)) return 'chrome';
+    if (/FxiOS|EdgiOS|OPiOS|OPT\/|DuckDuckGo/i.test(ua)) return 'otro';
+    // Un navegador de verdad lleva "Safari/" en su identificación; el
+    // navegador incrustado en otra app, normalmente no.
+    if (!/Safari\//i.test(ua)) return 'interno';
+    return 'safari';
+}
+
+// Texto del paso 1 ("Compartir") según el navegador. Desde iOS 26 Safari
+// esconde Compartir detrás de los tres puntos en su diseño por defecto.
+function textoPasoCompartirIOS() {
+    const nav = navegadorIOS();
+    if (nav === 'chrome') {
+        return 'Toca el icono <strong>Compartir</strong>, en la barra donde aparece la dirección de la página.';
+    }
+    if (nav === 'otro') {
+        return 'Abre el menú de tu navegador y toca <strong>Compartir</strong>.';
+    }
+    return 'Toca el icono <strong>Compartir</strong>. Si no lo ves, toca antes los tres puntos <strong>···</strong> de la barra de Safari.';
+}
+
+function enlaceInvitacion(email) {
+    return `${window.location.origin}/clases/?invite=${encodeURIComponent(email)}`;
+}
+
+function verVistaInstalarIOS(vista) {
+    const pasos = document.getElementById('instalar-ios-pasos');
+    const otro = document.getElementById('instalar-ios-otro');
+    if (pasos) pasos.hidden = vista !== 'pasos';
+    if (otro) otro.hidden = vista !== 'otro';
+    window.scrollTo(0, 0);
+}
+
+function mostrarInstalarPrimeroIOS(email) {
+    _inviteInstalarIOS = email;
+    guardarInviteCookie(email);
+
+    const paso1 = document.getElementById('instalar-ios-paso1');
+    if (paso1) paso1.innerHTML = textoPasoCompartirIOS();
+
+    // x-safari-https:// abre el enlace en Safari desde el navegador de otra
+    // app (iOS 17+). Si el iPhone no lo admite, el botón no hace nada y queda
+    // la indicación del menú y el "Copiar el enlace".
+    const abrir = document.getElementById('instalar-ios-abrir-safari');
+    if (abrir) abrir.href = `x-safari-${enlaceInvitacion(email)}`;
+
+    ocultarMensaje('codigo-error');
+    const copiado = document.getElementById('instalar-ios-copiado');
+    if (copiado) copiado.hidden = true;
+
+    verVistaInstalarIOS(navegadorIOS() === 'interno' ? 'otro' : 'pasos');
+    showScreen('instalar-ios');
+    ocultarBannerInstall();   // por si el cartel de instalar ya había asomado
+}
+
+function bindInstalarPrimeroIOS() {
+    const seguir = document.getElementById('instalar-ios-seguir');
+    if (seguir) seguir.addEventListener('click', () => {
+        // El flujo de siempre: pega el código aquí mismo, en el navegador.
+        if (_inviteInstalarIOS) mostrarPantallaCodigoInvitacion(_inviteInstalarIOS);
+        else showScreen('login');
+    });
+
+    const noAparece = document.getElementById('instalar-ios-no-aparece');
+    if (noAparece) noAparece.addEventListener('click', () => verVistaInstalarIOS('otro'));
+
+    const copiar = document.getElementById('instalar-ios-copiar');
+    if (copiar) copiar.addEventListener('click', async () => {
+        const aviso = document.getElementById('instalar-ios-copiado');
+        if (!_inviteInstalarIOS || !aviso) return;
+        try {
+            await navigator.clipboard.writeText(enlaceInvitacion(_inviteInstalarIOS));
+            aviso.textContent = 'Enlace copiado. Pégalo en Safari; después tendrás que volver a copiar tu código del correo.';
+        } catch (_e) {
+            aviso.textContent = 'No se pudo copiar. Vuelve al correo y abre el enlace desde Safari.';
+        }
+        aviso.hidden = false;
+    });
+}
+
+// Login dentro de la app instalada en iPhone: "Ya tengo mi código". Va a la
+// pantalla del código con el correo escrito, SIN pedir un código nuevo.
+function irACodigoQueYaTengo() {
+    const input = document.getElementById('login-email');
+    const errEl = document.getElementById('login-error');
+    const email = (input?.value || '').trim().toLowerCase();
+    if (errEl) { errEl.hidden = true; errEl.textContent = ''; }
+    if (!EMAIL_RE.test(email)) {
+        if (errEl) {
+            errEl.textContent = 'Escribe primero tu correo, el mismo en el que recibiste el código.';
+            errEl.hidden = false;
+        }
+        if (input) input.focus();
+        return;
+    }
+    mostrarPantallaCodigoInvitacion(email);
 }
 
 // ¿El error de Supabase es un rate-limit de envío de emails? El SMTP tiene
@@ -9332,6 +9500,10 @@ function puedeMostrarseBanner() {
     // primero el cliente lee el mensaje y aprieta "Empezar", luego decidimos.
     const welcome = document.getElementById('screen-welcome');
     if (welcome && !welcome.hasAttribute('hidden')) return false;
+    // La pantalla "Primero, instala la app" ya explica cómo instalar: el
+    // cartel encima sería repetir lo mismo y taparía "Seguir sin instalar".
+    const instalarIOS = document.getElementById('screen-instalar-ios');
+    if (instalarIOS && !instalarIOS.hasAttribute('hidden')) return false;
     if (isIOS()) return true;
     return !!deferredInstallPrompt;
 }
@@ -9408,6 +9580,8 @@ async function onAceptarInstall() {
 function abrirModalIOS() {
     const modal = document.getElementById('ios-install-modal');
     if (!modal) return;
+    const paso1 = document.getElementById('ios-modal-paso1');
+    if (paso1) paso1.innerHTML = textoPasoCompartirIOS();
     modal.removeAttribute('hidden');
     modal.setAttribute('aria-hidden', 'false');
     requestAnimationFrame(() => modal.classList.add('is-open'));
