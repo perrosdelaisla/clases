@@ -28,3 +28,7 @@ _desing/
 
 # Temporales de Supabase CLI
 supabase/.temp/
+
+# Herramientas locales (no van al repo)
+.codex/
+AGENTS.md
