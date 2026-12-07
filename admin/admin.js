@@ -9,7 +9,7 @@
 
 import { getSupabase, getSessionConTimeout } from '../js/supabase.js';
 import * as agenda from './agenda/api.js?v=17';
-import * as stats from './stats/api.js?v=5';
+import * as stats from './stats/api.js?v=6';
 import * as catalogo from './catalogo/api.js?v=6';
 import { CATEGORIA_LABEL, ORDEN_CATEGORIAS } from './catalogo-labels.js';
 import { initSwipeTabs } from '../js/swipe-tabs.js';

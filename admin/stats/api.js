@@ -224,18 +224,23 @@ export async function obtenerDistribucionModalidad(rango) {
 export async function obtenerDistribucionOrigen(rango) {
     const sesiones = await traerSesionesReales(rango, 'origen');
 
+    // Máximo 8 porciones: la paleta DOUGHNUT_COLORS tiene 8 colores de marca.
+    // Victoria guarda ref_* cuando deduce el canal sin ?origen= (07/12/2026).
     const CANALES = [
-        { key: 'whatsapp',  label: 'WhatsApp' },
-        { key: 'instagram', label: 'Instagram' },
-        { key: 'mail',      label: 'Mail' },
-        { key: 'paseos',    label: 'App de Paseos' },
-        { key: null,        label: 'Directo' },
+        { keys: ['whatsapp'],                 label: 'WhatsApp' },
+        { keys: ['instagram', 'ref_instagram'], label: 'Instagram' },
+        { keys: ['mail'],                     label: 'Mail' },
+        { keys: ['ref_ads'],                  label: 'Google Ads' },
+        { keys: ['ref_google'],               label: 'Google' },
+        { keys: ['ref_web_com', 'ref_web_es'], label: 'Web (.com y .es)' },
+        { keys: ['paseos', 'isla', 'ref_facebook', 'ref_otro'], label: 'Otros' },
+        { keys: null,                         label: 'Directo' },
     ];
 
     const buckets = CANALES.map((c) => ({
         label: c.label,
         n: sesiones.filter((s) =>
-            c.key === null ? !s.origen : s.origen === c.key,
+            c.keys === null ? !s.origen : c.keys.includes(s.origen),
         ).length,
     }));
     return enriquecerBuckets(buckets, sesiones.length);
