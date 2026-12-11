@@ -6328,3 +6328,32 @@ body {
     line-height: 1.4;
     color: var(--color-text);
 }
+
+
+/* ===== Tab Clases (solo lectura): resúmenes y transcripciones ===== */
+.clases-lect__aviso { font-family: var(--font-body); font-size: 0.8rem; color: var(--color-muted); margin: 0 0 0.85rem; }
+.clases-lect__item {
+    background: var(--color-surface);
+    border: 1px solid var(--color-border);
+    border-radius: var(--radius);
+    padding: 0.85rem 1rem;
+    margin-bottom: 0.85rem;
+    display: flex;
+    flex-direction: column;
+    gap: 0.6rem;
+}
+.clases-lect__item:last-child { margin-bottom: 0; }
+.clases-lect__head { display: flex; align-items: baseline; gap: 0.6rem; flex-wrap: wrap; }
+.clases-lect__num { font-family: var(--font-display); font-size: 1.2rem; letter-spacing: 0.03em; color: var(--color-text); }
+.clases-lect__fecha { font-family: var(--font-body); font-size: 0.85rem; color: var(--color-muted); text-transform: capitalize; }
+.clases-lect__etiqueta { font-family: var(--font-body); font-size: 0.72rem; font-weight: 600; text-transform: uppercase; letter-spacing: 0.05em; color: var(--color-green-txt); margin: 0 0 0.25rem; }
+.clases-lect__texto { font-family: var(--font-body); font-size: 0.92rem; line-height: 1.5; color: var(--color-text); margin: 0; white-space: pre-wrap; }
+.clases-lect__sin { font-family: var(--font-body); font-size: 0.8rem; color: var(--color-muted-dim); margin: 0; }
+.clases-lect__trans { border-top: 1px solid var(--color-border); padding-top: 0.5rem; }
+.clases-lect__trans summary { cursor: pointer; min-height: 32px; display: flex; align-items: center; font-family: var(--font-body); font-size: 0.85rem; font-weight: 600; color: var(--color-text); }
+.clases-lect__trans[open] summary { margin-bottom: 0.4rem; }
+.clases-lect__trans summary { list-style: none; justify-content: space-between; gap: 0.6rem; }
+.clases-lect__trans summary::-webkit-details-marker { display: none; }
+.clases-lect__trans summary::after { content: '▾'; color: var(--color-muted); font-size: 0.9rem; transition: transform 0.2s ease; }
+.clases-lect__trans:not([open]) summary::after { transform: rotate(-90deg); }
+.clases-lect__trans summary:focus-visible { outline: 2px solid var(--color-red); outline-offset: 2px; border-radius: var(--radius-sm); }

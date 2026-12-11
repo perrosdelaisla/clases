@@ -25,7 +25,7 @@ const SCREENS = {
     perro: document.getElementById('screen-perro'),
 };
 
-const TABS = ['plan', 'ejercicios', 'progreso', 'herramientas', 'salud', 'historico', 'notas'];
+const TABS = ['plan', 'ejercicios', 'progreso', 'herramientas', 'salud', 'historico', 'clases', 'notas'];
 const DEFAULT_TAB = 'ejercicios';
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
@@ -73,6 +73,7 @@ const state = {
     notasEjContext: null,            // { asignadoId, ejercicioNombre } cuando #modal-notas-ejercicio está abierto
     historicoCargado: false,         // true tras cargar el histórico al menos una vez para este perro
     notasCargado: false,             // idem para el tab Notas
+    clasesCargado: false,            // idem para el tab Clases (solo lectura)
     progresoAdminCargado: false,     // idem para el tab Progreso
 };
 
@@ -569,10 +570,10 @@ function bindTabs() {
     });
 
     // Swipe horizontal entre tabs principales de la ficha perro.
-    // Orden HTML: plan, ejercicios, progreso, herramientas, salud, historico, notas.
+    // Orden HTML: plan, ejercicios, progreso, herramientas, salud, historico, clases, notas.
     initSwipeTabs({
         container: document.querySelector('.tab-content'),
-        tabs: ['plan', 'ejercicios', 'progreso', 'herramientas', 'salud', 'historico', 'notas'],
+        tabs: ['plan', 'ejercicios', 'progreso', 'herramientas', 'salud', 'historico', 'clases', 'notas'],
         getCurrent: () => document.querySelector('.tab-panel:not([hidden])')?.dataset.panel,
         onChange: (tab) => activarTab(tab, { updateUrl: true }),
     });
@@ -610,6 +611,7 @@ function activarTab(tabRaw, { updateUrl } = {}) {
     if (tab === 'herramientas') renderHerramientas();
     if (tab === 'historico' && !state.historicoCargado) cargarHistorico();
     if (tab === 'notas' && !state.notasCargado) cargarNotas();
+    if (tab === 'clases' && !state.clasesCargado) cargarClasesPerro();
     if (tab === 'progreso' && !state.progresoAdminCargado) cargarProgresoAdmin();
 }
 
@@ -3766,4 +3768,94 @@ function instalarNavegacionSinPila() {
 // Ir a una pantalla del admin sin dejar rastro en el historial.
 function irAdmin(url) {
     location.replace(url);
+}
+
+
+// ===================== Tab Clases — resúmenes y transcripciones (SOLO LECTURA) =====================
+// Muestra, por clase del cliente, el resumen que ve el tutor (citas.resumen_cliente)
+// y la transcripción completa de cada escucha (escuchas_clase.transcripcion).
+// Solo hace SELECT: no escribe nada. Para editar el resumen, la Agenda de siempre.
+
+async function cargarClasesPerro() {
+    const loadingEl = document.getElementById('clases-lect-loading');
+    const emptyEl   = document.getElementById('clases-lect-empty');
+    const listaEl   = document.getElementById('clases-lect-lista');
+    if (!loadingEl || !emptyEl || !listaEl) return;
+
+    const clienteId = state.perro?.clientes?.id || state.perro?.cliente_id;
+    loadingEl.removeAttribute('hidden');
+    emptyEl.setAttribute('hidden', '');
+    listaEl.setAttribute('hidden', '');
+    listaEl.innerHTML = '';
+
+    try {
+        if (!clienteId) throw new Error('sin cliente');
+        const { data, error } = await supabase
+            .from('citas')
+            .select('id, fecha, hora, estado, numero_clase, resumen_cliente, resumen_creado_en, escuchas_clase (id, transcripcion, duracion_seg, creado_en)')
+            .eq('cliente_id', clienteId)
+            .neq('estado', 'cancelada')
+            .order('fecha', { ascending: false })
+            .order('hora', { ascending: false });
+        if (error) throw error;
+
+        const conContenido = (data || []).filter((c) =>
+            (c.resumen_cliente || '').trim()
+            || (c.escuchas_clase || []).some((e) => (e.transcripcion || '').trim()));
+
+        loadingEl.setAttribute('hidden', '');
+        state.clasesCargado = true;
+        if (conContenido.length === 0) {
+            emptyEl.removeAttribute('hidden');
+            return;
+        }
+        listaEl.innerHTML = conContenido.map(renderClaseLectura).join('');
+        listaEl.removeAttribute('hidden');
+    } catch (err) {
+        console.error('[perro] error cargando clases:', err);
+        loadingEl.setAttribute('hidden', '');
+        listaEl.innerHTML = '<div class="placeholder"><p>No se pudieron cargar las clases.</p></div>';
+        listaEl.removeAttribute('hidden');
+    }
+}
+
+function renderClaseLectura(c) {
+    const fecha = c.fecha
+        ? new Date(`${c.fecha}T12:00:00`).toLocaleDateString('es-ES', { weekday: 'short', day: 'numeric', month: 'short', year: 'numeric' }).replace('.', '')
+        : '—';
+    const hora = (c.hora || '').substring(0, 5);
+    const num = c.numero_clase != null ? `Clase ${c.numero_clase}` : 'Clase';
+    const resumen = (c.resumen_cliente || '').trim();
+    const escuchas = (c.escuchas_clase || [])
+        .filter((e) => (e.transcripcion || '').trim())
+        .sort((a, b) => (a.creado_en || '').localeCompare(b.creado_en || ''));
+
+    const bloqueResumen = resumen
+        ? `<div class="clases-lect__bloque">
+               <p class="clases-lect__etiqueta">Resumen (el que ve el cliente)</p>
+               <p class="clases-lect__texto">${escapeHTML(resumen)}</p>
+           </div>`
+        : '<p class="clases-lect__sin">Sin resumen.</p>';
+
+    const bloqueTrans = escuchas.length
+        ? escuchas.map((e, i) => {
+            const dur = e.duracion_seg != null
+                ? ` · ${Math.floor(e.duracion_seg / 60)}:${String(Math.round(e.duracion_seg % 60)).padStart(2, '0')}`
+                : '';
+            const titulo = escuchas.length > 1 ? `Transcripción completa ${i + 1} de ${escuchas.length}` : 'Transcripción completa';
+            return `<details class="clases-lect__trans">
+                        <summary>${titulo}${dur}</summary>
+                        <p class="clases-lect__texto">${escapeHTML(e.transcripcion.trim())}</p>
+                    </details>`;
+        }).join('')
+        : '<p class="clases-lect__sin">Sin transcripción.</p>';
+
+    return `<article class="clases-lect__item">
+                <header class="clases-lect__head">
+                    <span class="clases-lect__num">${escapeHTML(num)}</span>
+                    <span class="clases-lect__fecha">${escapeHTML(fecha)}${hora ? ` · ${escapeHTML(hora)}` : ''}</span>
+                </header>
+                ${bloqueResumen}
+                ${bloqueTrans}
+            </article>`;
 }
