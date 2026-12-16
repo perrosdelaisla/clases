@@ -2166,6 +2166,19 @@ body {
     color: var(--pdli-oliva);
 }
 
+/* Bloqueo de 20 días entre evaluaciones (16/12/2026) */
+#btn-nueva-evaluacion:disabled {
+    opacity: 0.45;
+    cursor: not-allowed;
+}
+.salud-proxima {
+    margin: 0.6rem 0 0;
+    font-size: 0.85rem;
+    line-height: 1.45;
+    color: var(--color-muted);
+    text-align: center;
+}
+
 /* ===================== Su salud (eventos de salud) ===================== */
 
 .salud-modo { margin-top: 1rem; }

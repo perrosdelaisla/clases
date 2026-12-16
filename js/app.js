@@ -3283,9 +3283,81 @@ function showTab(name) {
 
 // ===================== Bienestar y felicidad → La Isla =====================
 
+// Bloqueo de 20 días entre evaluaciones del mismo perro (decisión de Charly,
+// 16/12/2026): en menos tiempo no se aprecian cambios. La traba de fondo está
+// en la base (submit_evaluacion_cliente_activo) y La Isla avisa al entrar;
+// acá solo lo mostramos antes para que el tutor no abra el test para nada.
+// Se cuenta por fecha en hora de Madrid, igual que en la base: si la última
+// fue el día D, la siguiente se puede hacer desde el día D + 20.
+const EVAL_DIAS_ENTRE = 20;
+const _evalDisponiblePorPerro = new Map(); // perroId -> 'YYYY-MM-DD' si está bloqueada, null si no
+
+function evalDisponibleDesde(ultimaIso) {
+    if (!ultimaIso) return null;
+    const [y, m, d] = susaludMadridYMD(new Date(ultimaIso)).split('-').map(Number);
+    const disponible = new Date(Date.UTC(y, m - 1, d + EVAL_DIAS_ENTRE)).toISOString().slice(0, 10);
+    return susaludMadridYMD(new Date()) < disponible ? disponible : null;
+}
+
+function textoFechaEvaluacion(ymd) {
+    const [y, m, d] = ymd.split('-').map(Number);
+    return new Date(Date.UTC(y, m - 1, d, 12))
+        .toLocaleDateString('es-ES', { day: 'numeric', month: 'long', timeZone: 'UTC' });
+}
+
+// Guarda el estado del perro a partir de su lista de evaluaciones (la más
+// nueva primero, como la devuelve listar_evaluaciones_perro) y lo pinta.
+function registrarUltimaEvaluacion(perroId, lista) {
+    if (!perroId) return;
+    const ultima = (lista && lista.length) ? lista[0].created_at : null;
+    _evalDisponiblePorPerro.set(perroId, evalDisponibleDesde(ultima));
+    pintarBloqueoEvaluacion(perroId);
+}
+
+function pintarBloqueoEvaluacion(perroId) {
+    if (!perroId || perroId !== state.perroSeleccionadoId) return;
+    const disp = _evalDisponiblePorPerro.get(perroId) || null;
+
+    // Pestaña Salud: botón "Hacer nueva evaluación" + aviso con la fecha.
+    const btn = document.getElementById('btn-nueva-evaluacion');
+    const nota = document.getElementById('salud-proxima-eval');
+    if (btn) btn.disabled = !!disp;
+    if (nota) {
+        nota.textContent = disp
+            ? `La próxima evaluación estará disponible el ${textoFechaEvaluacion(disp)}. Entre una y otra dejamos ${EVAL_DIAS_ENTRE} días para que se puedan apreciar los cambios.`
+            : '';
+        nota.hidden = !disp;
+    }
+
+    // Tarjeta de inicio: el subtítulo pasa a decir cuándo toca la próxima.
+    const card = document.getElementById('btn-iniciar-evaluacion');
+    const hs = card ? card.querySelector('.hs') : null;
+    if (card && hs) {
+        if (hs.dataset.original == null) hs.dataset.original = hs.textContent;
+        card.classList.toggle('is-bloqueada', !!disp);
+        hs.textContent = disp ? `Próxima evaluación: ${textoFechaEvaluacion(disp)}` : hs.dataset.original;
+    }
+}
+
+async function precargarBloqueoEvaluacion(perroId) {
+    try {
+        const { data, error } = await supabase.rpc('listar_evaluaciones_perro', { p_perro_id: perroId });
+        if (error) throw error;
+        registrarUltimaEvaluacion(perroId, data || []);
+    } catch (e) {
+        // Si falla, no bloqueamos nada: La Isla y la base vuelven a comprobarlo.
+        console.error('[salud] no se pudo comprobar la última evaluación:', e);
+    }
+}
+
 function abrirLaIsla() {
     const perro = state.perros.find((p) => p.id === state.perroSeleccionadoId);
     if (!perro || !state.cliente) return;
+    const disp = _evalDisponiblePorPerro.get(perro.id);
+    if (disp) {
+        toast(`La próxima evaluación de ${perro.nombre || 'tu perro'} estará disponible el ${textoFechaEvaluacion(disp)}.`, 'info', 4000);
+        return;
+    }
     const url = new URL('https://perrosdelaisla.github.io/isla/');
     url.searchParams.set('perro_id', perro.id);
     url.searchParams.set('cliente_id', state.cliente.id);
@@ -3327,6 +3399,8 @@ async function cargarTabSalud() {
         emptyEl.removeAttribute('hidden');
         return;
     }
+
+    registrarUltimaEvaluacion(perro.id, data || []);
 
     if (!data || data.length === 0) {
         document.getElementById('salud-empty-perro').textContent = perro.nombre || 'tu perro';
@@ -4413,6 +4487,8 @@ async function renderRutinaPerroSeleccionado() {
     if (cardSalud) {
         if (cardSaludNombre) cardSaludNombre.textContent = perro.nombre || 'tu perro';
         cardSalud.removeAttribute('hidden');
+        pintarBloqueoEvaluacion(perro.id);       // lo que ya sepamos de este perro
+        precargarBloqueoEvaluacion(perro.id);    // y lo confirmamos sin frenar el render
     }
 
     // Entrada "Seguimiento de conductas"
@@ -6405,6 +6481,7 @@ async function cargarDatosStats(perroId) {
         const { data, error } = await supabase.rpc('listar_evaluaciones_perro', { p_perro_id: perroId });
         if (error) throw error;
         _bienCache = data || [];
+        registrarUltimaEvaluacion(perroId, _bienCache);
     } catch (e) {
         console.error('[stats] bienestar:', e);
         _bienCache = null;
