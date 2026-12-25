@@ -3408,7 +3408,7 @@ async function pintarEscalerasAdmin(listaEl) {
         }).join('');
         const cab = esc.completa
             ? 'Completa'
-            : `Paso ${esc.paso_actual.orden} de ${esc.total}${esc.sugerir_avanzar ? ' · listo para avanzar' : ''}`;
+            : `Paso ${esc.paso_actual.orden} de ${esc.total}`;
         cont.innerHTML = `<p class="esc-resumen__cab">${escapeHTML(cab)}</p>${filas}`;
         card.appendChild(cont);
     }

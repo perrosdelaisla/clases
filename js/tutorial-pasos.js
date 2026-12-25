@@ -85,14 +85,6 @@ window.PDLI_TUTORIAL_PASOS = [
         posicion: 'auto',
     },
     {
-        id: 'isla-semana',
-        tab: 'rutina',
-        selector: '#isla-semana',
-        titulo: 'La isla de la semana',
-        texto: 'La isla florece con el entrenamiento: cuanto más practicáis durante la semana, más verde y más viva la verás. Es tu resumen de un vistazo.',
-        posicion: 'auto',
-    },
-    {
         id: 'usar-recurso',
         tab: 'rutina',
         selector: '#tira-uso',
@@ -113,7 +105,7 @@ window.PDLI_TUTORIAL_PASOS = [
         tab: 'rutina',
         selector: '.rutina-modo',
         titulo: 'Mi progreso',
-        texto: 'En "Mi progreso" tienes el camino del protocolo de tu perro: avanza con cada clase realizada, no con el paso del tiempo. Debajo verás también tu historial de las últimas semanas y las medallas conseguidas.',
+        texto: 'En "Mi progreso" ves en qué fase estáis, cuánto entrenáis y cómo van las conductas y el bienestar de tu perro. Puedes mirarlo por semana, por mes o por año. Arriba está el podio de la manada; si prefieres no aparecer, se quita en un toque.',
         posicion: 'auto',
     },
     {
