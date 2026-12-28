@@ -2824,11 +2824,12 @@ body {
 }
 
 /* Video del ejercicio (YouTube embebido) */
-.modal-ejercicio__video {
+.modal-ejercicio__video { margin: 0 0 16px; }
+.modal-ejercicio__video-marco + .modal-ejercicio__video-marco { margin-top: 12px; }
+.modal-ejercicio__video-marco {
     position: relative;
     width: 100%;
     padding-bottom: 56.25%;
-    margin: 0 0 16px;
     border-radius: var(--radius);
     overflow: hidden;
     background: #000;

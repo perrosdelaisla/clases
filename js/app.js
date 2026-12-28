@@ -7821,6 +7821,13 @@ function extraerYouTubeId(url) {
     return m ? m[1] : null;
 }
 
+// Una ficha puede llevar varios videos: enlaces separados por espacios en
+// video_url. Se muestran en ese orden, sin repetir.
+function extraerYouTubeIds(texto) {
+    const ids = String(texto || '').split(/\s+/).map(extraerYouTubeId).filter(Boolean);
+    return [...new Set(ids)];
+}
+
 // ────────────────────────────────────────────────────────────
 // Tarea-lista: el cliente escribe entre 3 y 6 ítems libres para
 // tareas de categoría 'tarea'. Guarda en ejercicios_asignados.parametros
@@ -8067,9 +8074,9 @@ function abrirModalEjercicio(ej, ejercicioAsignadoId) {
         }
     }
     const videoBox = document.getElementById('modal-ejercicio-video');
-    const ytId = extraerYouTubeId(ej.video_url);
-    if (ytId) {
-        videoBox.innerHTML = `<iframe src="https://www.youtube-nocookie.com/embed/${ytId}" title="Video del ejercicio" frameborder="0" allow="accelerometer; encrypted-media; gyroscope; picture-in-picture" allowfullscreen></iframe>`;
+    const ytIds = extraerYouTubeIds(ej.video_url);
+    if (ytIds.length) {
+        videoBox.innerHTML = ytIds.map((ytId, i) => `<div class="modal-ejercicio__video-marco"><iframe src="https://www.youtube-nocookie.com/embed/${ytId}" title="Video del ejercicio${i ? ` ${i + 1}` : ''}" loading="${i ? 'lazy' : 'eager'}" frameborder="0" allow="accelerometer; encrypted-media; gyroscope; picture-in-picture" allowfullscreen></iframe></div>`).join('');
         videoBox.removeAttribute('hidden');
     } else {
         videoBox.innerHTML = '';
