@@ -6,12 +6,12 @@
 //   · max_diario:  tope por día.
 //
 // La fuente de verdad para el chip de progreso es:
-//   · total_semana = registros en los últimos 7 días (rolling, count_7d).
+//   · total_semana = registros desde el lunes (count_semana), igual que los círculos.
 //   · tope_semanal = max_diario * 7  (cuando hay tope diario).
 //
 // Estado del chip (3 colores + sin):
 //   · 'sin'      → no hay ningún target (chip oculto en consumidores).
-//   · 'debajo'   🔴 → min_semanal definido y total_semana < min_semanal.
+//   · 'debajo'   (sin color: la semana está en curso) → min_semanal definido y total_semana < min_semanal.
 //   · 'en_zona'  🟢 → entre min_semanal y tope_semanal inclusive
 //                     (o ≥ min_semanal si no hay max_diario).
 //   · 'encima'   🔵 → total_semana > tope_semanal (sólo aplica si hay max_diario).
@@ -29,15 +29,15 @@
  * Devuelve el estado del chip para un ejercicio asignado.
  * @param {number|null} min_semanal
  * @param {number|null} max_diario
- * @param {number|null} count_7d
+ * @param {number|null} count_semana
  * @returns {'sin'|'debajo'|'en_zona'|'encima'}
  */
-export function estadoChipFrecuencia(min_semanal, max_diario, count_7d) {
+export function estadoChipFrecuencia(min_semanal, max_diario, count_semana) {
     const tieneMin = (min_semanal != null && min_semanal > 0);
     const tieneMax = (max_diario != null && max_diario > 0);
     if (!tieneMin && !tieneMax) return 'sin';
 
-    const total = Number(count_7d) || 0;
+    const total = Number(count_semana) || 0;
     const topeSemanal = tieneMax ? (max_diario * 7) : null;
 
     if (tieneMax && total > topeSemanal) return 'encima';
@@ -50,7 +50,7 @@ export function estadoChipFrecuencia(min_semanal, max_diario, count_7d) {
  */
 export const COLOR_CHIP_FRECUENCIA = {
     sin:     'sin',
-    debajo:  'rojo',
+    debajo:  'sin',
     en_zona: 'verde',
     encima:  'azul',
 };
@@ -58,8 +58,8 @@ export const COLOR_CHIP_FRECUENCIA = {
 /**
  * Texto que va DEBAJO DEL NOMBRE de un ejercicio en la app cliente.
  * Variantes según qué targets tenga:
- *   · ambos:        "4 / semana (máx 2 por día)"
- *   · sólo min:     "4 / semana"
+ *   · ambos:        "4 veces por semana (máx 2 por día)"
+ *   · sólo min:     "4 veces por semana"
  *   · sólo max:     "máx 2 por día"
  *   · ninguno:      ""  (consumidores lo deben omitir)
  *
@@ -70,31 +70,32 @@ export const COLOR_CHIP_FRECUENCIA = {
 export function textoObjetivoBajoNombre(min_semanal, max_diario) {
     const tieneMin = (min_semanal != null && min_semanal > 0);
     const tieneMax = (max_diario != null && max_diario > 0);
-    if (tieneMin && tieneMax) return `${min_semanal} / semana (máx ${max_diario} por día)`;
-    if (tieneMin)             return `${min_semanal} / semana`;
+    const veces = `${min_semanal} ${Number(min_semanal) === 1 ? 'vez' : 'veces'} por semana`;
+    if (tieneMin && tieneMax) return `${veces} (máx ${max_diario} por día)`;
+    if (tieneMin)             return veces;
     if (tieneMax)             return `máx ${max_diario} por día`;
     return '';
 }
 
 /**
  * Texto compacto para el chip mismo (lo que se muestra ADENTRO del chip).
- * El chip vive en la card de rutina y muestra cuántos en los últimos 7 días
+ * El chip vive en la card de rutina y muestra cuántos esta semana
  * frente al objetivo / tope. Ejemplos:
- *   · ambos:    "3/4 en 7 días"        (verde si entre 4 y 14, rojo si <4, azul si >14)
- *   · sólo min: "3/4 en 7 días"
- *   · sólo max: "5 en 7 días"      (verde si ≤14, azul si >14)
+ *   · ambos:    "3/4 esta semana"      (verde desde 4, azul si >14, sin color si <4)
+ *   · sólo min: "3/4 esta semana"
+ *   · sólo max: "5 esta semana"      (verde si ≤14, azul si >14)
  *
  * @param {number|null} min_semanal
  * @param {number|null} max_diario
- * @param {number|null} count_7d
+ * @param {number|null} count_semana
  * @returns {string}
  */
-export function textoChipFrecuencia(min_semanal, max_diario, count_7d) {
+export function textoChipFrecuencia(min_semanal, max_diario, count_semana) {
     const tieneMin = (min_semanal != null && min_semanal > 0);
     const tieneMax = (max_diario != null && max_diario > 0);
-    const total = Number(count_7d) || 0;
-    if (tieneMin) return `${total}/${min_semanal} en 7 días`;
-    if (tieneMax) return `${total} en 7 días`;
+    const total = Number(count_semana) || 0;
+    if (tieneMin) return `${total}/${min_semanal} esta semana`;
+    if (tieneMax) return `${total} esta semana`;
     return '';
 }
 
@@ -138,37 +139,72 @@ export function pasosSuperados(asignados) {
     return m;
 }
 
+/** Lunes a las 00:00 de la semana de un momento dado (hora local). */
+export function lunesDe(ms = Date.now()) {
+    const d = new Date(ms);
+    return new Date(d.getFullYear(), d.getMonth(), d.getDate() - ((d.getDay() + 6) % 7)).getTime();
+}
+
+// Días de calendario ya terminados desde una fecha hasta hoy (hoy no cuenta).
+function diasCompletos(desdeMs, ahoraMs) {
+    const a = new Date(desdeMs), b = new Date(ahoraMs);
+    return Math.round((Date.UTC(b.getFullYear(), b.getMonth(), b.getDate()) - Date.UTC(a.getFullYear(), a.getMonth(), a.getDate())) / 86400000);
+}
+
 /**
- * Cuánto se ha cumplido de lo pedido desde un momento dado.
- *   · pedido: mínimo semanal × días / 7, desde que se asignó cada ejercicio
- *     y hasta que se pasó al paso siguiente. Nunca menos que una semana
- *     entera: a un ejercicio puesto hoy se le pedía 1 y, con dos entrenos,
- *     salía "100 % del objetivo" (Charly, 29/12/2026).
- *   · hecho: entrenos de ese tramo. Lo que pasa del mínimo de un ejercicio no
- *     tapa lo que falta en otro: va aparte, en `extra`.
- * @param {Array} asignados activos: { id, nombre, min_semanal, asignado_en, progresa_de }
+ * Cuánto se ha cumplido de lo pedido. Un renglón por ejercicio vigente.
+ *   · semana: true → de lunes a domingo, como los círculos: se pide el mínimo
+ *     entero de cada ejercicio y cuenta lo hecho desde el lunes.
+ *   · Si no, desde `desdeMs`: mínimo semanal × días / 7, desde que se puso el
+ *     ejercicio y nunca menos que una semana entera (a uno puesto hoy se le
+ *     pedía 1 y con dos entrenos salía 100 %: Charly, 29/12/2026).
+ *     `dias` es el largo del periodo; sin él, los días terminados desde
+ *     `desdeMs`.
+ *   · Los pasos de una progresión son un mismo renglón: cada tramo pide el
+ *     mínimo del paso que tocaba y suman los entrenos de todos los pasos.
+ *   · Lo que pasa de lo pedido en un ejercicio no tapa lo que falta en otro:
+ *     va aparte, en `extra`.
+ * @param {Array} asignados { id, nombre, min_semanal, asignado_en, progresa_de, activo }
+ *        Los de activo === false solo se usan como pasos anteriores.
  * @param {Array} registros { ejercicio_asignado_id, registrado_en, datos_registro }
  */
-export function calcularCumplimiento(asignados, registros, desdeMs, ahoraMs = Date.now(), cuenta = () => true) {
-    const DIA = 86400000;
-    const fin = pasosSuperados(asignados);
-    const filas = (asignados || []).filter((a) => Number(a.min_semanal) > 0 && cuenta(a)).map((a) => {
-        const inicio = new Date(a.asignado_en).getTime();
-        const superado = fin.has(a.id);
-        // El paso nuevo ya pide su semana entera: el anterior solo cuenta hasta
-        // donde empieza esa semana, para no pedir dos veces los mismos días.
-        const hasta = superado ? Math.min(fin.get(a.id), ahoraMs - 7 * DIA) : ahoraMs;
-        const desde = Number.isFinite(inicio) ? Math.max(desdeMs, inicio) : desdeMs;
-        const tramo = Math.max(0, hasta - desde) / DIA;
-        const dias = superado ? tramo : Math.max(7, Math.ceil(tramo));
-        const pedido = Math.round((a.min_semanal * dias) / 7);
-        const hecho = (registros || []).filter((r) => {
-            if (r.ejercicio_asignado_id !== a.id || !esEntreno(r)) return false;
-            const t = new Date(r.registrado_en).getTime();
-            return t >= desdeMs && (!superado || t < hasta);
-        }).length;
-        return { id: a.id, nombre: a.nombre || 'Ejercicio', superado, hecho, objetivo: pedido };
-    }).filter((f) => f.objetivo > 0);
+export function calcularCumplimiento(asignados, registros, { semana = false, desdeMs, dias, ahoraMs = Date.now(), cuenta = () => true } = {}) {
+    const todos = asignados || [];
+    const porId = new Map(todos.map((a) => [a.id, a]));
+    const activos = todos.filter((a) => a.activo !== false);
+    const superados = pasosSuperados(activos);
+    const inicio = semana ? lunesDe(ahoraMs) : desdeMs;
+    const ventana = dias || diasCompletos(inicio, ahoraMs);
+    const usados = new Set(activos.filter((a) => !superados.has(a.id)).map((a) => a.id));
+
+    const filas = activos.filter((a) => !superados.has(a.id) && Number(a.min_semanal) > 0 && cuenta(a)).map((a) => {
+        const cadena = [a];
+        if (!semana) {
+            for (let p = porId.get(a.progresa_de); p && !usados.has(p.id); p = porId.get(p.progresa_de)) {
+                usados.add(p.id);
+                cadena.push(p);
+            }
+        }
+        const min = Number(a.min_semanal);
+        let pedido = min;
+        if (!semana) {
+            const puesto = new Date(cadena[cadena.length - 1].asignado_en).getTime();
+            const total = Number.isFinite(puesto) && puesto > inicio ? Math.min(ventana, diasCompletos(puesto, ahoraMs)) : ventana;
+            if (total >= 7) {
+                let resto = total, suma = 0;
+                cadena.forEach((p, i) => {
+                    const d = i === cadena.length - 1 ? resto : Math.min(resto, diasCompletos(new Date(p.asignado_en).getTime(), ahoraMs));
+                    suma += (Number(p.min_semanal) || min) * d;
+                    resto -= d;
+                });
+                pedido = Math.max(1, Math.floor(suma / 7));
+            }
+        }
+        const ids = new Set(cadena.map((p) => p.id));
+        const hecho = (registros || []).filter((r) => ids.has(r.ejercicio_asignado_id) && esEntreno(r)
+            && new Date(r.registrado_en).getTime() >= inicio).length;
+        return { id: a.id, nombre: a.nombre || 'Ejercicio', hecho, objetivo: pedido };
+    });
     const pedido = filas.reduce((n, f) => n + f.objetivo, 0);
     const hecho = filas.reduce((n, f) => n + Math.min(f.hecho, f.objetivo), 0);
     const extra = filas.reduce((n, f) => n + Math.max(0, f.hecho - f.objetivo), 0);

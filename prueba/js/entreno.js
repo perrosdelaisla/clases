@@ -9,11 +9,11 @@
 //   1) Vamos a entrenar  → ejercicio por ejercicio, con India.
 //   2) Ya hemos entrenado → una lista, se marca lo hecho y listo.
 // =====================================================================
-import { supabase } from './supabase.js?v=t1f';
-import { indiaHTML, PIEZAS } from './india.js?v=t1f';
+import { supabase } from './supabase.js?v=t1g';
+import { indiaHTML, PIEZAS } from './india.js?v=t1g';
 const animo = (a, texto) => { raiz?.querySelector('[data-india] pdli-india')?.setAttribute('animo', a); const g = raiz?.querySelector('[data-globo], .eg-globo p'); if (g && texto) g.textContent = texto; };
 const pausa = (ms) => new Promise((ok) => setTimeout(ok, ms));
-import { mueve, celebra, presentacion as corre, DURA } from './corre.js?v=t1f';
+import { mueve, celebra, presentacion as corre, DURA } from './corre.js?v=t1g';
 
 const $ = (s, r = document) => r.querySelector(s);
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -166,7 +166,7 @@ function cifras() {
 }
 function semana() {
     const { total, van } = cifras(), faltan = total - van; if (!total) return '';
-    return `<div class="eg-sem"><p>${faltan ? `Os ${faltan === 1 ? 'falta <b>1 entreno</b>' : `faltan <b>${faltan} entrenos</b>`} para completar la semana` : '<b>¡Semana completa!</b> A partir de aquí, lo que os apetezca'}</p><div class="eg-barra" role="progressbar" aria-valuemin="0" aria-valuemax="${total}" aria-valuenow="${van}"><i style="--v:${van / total}"></i></div></div>`;
+    return `<div class="eg-sem"><p>${faltan ? `Os ${faltan === 1 ? 'falta <b>1 ejercicio</b>' : `faltan <b>${faltan} ejercicios</b>`} para completar la semana` : '<b>¡Semana completa!</b> A partir de aquí, lo que os apetezca'}</p><div class="eg-barra" role="progressbar" aria-valuemin="0" aria-valuemax="${total}" aria-valuenow="${van}"><i style="--v:${van / total}"></i></div></div>`;
 }
 
 async function fin() {
