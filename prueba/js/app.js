@@ -16,15 +16,15 @@
 // lo suyo en perros, planes_caso, ejercicios_asignados, citas, etc.
 // =====================================================================
 
-import { supabase, getSessionConTimeout, recuperarSesionDeStorage } from './supabase.js?v=t1b';
-import { initSwipeTabs } from './swipe-tabs.js?v=t1b';
+import { supabase, getSessionConTimeout, recuperarSesionDeStorage } from './supabase.js?v=t1c';
+import { initSwipeTabs } from './swipe-tabs.js?v=t1c';
 import {
     estadoChipFrecuencia,
     COLOR_CHIP_FRECUENCIA,
     textoChipFrecuencia,
     textoObjetivoBajoNombre,
-} from './frecuencia.js?v=t1b';
-import { activarNotificaciones, desactivarNotificaciones, estadoNotificaciones } from './push-cliente.js?v=t1b';
+} from './frecuencia.js?v=t1c';
+import { activarNotificaciones, desactivarNotificaciones, estadoNotificaciones } from './push-cliente.js?v=t1c';
 
 // Intro UCM: duración mínima del telón de arranque para que la animación se
 // vea entera aunque los datos carguen rápido.
@@ -3340,7 +3340,9 @@ function abrirLaIsla() {
         toast(`La próxima evaluación de ${perro.nombre || 'tu perro'} estará disponible el ${textoFechaEvaluacion(disp)}.`, 'info', 4000);
         return;
     }
-    const url = new URL('https://perrosdelaisla.github.io/isla/');
+    // Directo al dominio propio: pasando por github.io, en Android lo abría la
+    // app de Paseos instalada (se queda con todas las direcciones de ese dominio).
+    const url = new URL('https://bienestar.perrosdelaisla.es/');
     url.searchParams.set('perro_id', perro.id);
     url.searchParams.set('cliente_id', state.cliente.id);
     url.searchParams.set('origen', 'cliente_activo');
