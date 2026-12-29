@@ -16,7 +16,7 @@ import {
     estadoChipFrecuencia,
     COLOR_CHIP_FRECUENCIA,
     textoChipFrecuencia,
-    warningMinSupeaTope, esEntreno, pasosSuperados, calcularCumplimiento } from '../js/frecuencia.js?v=3';
+    warningMinSupeaTope, esEntreno, pasosSuperados, calcularCumplimiento } from '../js/frecuencia.js?v=4';
 
 const SCREENS = {
     loading: document.getElementById('screen-loading'),
@@ -252,16 +252,17 @@ async function cargarResumenInicio(perro) {
         // 2. Rutina activa y conductas en seguimiento.
         const [asigRes, segRes] = await Promise.all([
             supabase.from('ejercicios_asignados')
-                .select('id, min_semanal, asignado_en, progresa_de, ejercicios (categoria)')
-                .eq('perro_id', perro.id)
-                .eq('activo', true),
+                .select('id, min_semanal, asignado_en, progresa_de, activo, ejercicios (categoria)')
+                .eq('perro_id', perro.id),
             supabase.from('seguimientos_conducta')
                 .select('id')
                 .eq('perro_id', perro.id)
                 .eq('activo', true),
         ]);
         if (asigRes.error) throw asigRes.error;
-        const asignados = asigRes.data || [];
+        // También los retirados: pueden ser el paso anterior de uno activo.
+        const todosAsig = asigRes.data || [];
+        const asignados = todosAsig.filter((a) => a.activo);
         // 30/11/2026 — Solo categoría "ejercicio": hay cambios de rutina y
         // tareas con frecuencia, y si entraban aquí el "de N" hablaba de más
         // cosas que el número de ejercicios de al lado.
@@ -275,7 +276,7 @@ async function cargarResumenInicio(perro) {
             conObjetivo.length
                 ? supabase.from('registros_ejercicio')
                     .select('ejercicio_asignado_id, registrado_en, datos_registro')
-                    .in('ejercicio_asignado_id', conObjetivo.map((a) => a.id))
+                    .in('ejercicio_asignado_id', todosAsig.map((a) => a.id))
                     .gte('registrado_en', new Date(desdeMs).toISOString())
                 : Promise.resolve({ data: [] }),
             segIds.length
@@ -290,7 +291,7 @@ async function cargarResumenInicio(perro) {
         // tres días no se le puede pedir el tramo entero.
         // Mismo cálculo que ve el cliente en su app (js/frecuencia.js).
         const esEj = (a) => (a.ejercicios?.categoria || 'ejercicio') === 'ejercicio';
-        const { hecho, pedido, pct } = calcularCumplimiento(asignados, regsRes.data || [], desdeMs, ahora, esEj);
+        const { hecho, pedido, pct } = calcularCumplimiento(todosAsig, regsRes.data || [], { desdeMs, ahoraMs: ahora, cuenta: esEj });
         const superados = pasosSuperados(asignados);
         const ejercicios = asignados.filter((a) => esEj(a) && !superados.has(a.id)).length;
 
@@ -306,12 +307,12 @@ async function cargarResumenInicio(perro) {
 
         const items = [];
         if (pedido > 0) {
-            items.push(`<span class="rini__it"><b class="rini--${nivel}">${hecho}</b><small>de ${pedido} entrenos</small></span>`);
+            items.push(`<span class="rini__it"><b class="rini--${nivel}">${hecho}</b><small>de ${pedido} ejercicios</small></span>`);
         } else if (hecho > 0) {
-            items.push(`<span class="rini__it"><b>${hecho}</b><small>entrenos</small></span>`);
+            items.push(`<span class="rini__it"><b>${hecho}</b><small>ejercicios hechos</small></span>`);
         }
         if (ejercicios > 0) {
-            items.push(`<span class="rini__it"><b>${ejercicios}</b><small>${ejercicios === 1 ? 'ejercicio' : 'ejercicios'}</small></span>`);
+            items.push(`<span class="rini__it"><b>${ejercicios}</b><small>en la rutina</small></span>`);
         }
         if (segIds.length > 0) {
             const dots = cond.total > 0
@@ -3247,9 +3248,7 @@ async function cargarProgresoAdmin() {
     contenido.setAttribute('hidden', '');
 
     try {
-        const h = new Date();
-        const desde7 = new Date(h.getFullYear(), h.getMonth(), h.getDate() - 6).toISOString();
-        const [progResp, rachaResp, asigResp, regsResp] = await Promise.all([
+        const [progResp, rachaResp, asigResp] = await Promise.all([
             supabase.rpc('get_progreso_perro', {
                 p_perro_id: state.perroId,
                 p_inicio_semana: inicioSemanaLocalIsoAdmin(),
@@ -3262,26 +3261,17 @@ async function cargarProgresoAdmin() {
             supabase.from('ejercicios_asignados')
                 .select('id, asignado_en, progresa_de')
                 .eq('perro_id', state.perroId).eq('activo', true),
-            supabase.from('registros_ejercicio')
-                .select('ejercicio_asignado_id, datos_registro, practicas_rutina!inner(perro_id)')
-                .eq('practicas_rutina.perro_id', state.perroId)
-                .gte('registrado_en', desde7),
         ]);
         if (progResp.error) throw progResp.error;
         if (rachaResp.error) throw rachaResp.error;
         if (asigResp.error) throw asigResp.error;
-        if (regsResp.error) throw regsResp.error;
 
-        // Igual que la app del cliente: últimos siete días de calendario, sin
-        // los usos y sin los pasos que ya tienen uno siguiente.
+        // Igual que la app del cliente: de lunes a domingo y sin los pasos que
+        // ya tienen uno siguiente.
         const superados = pasosSuperados(asigResp.data);
-        const en7 = new Map();
-        (regsResp.data || []).filter(esEntreno).forEach((r) =>
-            en7.set(r.ejercicio_asignado_id, (en7.get(r.ejercicio_asignado_id) || 0) + 1));
 
         const filas = (progResp.data || [])
-            .filter((r) => !superados.has(r.ejercicio_asignado_id) && (r.min_semanal != null || r.max_diario != null))
-            .map((r) => ({ ...r, count_7d: en7.get(r.ejercicio_asignado_id) || 0 }));
+            .filter((r) => !superados.has(r.ejercicio_asignado_id) && (r.min_semanal != null || r.max_diario != null));
 
         if (filas.length === 0) {
             loading.setAttribute('hidden', '');
@@ -3303,8 +3293,8 @@ async function cargarProgresoAdmin() {
 
         // Orden: incumplidos → racha desc → nombre asc.
         filas.sort((a, b) => {
-            const ea = estadoChipFrecuencia(a.min_semanal, a.max_diario, a.count_7d);
-            const eb = estadoChipFrecuencia(b.min_semanal, b.max_diario, b.count_7d);
+            const ea = estadoChipFrecuencia(a.min_semanal, a.max_diario, a.count_semana);
+            const eb = estadoChipFrecuencia(b.min_semanal, b.max_diario, b.count_semana);
             const cumpleA = ea === 'en_zona' ? 1 : 0;
             const cumpleB = eb === 'en_zona' ? 1 : 0;
             if (cumpleA !== cumpleB) return cumpleA - cumpleB;
@@ -3333,9 +3323,9 @@ async function cargarProgresoAdmin() {
 function renderProgresoAdminItem(row, rachaMap) {
     // Chip principal: paridad visual con el cliente. Color por
     // estadoChipFrecuencia (rojo/verde/azul/sin). Texto del helper.
-    const estado = estadoChipFrecuencia(row.min_semanal, row.max_diario, row.count_7d);
+    const estado = estadoChipFrecuencia(row.min_semanal, row.max_diario, row.count_semana);
     const color  = COLOR_CHIP_FRECUENCIA[estado];
-    const texto  = textoChipFrecuencia(row.min_semanal, row.max_diario, row.count_7d);
+    const texto  = textoChipFrecuencia(row.min_semanal, row.max_diario, row.count_semana);
     const chipPrincipal = (texto && estado !== 'sin')
         ? `<span class="prog-admin-chip prog-admin-chip--${color}">${escapeHTML(texto)}</span>`
         : '';

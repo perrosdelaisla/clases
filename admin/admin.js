@@ -3299,7 +3299,7 @@ const PAUTA_CAMPO_LABEL = {
     dificultad: 'Dificultad',
     reps_sugeridas_min: 'Repeticiones (mín.)',
     reps_sugeridas_max: 'Repeticiones (máx.)',
-    min_semanal: 'Días por semana',
+    min_semanal: 'Veces por semana',
     max_diario: 'Máximo al día',
     valor_comida: 'Comida',
     nota_cliente: 'Nota para el tutor',
@@ -3325,7 +3325,7 @@ function revCifra(n, campo) {
         return r ? (m + ' min ' + r + ' s') : (m + ' min');
     }
     if (campo === 'objetivo_distancia') return v + (v === 1 ? ' paso' : ' pasos');
-    if (campo === 'min_semanal') return v + (v === 1 ? ' día/semana' : ' días/semana');
+    if (campo === 'min_semanal') return v + (v === 1 ? ' vez/semana' : ' veces/semana');
     if (campo === 'reps_sugeridas_min') return v + (v === 1 ? ' repetición' : ' repeticiones');
     return String(v);
 }

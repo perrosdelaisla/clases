@@ -166,7 +166,7 @@ function cifras() {
 }
 function semana() {
     const { total, van } = cifras(), faltan = total - van; if (!total) return '';
-    return `<div class="eg-sem"><p>${faltan ? `Os ${faltan === 1 ? 'falta <b>1 entreno</b>' : `faltan <b>${faltan} entrenos</b>`} para completar la semana` : '<b>¡Semana completa!</b> A partir de aquí, lo que os apetezca'}</p><div class="eg-barra" role="progressbar" aria-valuemin="0" aria-valuemax="${total}" aria-valuenow="${van}"><i style="--v:${van / total}"></i></div></div>`;
+    return `<div class="eg-sem"><p>${faltan ? `Os ${faltan === 1 ? 'falta <b>1 ejercicio</b>' : `faltan <b>${faltan} ejercicios</b>`} para completar la semana` : '<b>¡Semana completa!</b> A partir de aquí, lo que os apetezca'}</p><div class="eg-barra" role="progressbar" aria-valuemin="0" aria-valuemax="${total}" aria-valuenow="${van}"><i style="--v:${van / total}"></i></div></div>`;
 }
 
 async function fin() {
