@@ -16,14 +16,14 @@
 // lo suyo en perros, planes_caso, ejercicios_asignados, citas, etc.
 // =====================================================================
 
-import { supabase, getSessionConTimeout, recuperarSesionDeStorage } from './supabase.js?v=t1e';
-import { initSwipeTabs } from './swipe-tabs.js?v=t1e';
+import { supabase, getSessionConTimeout, recuperarSesionDeStorage } from './supabase.js?v=t1f';
+import { initSwipeTabs } from './swipe-tabs.js?v=t1f';
 import {
     estadoChipFrecuencia,
     COLOR_CHIP_FRECUENCIA,
     textoChipFrecuencia,
-    textoObjetivoBajoNombre, esEntreno, pasosSuperados, calcularCumplimiento } from './frecuencia.js?v=t1e';
-import { activarNotificaciones, desactivarNotificaciones, estadoNotificaciones } from './push-cliente.js?v=t1e';
+    textoObjetivoBajoNombre, esEntreno, pasosSuperados, calcularCumplimiento } from './frecuencia.js?v=t1f';
+import { activarNotificaciones, desactivarNotificaciones, estadoNotificaciones } from './push-cliente.js?v=t1f';
 
 // Intro UCM: duración mínima del telón de arranque para que la animación se
 // vea entera aunque los datos carguen rápido.
@@ -6021,8 +6021,11 @@ function stEntreno() {
         const cuando = _statsPeriodo === 'ano'
             ? 'Desde que le asignamos cada ejercicio'
             : `En los últimos ${dias} días`;
-        sub.textContent = `${cuando} se hicieron ${hecho} de las ${pedido} veces pedidas.`
-            + (extra ? ` Y ${extra} más de lo pedido.` : '');
+        const reciente = _statsPeriodo === '7d' && rutinaVigente().some((f) =>
+            _progresoCache.get(f.id)?.min_semanal > 0 && Date.now() - new Date(f.asignado_en).getTime() < 7 * 86400000);
+        sub.textContent = `${cuando} hicisteis ${hecho} ${hecho === 1 ? 'ejercicio' : 'ejercicios'} de los ${pedido} ${_statsPeriodo === '7d' ? 'de la semana' : 'pedidos'}.`
+            + (extra ? ` Y ${extra} más de lo pedido.` : '')
+            + (reciente && pct < 100 ? ' Hay ejercicios recién puestos: su semana acaba de empezar.' : '');
     }
 
     const verde = stColor('--st-verde');
@@ -7518,7 +7521,7 @@ function rcTiraHTML(ahora) {
 
     // Verde al llegar al objetivo, rojo por debajo de la mitad, ámbar en medio.
     const pct = d.pct;
-    const nivel = pct == null ? '' : (pct >= 100 ? 'ok' : (pct < 50 ? 'flojo' : 'medio'));
+    const nivel = pct == null ? '' : (pct >= 100 ? 'ok' : (pct < 50 && d.dias >= 7 ? 'flojo' : 'medio'));
 
     if (d.pedido > 0) {
         items.push(`<span class="rc__it"><b class="rc__n--${nivel}">${d.hecho}</b><small>de ${d.pedido} entrenos</small></span>`);
