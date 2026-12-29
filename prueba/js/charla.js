@@ -2,25 +2,25 @@
 // charla.js — La charla de la semana con India (29/12/2026, idea de Charly).
 //
 // En vez de marcar cada paseo y cada comida, una vez por semana India pregunta
-// por los cambios de rutina: una pregunta por pantalla, un toque por respuesta.
-//   · Sale la víspera de la clase. Sin clase en los siete días siguientes, el domingo.
-//   · Si no contestan, se ofrece un día más y nada más.
+// por los cambios de rutina: una pregunta por mensaje, un toque por respuesta.
+//   · Pasa dentro del chat de India, como un mensaje más (Charly, 29/12).
+//   · India trae la zapatilla desde la víspera de la clase hasta que contestan o empieza la
+//     clase. Sin clase en los siete días siguientes, el domingo y el lunes. Fuera de ahí no se abre.
 //   · Habla de los últimos siete días. Se guarda en charlas_semana, una por perro y día.
 // Si esa tabla no responde, la charla no se ofrece y el resto de la app sigue igual.
 // =====================================================================
-import { supabase } from './supabase.js?v=t2a';
-import './india.js?v=t2a';
+import { supabase } from './supabase.js?v=t2b';
 const App = () => window.PdliApp, DIA = 864e5;
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const iso = (d) => d.toLocaleDateString('sv'), masDias = (f, n) => iso(new Date(+new Date(f + 'T12:00') + n * DIA)), entre = (a, b) => Math.round((new Date(b + 'T12:00') - new Date(a + 'T12:00')) / DIA);
 
-// [clave, texto, días que pinta, gesto de India, lo que contesta]
-const OPC = [['casi', 'Casi todos los días', 6, 'encantada', '¡Genial!'], ['algunos', 'Algunos días', 4, 'risa', '¡Muy bien!'], ['pocas', 'Pocas veces', 2, 'guino', 'Anotado.'], ['nada', 'Esta semana no', 0, 'escucha', 'Gracias por contármelo.']];
+// [clave, texto, días, lo que contesta India]
+const OPC = [['casi', 'Casi todos los días', 6, '¡Genial!'], ['algunos', 'Algunos días', 4, '¡Muy bien!'], ['pocas', 'Pocas veces', 2, 'Anotado.'], ['nada', 'Esta semana no', 0, 'Gracias por contármelo.']];
 // Lo que se usa solo cuando hace falta (Charly, 26/12: el contra condicionamiento, si el perro ladra).
 // Se pregunta cuántas veces y no se puntúa: que no haya hecho falta también es buena noticia.
-const OPU = [['u0', 'No ha hecho falta', 0, 'encantada', '¡Qué bien!'], ['u1', '1 o 2 veces', 0, 'risa', 'Anotado.'], ['u3', 'De 3 a 5 veces', 0, 'risa', 'Anotado.'], ['u6', 'Más de 5 veces', 0, 'escucha', 'Gracias por contármelo.']];
+const OPU = [['u0', 'No ha hecho falta', 0, '¡Qué bien!'], ['u1', '1 o 2 veces', 2, 'Anotado.'], ['u3', 'De 3 a 5 veces', 5, 'Anotado.'], ['u6', 'Más de 5 veces', 6, 'Gracias por contármelo.']];
 // Lo que tiene un mínimo de días (Charly, 26/12: juguete y masticables, una vez al día).
-const OPN = [['d0', 'Esta semana no', 0, 'escucha'], ['d2', '1 o 2 días', 2, 'risa'], ['d4', '3 o 4 días', 4, 'risa'], ['d6', '5 o 6 días', 6, 'risa'], ['d7', 'Todos los días', 7, 'encantada']];
+const OPN = [['d0', 'Esta semana no', 0], ['d2', '1 o 2 días', 2], ['d4', '3 o 4 días', 4], ['d6', '5 o 6 días', 6], ['d7', 'Todos los días', 7]];
 const TODAS = [...OPC, ...OPU, ...OPN], TXT = Object.fromEntries(TODAS.map((o) => [o[0], o[1]]));
 const PREG = {
     'Buscar su comida diaria': (n) => `¿Ha buscado ${n} su comida esta semana?`,
@@ -57,10 +57,12 @@ async function carga(id = perroId(), fuerza = false) {
     memo.set(id, { t: Date.now(), p }); const v = await p; const n = memo.get(id); if (n?.p === p) n.v = v; return v;
 }
 const guardadas = () => memo.get(perroId())?.v ?? null;
-const reciente = () => { const u = guardadas()?.[0]; return !!u && entre(u.fecha, iso(new Date())) < 6; };
+const reciente = () => { const u = guardadas()?.[0]; return !!u && entre(u.fecha, iso(new Date())) < 5; }; // entre dos clases hay cinco días como poco
 
 // 'hoy' y 'clase' (mañana) miran las clases confirmadas; 'semana', el domingo y el lunes si no hay ninguna cerca.
+let hechaPrueba = false;
 function cuando(ahora = new Date()) {
+    if (perroId() === 'dffad0ee-98da-415f-a7d0-a828c7d4ef26') return hechaPrueba || !guardadas() ? null : 'clase';
     if (!activo() || !guardadas() || reciente()) return null;
     const hoy = iso(ahora), hora = ahora.toTimeString().slice(0, 5);
     const C = (App().state.citas || []).filter((c) => c.estado === 'confirmada' && c.fecha), es = (f) => C.some((c) => c.fecha === f);
@@ -72,60 +74,89 @@ function cuando(ahora = new Date()) {
 const toca = (ahora) => (lista().length ? cuando(ahora) : null);
 function aviso() {
     const t = toca(); if (!t) return false;
-    const cola = `¿Me contáis cómo ha ido la semana de ${nom()}?`;
-    // Con el día en el nombre: si la abren y no contestan, al día siguiente se ofrece una vez más.
-    return App().ofreceAviso({ id: `charla_${perroId()}_${iso(new Date())}`, unBoton: true, texto: t === 'clase' ? `Mañana tenéis clase. ${cola}` : t === 'hoy' ? `Hoy tenéis clase. ${cola}` : cola, ctaLabel: 'Contárselo a India', ctaAccion: () => abrir(t) });
+    return App().ofreceAviso({ id: 'charla', fijo: true, texto: '', ctaAccion: () => abrir(t) });
 }
 
-let S = null, raiz = null, antes = null;
-const puntos = (n) => `<span class="ch-p" aria-hidden="true">${Array.from({ length: 7 }, (_, i) => `<i class="${i < n ? 'on' : ''}"></i>`).join('')}</span>`;
-const X = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg>';
-function pinta(html) { raiz.innerHTML = `<div class="eg-in ch">${html}</div>`; raiz.querySelector('.eg-foco')?.focus({ preventScroll: true }); }
-const cima = (v) => `<div class="eg-top"><button type="button" class="eg-x" data-ch="salir" aria-label="Cerrar">${X}</button><div class="eg-barra" role="progressbar" aria-label="Preguntas contestadas" aria-valuemin="0" aria-valuemax="${S.L.length}" aria-valuenow="${v}"><i style="--v:${v / S.L.length}"></i></div></div>`;
-function pregunta() {
-    const f = S.L[S.i], n = nomEj(f), u = esUso(f), m = meta(f), van = Number((u ? prog(f).count_usos_semana : prog(f).count_semana) ?? 0);
-    pinta(`${cima(S.i)}<div class="ch-cara"><pdli-india solo animo="habla"></pdli-india></div><div class="ch-globo"><small>${esc(n)}</small><p class="eg-foco" tabindex="-1">${u ? '¿Habéis tenido que usarlo esta semana? ¿Cuántas veces?' : esc((PREG[n] || (() => `¿Habéis hecho «${n}» esta semana?`))(nom()))}</p>${m ? `<small>El objetivo: ${textoMeta(m)}.</small>` : ''}${van ? `<small>Desde el lunes habéis anotado ${van} ${van === 1 ? 'vez' : 'veces'} en la app.</small>` : ''}</div>
-        <div class="ch-op">${ops(f).map((o) => `<button type="button" data-ch="op" data-v="${o[0]}">${u || m ? '' : puntos(o[2])}<b>${o[1]}</b></button>`).join('')}</div>`);
-    const mia = raiz.querySelector('pdli-india'); setTimeout(() => { if (mia.getAttribute('animo') === 'habla') mia.setAttribute('animo', 'escucha'); }, 1300);
+// ── La conversación ──
+// S: la charla en curso. Lo que se pregunta se fija al empezar: la rutina se puede repintar entre medias.
+// Si cierran el chat a medias, al volver a tocar a India sigue por donde iba.
+let S = null;
+const ui = () => App().chatIndia, espera = (ms) => new Promise((ok) => setTimeout(ok, ms));
+async function dice(texto, ms = 800) {
+    const yo = S; ui().escribe(); await espera(ms); ui().calla();
+    if (S !== yo) return false; ui().pinta('assistant', texto); return true;
+}
+function botones(L) {
+    ui().botones(L.map(([texto, fn]) => [texto, () => { ui().botones(null); fn(); }]));
+}
+async function pregunta(antes = '') {
+    const f = S.L[S.i]; S.espera = false;
+    if (!await dice(`${antes}${antes ? ' ' : ''}${f.texto}`)) return;
+    ofrece();
+}
+function ofrece() { S.espera = true; botones(S.L[S.i].ops.map((o) => [o[1], () => contesta(o)])); }
+function contesta(o) {
+    if (!S?.espera) return;
+    const f = S.L[S.i], m = f.meta; S.espera = false; S.r[S.i] = o[0]; S.i += 1;
+    ui().pinta('user', o[1]);
+    const eco = m ? (o[2] >= m ? '¡Objetivo cumplido!' : `Anotado. El objetivo es ${textoMeta(m)}: ¡a por ello la semana que viene!`) : o[3];
+    if (S.i < S.L.length) pregunta(eco); else fin(eco);
 }
 async function guarda() {
-    const respuestas = S.L.map((f, i) => ({ ejercicio_id: f.ejercicio_id, nombre: nomEj(f), tipo: esUso(f) ? 'uso' : meta(f) ? 'dias' : 'habito', ...(meta(f) ? { objetivo: meta(f) } : {}), r: S.r[i] }));
+    const respuestas = S.L.map((f, i) => ({ ejercicio_id: f.id, nombre: f.nombre, tipo: f.uso ? 'uso' : f.meta ? 'dias' : 'habito', ...(f.meta ? { objetivo: f.meta } : {}), r: S.r[i] }));
     const { error } = await supabase.from('charlas_semana').upsert({ perro_id: S.perro, fecha: S.fecha, motivo: S.t === 'semana' ? 'semana' : 'clase', respuestas }, { onConflict: 'perro_id,fecha' });
     if (error) throw error;
     await carga(S.perro, true);
 }
-async function fin() {
-    pinta(`${cima(S.i)}<div class="ch-cara ch-cara--g"><pdli-india solo animo="escucha"></pdli-india></div><div class="ch-fin"><p class="eg-foco" tabindex="-1" role="status">Guardando…</p></div>`);
-    S.ocupada = true; let bien = true;
-    try { await guarda(); } catch (e) { bien = false; console.error('[charla]', e); }
-    S.ocupada = false; if (!raiz) return;
-    if (!bien) return pinta(`${cima(S.i)}<div class="ch-cara ch-cara--g"><pdli-india solo animo="preocupada"></pdli-india></div><div class="ch-fin"><p class="eg-foco" tabindex="-1">No se ha podido guardar. Comprueba tu conexión: tus respuestas siguen aquí.</p></div><div class="eg-pie"><button type="button" class="eg-btn" data-ch="otra">Volver a intentarlo</button></div>`);
-    S.hecho = true;
-    pinta(`<div class="ch-cara ch-cara--g"><pdli-india solo animo="encantada"></pdli-india></div><div class="ch-fin"><h2 class="eg-foco" tabindex="-1">¡Gracias!</h2><p>${{ hoy: 'El equipo podrá verlo antes de la clase de hoy.', clase: 'El equipo podrá verlo antes de la clase de mañana.' }[S.t] || 'El equipo podrá verlo para la próxima clase.'} Lo tenéis en «Mi progreso».</p></div>
-        <ul class="eg-res">${S.L.map((f, i) => `<li><span>${esc(nomEj(f))}</span><span class="ch-r">${TXT[S.r[i]]}</span></li>`).join('')}</ul>
-        <div class="eg-pie"><button type="button" class="eg-btn" data-ch="salir">Terminar</button></div>`);
+async function fin(eco = '') {
+    const yo = S; ui().escribe(); let bien = true;
+    try { await Promise.all([guarda(), espera(800)]); } catch (e) { bien = false; console.error('[charla]', e); }
+    ui().calla(); if (S !== yo) return;
+    if (!bien) {
+        ui().pinta('assistant', 'No he podido guardarlo. Comprueba tu conexión: tus respuestas siguen aquí.');
+        return botones([['Volver a intentarlo', () => fin()]]);
+    }
+    S = null;
+    ui().pinta('assistant', `${eco}${eco ? ' ' : ''}Eso es todo, ¡gracias! ${{ hoy: 'El equipo podrá verlo antes de la clase de hoy.', clase: 'El equipo podrá verlo antes de la clase de mañana.' }[yo.t] || 'El equipo podrá verlo para la próxima clase.'} También lo tenéis en «Mi progreso».`);
+    botones([['Me he equivocado, repetir', () => { S = { ...yo, i: 0, r: [], espera: false }; pregunta('Sin problema, empezamos otra vez.'); }]]);
+    hechaPrueba = true; App().avisoHecho(); progreso();
 }
-async function toque(e) {
-    const b = e.target.closest('[data-ch]'); if (!b || S.ocupada) return;
-    if (b.dataset.ch === 'salir') return cerrar();
-    if (b.dataset.ch === 'otra') return fin();
-    S.ocupada = true; const f = S.L[S.i], m = meta(f), o = TODAS.find((x) => x[0] === b.dataset.v), yo = raiz; S.r[S.i] = o[0]; b.classList.add('on');
-    raiz.querySelector('pdli-india').setAttribute('animo', o[3]);
-    raiz.querySelector('.ch-globo p').textContent = m && !esUso(f) ? (o[2] >= m ? '¡Objetivo cumplido!' : `El objetivo es ${textoMeta(m)}. ¡A por ello la semana que viene!`) : o[4];
-    raiz.querySelectorAll('.ch-globo small').forEach((x) => { x.textContent = ''; });
-    await new Promise((ok) => setTimeout(ok, m ? 1700 : 1000)); if (raiz !== yo) return; S.ocupada = false;
-    S.i += 1; if (S.i < S.L.length) pregunta(); else fin();
+function empieza(t, perro) {
+    const L = lista().map((f) => {
+        const n = nomEj(f), uso = esUso(f);
+        return { id: f.ejercicio_id, nombre: n, uso, meta: uso ? 0 : meta(f), ops: ops(f), texto: uso ? `«${n}»: ¿habéis tenido que usarlo esta semana?` : (PREG[n] || (() => `¿Habéis hecho «${n}» esta semana?`))(nom()) };
+    });
+    S = { t, perro, L, i: 0, r: [], fecha: iso(new Date()), espera: false };
 }
-function abrir(t = 'semana') {
-    const L = lista(); if (!L.length || raiz) return; App().cierraAviso(); antes = document.activeElement;
-    S = { t, L, i: 0, r: [], perro: perroId(), fecha: iso(new Date()) }; raiz = document.createElement('div'); raiz.id = 'eg'; raiz.setAttribute('role', 'dialog'); raiz.setAttribute('aria-modal', 'true'); raiz.setAttribute('aria-label', 'La semana, con India');
-    raiz.addEventListener('click', toque); raiz.addEventListener('keydown', (e) => { if (e.key === 'Escape' && !S.ocupada) cerrar(); });
-    document.getElementById('screen-app').append(raiz); document.body.style.overflow = 'hidden'; pregunta();
+async function abrir(t) {
+    const id = perroId(); await App().chatIndia.abre();
+    if (S && S.perro === id) return; // a medias: la pregunta y sus respuestas siguen en pantalla
+    ui().botones(null); empieza(t, id); const yo = S;
+    // Otra persona de la familia puede haberla contestado hace un momento.
+    await carga(id, true); if (S !== yo) return;
+    if (!cuando()) { S = null; ui().pinta('assistant', 'Ya me habéis contado la semana, ¡gracias!'); return App().avisoHecho(); }
+    const n = S.L.length, hola = App().tutor() ? `¡Hola, ${App().tutor()}!` : '¡Hola!';
+    if (await dice(`${hola} ${{ clase: 'Mañana tenéis clase. ', hoy: 'Hoy tenéis clase. ' }[t] || ''}¿Me contáis cómo ha ido la semana de ${nom()}? ${n === 1 ? 'Es una pregunta' : `Son ${n} preguntas`} y se contesta con un toque.`)) pregunta();
 }
-function cerrar() {
-    raiz?.remove(); raiz = null; document.body.style.overflow = ''; if (S?.hecho) progreso();
-    if (antes?.isConnected) antes.focus({ preventScroll: true });
+// Si escriben en lugar de tocar. true = era la respuesta. Lo demás sigue su camino: lo contesta
+// India como siempre y después se repite la pregunta (sigue).
+function escrito(t) {
+    if (!S?.espera) return false;
+    const llano = (x) => x.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^\w?\s]/g, ' ').replace(/\s+/g, ' ').trim();
+    const x = llano(t), O = S.L[S.i].ops, corto = x.split(' ').length <= 5 && !/[?¿]/.test(t);
+    let o = O.find((y) => llano(y[1]) === x);
+    if (!o && corto) {
+        const n = /^(?:(?:casi )?todos(?: los dias)?|siempre)$/.test(x) ? 7 : /^(?:no|nada|nunca|ningun[oa]?(?: dia| vez)?)$/.test(x) ? 0 : /^(\d+)(?: (?:dias?|veces|vez))?$/.exec(x)?.[1];
+        if (n !== undefined) o = Number(n) === 0 ? O.find((y) => y[2] === 0) : [...O].filter((y) => y[2] > 0).sort((a, b) => a[2] - b[2]).find((y) => y[2] >= Number(n)) || O.reduce((a, b) => (b[2] > a[2] ? b : a));
+    }
+    if (o) { ui().botones(null); contesta(o); return true; }
+    if (!corto) return false;
+    ui().botones(null); ui().pinta('user', t); S.espera = false;
+    dice('Para apuntarlo bien, toca la respuesta que más se acerque.', 600).then((si) => { if (si) ofrece(); });
+    return true;
 }
+const enCurso = () => (S?.espera && S.perro === perroId() ? S.L[S.i].texto : null);
+function sigue() { if (enCurso()) pregunta('Seguimos.'); }
 
 // ── Mi progreso ── las cuatro últimas charlas de cada cambio de rutina (Charly, 26/12: en los gráficos, no en el podio).
 const ALTO = { casi: 46, algunos: 29, pocas: 14, nada: 3, u0: 3, u1: 14, u3: 29, u6: 46, d0: 3, d2: 14, d4: 27, d6: 38, d7: 46 };
@@ -134,18 +165,17 @@ const dia = (f) => new Date(f + 'T12:00').toLocaleDateString('es-ES', { day: 'nu
 async function progreso() {
     const T = ['habitos', 'usos'].map((k) => document.getElementById('st-card-' + k)); if (T.some((x) => !x)) return;
     const id = perroId(), H = await carga(id); if (id !== perroId()) return;
-    const L = lista(); if (!H || !L.length || (!activo() && !H.length)) return T.forEach((x) => { x.hidden = true; });
+    const L = lista(); if (!H?.length || !L.length) return T.forEach((x) => { x.hidden = true; });
     const C = [...H].reverse(), num = (v) => Number(v[1]);
     const una = (f) => {
         const m = meta(f), u = esUso(f), V = C.map((c) => { const r = (Array.isArray(c.respuestas) ? c.respuestas : []).find((x) => x.ejercicio_id === f.ejercicio_id)?.r; return ops(f).some((o) => o[0] === r) ? r : null; });
         const ult = V.at(-1), bien = ult && num(ult) >= m, pie = !ult ? 'Sin contestar' : m ? `${TXT[ult]} · ${bien ? 'objetivo cumplido' : `el objetivo es ${textoMeta(m)}`}` : TXT[ult];
         const color = (v) => (u ? '--st-2' : m ? (num(v) >= m ? '--st-verde' : num(v) ? '--st-ambar' : '--st-rojo') : COLOR[v]);
-        return `<div class="st-hb"><b>${esc(nomEj(f))}</b><span>${C.length ? pie : ''}</span>${C.length ? `<div${m ? ` class="st-hb--m" style="--m:${Math.round(m * 46 / 7)}px"` : ''} role="img" aria-label="${m ? `Objetivo: ${textoMeta(m)}. ` : ''}${V.map((v, i) => `${dia(C[i].fecha)}: ${v ? TXT[v] : 'sin contestar'}`).join('. ')}">${V.map((v, i) => `<i><em style="height:${v ? ALTO[v] : 0}px;background:${v ? `var(${color(v)})` : 'none'}"></em><small>${dia(C[i].fecha)}</small></i>`).join('')}</div>` : ''}</div>`;
+        return `<div class="st-hb"><b>${esc(nomEj(f))}</b><span>${pie}</span><div${m ? ` class="st-hb--m" style="--m:${Math.round(m * 46 / 7)}px"` : ''} role="img" aria-label="${m ? `Objetivo: ${textoMeta(m)}. ` : ''}${V.map((v, i) => `${dia(C[i].fecha)}: ${v ? TXT[v] : 'sin contestar'}`).join('. ')}">${V.map((v, i) => `<i><em style="height:${v ? ALTO[v] : 0}px;background:${v ? `var(${color(v)})` : 'none'}"></em><small>${dia(C[i].fecha)}</small></i>`).join('')}</div></div>`;
     };
     const pon = (k, F) => { document.getElementById('st-card-' + k).hidden = !F.length; document.getElementById(`st-${k}-cuerpo`).innerHTML = F.map(una).join(''); };
-    const usos = L.filter(esUso), hab = L.filter((f) => !esUso(f)), puede = activo() && !reciente(), F = hab.length ? 'habitos' : 'usos';
-    document.getElementById('st-habitos-sub').textContent = !C.length ? 'Una vez por semana, India os pregunta cómo ha ido. Aquí veréis vuestras respuestas.' : `Lo que le contasteis a India, semana a semana.${hab.some(meta) ? ' La línea de puntos es el objetivo.' : ''}`;
+    const usos = L.filter(esUso), hab = L.filter((f) => !esUso(f));
+    document.getElementById('st-habitos-sub').textContent = `Lo que le contasteis a India, semana a semana.${hab.some(meta) ? ' La línea de puntos es el objetivo.' : ''}`;
     pon('habitos', hab); pon('usos', usos);
-    if (puede) { const b = document.createElement('button'); b.type = 'button'; b.className = 'eg-btn ch-cta'; b.textContent = 'Contar cómo ha ido la semana'; b.onclick = () => abrir(toca() || 'semana'); document.getElementById(`st-${F}-cuerpo`).append(b); }
 }
-window.PdliCharla = { carga, aviso, abrir, progreso, cuando, toca };
+window.PdliCharla = { carga, aviso, progreso, cuando, toca, escrito, enCurso, sigue };

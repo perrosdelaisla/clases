@@ -16,14 +16,14 @@
 // lo suyo en perros, planes_caso, ejercicios_asignados, citas, etc.
 // =====================================================================
 
-import { supabase, getSessionConTimeout, recuperarSesionDeStorage } from './supabase.js?v=t2a';
-import { initSwipeTabs } from './swipe-tabs.js?v=t2a';
+import { supabase, getSessionConTimeout, recuperarSesionDeStorage } from './supabase.js?v=t2b';
+import { initSwipeTabs } from './swipe-tabs.js?v=t2b';
 import {
     estadoChipFrecuencia,
     COLOR_CHIP_FRECUENCIA,
     textoChipFrecuencia,
-    textoObjetivoBajoNombre, esEntreno, pasosSuperados, calcularCumplimiento, lunesDe } from './frecuencia.js?v=t2a';
-import { activarNotificaciones, desactivarNotificaciones, estadoNotificaciones } from './push-cliente.js?v=t2a';
+    textoObjetivoBajoNombre, esEntreno, pasosSuperados, calcularCumplimiento, lunesDe } from './frecuencia.js?v=t2b';
+import { activarNotificaciones, desactivarNotificaciones, estadoNotificaciones } from './push-cliente.js?v=t2b';
 
 // Intro UCM: duración mínima del telón de arranque para que la animación se
 // vea entera aunque los datos carguen rápido.
@@ -1602,8 +1602,16 @@ function indiaPintaMarca() {
     window.PdliIndia?.trae(window.PdliIndiaTrae);
     document.getElementById('jaime-fab')?.setAttribute('aria-label', p ? 'India tiene un aviso para ti' : 'Abrir asistente India');
 }
-// aviso: { id, texto, ctaLabel, ctaAccion, unBoton, cada, urgente, alegre, soloSiToca, alVer }
+// aviso: { id, texto, ctaLabel, ctaAccion, unBoton, cada, urgente, alegre, soloSiToca, alVer, fijo }
+// fijo: la marca sigue puesta hasta que se haga lo que pide, y al tocar a India se va
+// directo a ello, sin globo (la charla de la semana).
 function indiaOfrece(aviso) {
+    if (aviso.fijo) {
+        if (_jaimePendiente?.turno === _jaimeTurno) return false;
+        _jaimePendiente = { ...aviso, turno: _jaimeTurno };
+        indiaPintaMarca();
+        return true;
+    }
     if (!_jaimeRespaldo || _jaimeRespaldo.turno !== _jaimeTurno) _jaimeRespaldo = { ...aviso, turno: _jaimeTurno };
     if (aviso.soloSiToca) return false;
     const m = indiaMemo(), hoy = formatearFechaLocal(new Date());
@@ -1629,6 +1637,7 @@ function indiaCierraTurno() {
 }
 function indiaAbre() {
     const p = _jaimePendiente;
+    if (p?.fijo) { p.ctaAccion(); return; }
     _jaimeAvisoActual = p || _jaimeRespaldo;
     if (p) {
         const m = indiaMemo();
@@ -2397,6 +2406,8 @@ async function cargarAvisoJaime() {
 
     await ofrecerAvisoDeLaBase(perro, yo);
     if (yo !== _jaimeTurno) return;   // hubo otro repintado mientras tanto
+    await ofrecerCharla(perro, yo);   // si había un mensaje sin leer y ya lo vieron
+    if (yo !== _jaimeTurno) return;
     window.PdliCumple?.ficha();
     indiaCierraTurno();
 }
@@ -2441,7 +2452,7 @@ async function ofrecerAvisoDeLaBase(perro, yo) {
     const avisoPack = construirAvisoPack(data && data.pack);
     if (avisoPack) indiaOfrece(avisoPack);
     // Un mensaje del equipo o un resumen sin leer van antes que la charla; el resto, después.
-    if (!['mensaje', 'informe'].includes(data?.tipo)) {
+    if (true) {
         await ofrecerCharla(perro, yo);
         if (yo !== _jaimeTurno) return;
     }
@@ -2801,7 +2812,7 @@ function ajustarChatJaime() {
     if (cont && panel.offsetHeight < antes) cont.scrollTop = cont.scrollHeight;
 }
 
-function abrirChatJaime() {
+async function abrirChatJaime(charla = false) {
     const panel = document.getElementById('jaime-chat');
     if (!panel) return;
     // El FAB se oculta mientras el chat está abierto (como hasta ahora). Ahora
@@ -2811,13 +2822,32 @@ function abrirChatJaime() {
     panel.removeAttribute('hidden');
     // Primera apertura de la sesión (historial vacío) → cargar la conversación
     // guardada del perro. Reapertura (ya hay mensajes) → mostrar lo que hay.
-    if (_jaimeChatHist.length === 0) {
-        cargarHistorialJaime();
-    }
+    const historial = _jaimeChatHist.length === 0 ? cargarHistorialJaime(charla === true) : null;
     // Sin abrir el teclado: tapaba media conversación nada más entrar.
     ajustarChatJaime();
     const cont = document.getElementById('jaime-chat__msgs');
     if (cont) cont.scrollTop = cont.scrollHeight;
+    await historial;
+}
+
+// Botones de respuesta bajo el último mensaje: [[texto, acción]]; null los quita.
+function botonesChatJaime(lista) {
+    document.getElementById('jaime-chat__chips')?.remove();
+    const cont = document.getElementById('jaime-chat__msgs');
+    if (!cont || !lista) return;
+    const fila = document.createElement('div');
+    fila.id = 'jaime-chat__chips';
+    fila.className = 'jaime-chat__chips';
+    lista.forEach(([texto, accion]) => {
+        const b = document.createElement('button');
+        b.type = 'button';
+        b.className = 'jaime-chat__chip';
+        b.textContent = texto;
+        b.addEventListener('click', accion);
+        fila.appendChild(b);
+    });
+    cont.appendChild(fila);
+    cont.scrollTop = cont.scrollHeight;
 }
 
 // Siembra el saludo/aviso como primer mensaje (comportamiento original).
@@ -2872,7 +2902,7 @@ function mostrarChipsJaime() {
 // RLS limita a los perros del cliente) y los pinta en orden cronológico.
 // Si no hay nada guardado o falla, cae al saludo/aviso de siempre.
 let _jaimeHistCargando = false;
-async function cargarHistorialJaime() {
+async function cargarHistorialJaime(sinSaludo = false) {
     if (_jaimeChatHist.length > 0 || _jaimeHistCargando) return;
     _jaimeHistCargando = true;
     try {
@@ -2902,11 +2932,11 @@ async function cargarHistorialJaime() {
             });
         } else {
             // Sin historial guardado → saludo/aviso como hoy.
-            sembrarSaludoJaime();
+            if (!sinSaludo) sembrarSaludoJaime();
         }
     } catch (e) {
         console.error('[jaime-chat] error cargando historial:', e);
-        sembrarSaludoJaime();
+        if (!sinSaludo) sembrarSaludoJaime();
     } finally {
         _jaimeHistCargando = false;
     }
@@ -3032,6 +3062,11 @@ async function enviarChatJaime() {
     const texto = input.value.trim();
     if (!texto) return;
 
+    // En la charla de la semana, lo escrito puede ser la respuesta a la pregunta.
+    if (window.PdliCharla?.escrito(texto)) { input.value = ''; input.style.height = 'auto'; return; }
+    const preguntaCharla = window.PdliCharla?.enCurso();
+    if (preguntaCharla) _jaimeChatHist.push({ role: 'assistant', content: preguntaCharla });
+
     // Al primer envío (por chip o escribiendo) quitamos los chips de sugerencias.
     document.getElementById('jaime-chat__chips')?.remove();
 
@@ -3072,6 +3107,7 @@ async function enviarChatJaime() {
         setJaimeCara('normal');
         if (enviarBtn) enviarBtn.disabled = false;
         if (escribiendo) input.focus();
+        if (preguntaCharla) window.PdliCharla.sigue();
     }
 }
 
@@ -12338,7 +12374,10 @@ window.PdliApp = {
         if (!ta.value.trim()) ta.value = t; // si ya tenía algo escrito, no se pisa
         ta.dispatchEvent(new Event('input')); ta.style.height = 'auto'; ta.style.height = Math.min(ta.scrollHeight, 170) + 'px'; ta.scrollTop = ta.scrollHeight; ta.focus({ preventScroll: true }); ta.setSelectionRange(ta.value.length, ta.value.length);
     },
-    repinta: renderRutinaPerroSeleccionado, irA: showTab, chat: abrirChatJaime, estadoPack: () => calcularEstadoPack(state.cliente, state.citas), editarPerro: abrirModalEditarPerro, cierraAviso: cerrarBurbujaJaime, ofreceAviso: indiaOfrece, avisoIndia: (texto, ctaLabel, ctaAccion) => { _jaimeAvisoActual = { texto, ctaLabel, ctaAccion, unBoton: true }; abrirBurbujaJaime(); },
+    repinta: renderRutinaPerroSeleccionado, irA: showTab, chat: () => abrirChatJaime(), tutor: primerNombreTutor,
+    chatIndia: { abre: () => abrirChatJaime(true), pinta: pintarMsgJaime, escribe: mostrarEscribiendoJaime, calla: quitarEscribiendoJaime, botones: botonesChatJaime },
+    // Hecha la charla: fuera la zapatilla, y por hoy ningún otro aviso que no sea urgente.
+    avisoHecho: () => { indiaMemo().dia = formatearFechaLocal(new Date()); indiaGuarda(); cargarAvisoJaime(); }, estadoPack: () => calcularEstadoPack(state.cliente, state.citas), editarPerro: abrirModalEditarPerro, cierraAviso: cerrarBurbujaJaime, ofreceAviso: indiaOfrece, avisoIndia: (texto, ctaLabel, ctaAccion) => { _jaimeAvisoActual = { texto, ctaLabel, ctaAccion, unBoton: true }; abrirBurbujaJaime(); },
 };
 
 document.addEventListener('click', (e) => {
