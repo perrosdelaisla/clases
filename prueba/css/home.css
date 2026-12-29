@@ -1,0 +1,968 @@
+/* PDLI · Home rediseñada — portada fiel del prototipo de Design.
+   Todo scopeado bajo .home (no pisa el CSS existente).
+   Tema claro/oscuro via .home[data-theme="oscuro"]. */
+
+:root{
+  --display:'Bebas Neue','Oswald',Impact,sans-serif;
+  --body:'Inter',system-ui,-apple-system,sans-serif;
+  --type-scale:1; --dens:1; --head-scale:1;
+}
+
+.home /* ============================================================
+   PDLI · Home rediseñada — hoja base
+   Tres direcciones, .home tema claro/oscuro, .home densidad por tweaks.
+   ============================================================ */
+.home *, .home *::before, .home *::after{box-sizing:border-box;}
+.home html, .home body{margin:0;padding:0;}
+.home body{
+  font-family:var(--body);
+  background:#16140F;
+  color:var(--pdli-crema);
+  -webkit-font-smoothing:antialiased;
+  -moz-osx-font-smoothing:grayscale;
+  min-height:100vh;
+}
+.home button{font-family:inherit;}
+.home /* ============================================================
+   CHROME (barra de herramientas de la maqueta)
+   ============================================================ */
+.chrome{
+  position:sticky; top:0; z-index:60;
+  background:rgba(15,14,10,0.95);
+  border-bottom:1px solid rgba(245,239,224,0.08);
+  backdrop-filter:blur(8px); -webkit-backdrop-filter:blur(8px);
+}
+.home .chip{
+  font-family:var(--body); font-size:12px; font-weight:500;
+  background:transparent; color:rgba(245,239,224,0.7);
+  border:1px solid rgba(245,239,224,0.14); padding:7px 13px;
+  border-radius:999px; cursor:pointer; transition:all .15s ease;
+}
+.home .chip:hover{color:var(--pdli-crema);border-color:rgba(245,239,224,0.32);}
+.home .chip.is-active{background:var(--pdli-crema);color:var(--pdli-negro);border-color:var(--pdli-crema);font-weight:600;}
+.home /* ============================================================
+   STAGE
+   ============================================================ */
+.stage{
+  padding:64px 28px 120px;
+  display:flex; justify-content:flex-start; gap:60px;
+  overflow-x:auto;
+}
+.home .stage.is-compare{justify-content:center;flex-wrap:nowrap;}
+.home .stage.is-focus{justify-content:center;}
+.home-wrap{position:relative;flex:0 0 auto;}
+.home-label{
+  position:absolute; top:-34px; left:4px; right:4px;
+  display:flex; align-items:baseline; gap:8px;
+  font-family:var(--body); font-size:10px; font-weight:700;
+  letter-spacing:2px; text-transform:uppercase; color:rgba(245,239,224,0.55);
+}
+.home-label .nm{
+  font-family:var(--display); font-size:15px; letter-spacing:1.2px;
+  color:var(--pdli-crema);
+}
+.home-label .tag{color:rgba(245,239,224,0.4);font-weight:600;}
+/* ============================================================
+   FRAME / TEMA (tokens conmutables)
+   ============================================================ */
+.home,
+.home[data-theme="claro"]{
+  --c-bg:#F5EFE0;
+  --c-surface:#FFFFFF;
+  --c-field:#ECE4D2;
+  --c-text:#1A1A1A;
+  --c-text-2:#4A4A48;
+  --c-text-3:#8A867E;
+  --c-hair:rgba(26,26,26,0.20);
+  --c-hair-2:rgba(26,26,26,0.26);
+  --c-rojo:#D91B1D;
+  --c-rojo-press:#a93226;
+  --c-azul:#2E6CA8;
+  --c-azul-soft:rgba(46,108,168,0.12);
+  --c-azul-line:rgba(46,108,168,0.32);
+  --c-oliva:#6B7A3A;
+  --c-oliva-soft:rgba(107,122,58,0.20);
+  --c-oliva-line:rgba(107,122,58,0.45);
+  --c-statusbar:#1A1A1A;
+
+  background:var(--c-bg);
+  color:var(--c-text);
+}
+.home[data-theme="oscuro"]{
+  --c-bg:#15130D;
+  --c-surface:#211E16;
+  --c-field:#2A261C;
+  --c-text:#F5EFE0;
+  --c-text-2:rgba(245,239,224,0.68);
+  --c-text-3:rgba(245,239,224,0.44);
+  --c-hair:rgba(245,239,224,0.10);
+  --c-hair-2:rgba(245,239,224,0.18);
+  --c-rojo:#E12640;
+  --c-rojo-press:#D91B1D;
+  --c-azul:#6BA6DD;
+  --c-azul-soft:rgba(107,166,221,0.16);
+  --c-azul-line:rgba(107,166,221,0.34);
+  --c-oliva:#9AAA55;
+  --c-oliva-soft:rgba(154,170,85,0.14);
+  --c-oliva-line:rgba(154,170,85,0.32);
+}
+.home /* status bar */
+.statusbar{
+  flex:0 0 auto;
+  display:flex; align-items:center; justify-content:space-between;
+  padding:15px 26px 4px;
+  font-family:var(--body); font-size:13px; font-weight:600;
+  color:var(--c-text);
+}
+.home /* scroll body */
+.scroll{
+  flex:1 1 auto; min-height:0; overflow-y:auto;
+  -webkit-overflow-scrolling:touch;
+  scrollbar-width:none; -ms-overflow-style:none;
+}
+.home .scroll::-webkit-scrollbar{width:0;height:0;display:none;}
+.home /* ============================================================
+   PIEZAS COMPARTIDAS
+   ============================================================ */
+
+/* — eyebrow / labels — */
+.eyebrow{
+  font-family:var(--body); font-size:10px; font-weight:700;
+  letter-spacing:2px; text-transform:uppercase; color:var(--c-rojo);
+}
+.home .label-dsp{
+  font-family:var(--display); font-weight:400;
+  letter-spacing:1.2px; text-transform:uppercase; color:var(--c-text);
+}
+.home .hair{height:1px;background:var(--c-hair);}
+.home /* — top bar (logo + saludo + selector) — compartido base — */
+.topbar{
+  display:flex; align-items:center; gap:12px;
+  padding:calc(10px * var(--dens)) 22px calc(8px * var(--dens));
+}
+.home .topbar .logo{
+  width:34px;height:34px;border-radius:999px;flex:0 0 auto;
+  background-image:url("../img/logo-ucm.png");
+  background-size:cover;background-position:center;
+  box-shadow:0 0 0 1px var(--c-hair);
+}
+.home .topbar .greet{flex:1;min-width:0;}
+.home .topbar .greet .hi{
+  font-family:var(--body); font-size:14px; font-weight:600; color:var(--c-text);
+  display:flex; align-items:center; gap:7px;
+}
+.home .topbar .greet .hi .edit{
+  font-family:var(--body); font-size:10px; font-weight:700; letter-spacing:1px;
+  text-transform:uppercase; color:var(--c-text-3); cursor:pointer;
+  border:0;background:transparent;padding:0;
+}
+.home .topbar .greet .hi .edit:hover{color:var(--c-rojo);}
+.home .topbar .greet .slogan{
+  font-family:var(--body); font-size:11px; font-style:italic; color:var(--c-text-3);
+  margin-top:1px;
+}
+.home /* — selector de perros — */
+.dogsel{display:flex;align-items:center;gap:8px;flex:0 0 auto;}
+.home .dogsel .av{
+  width:38px;height:38px;border-radius:999px;overflow:hidden;cursor:pointer;
+  background:var(--c-field); position:relative;
+  border:2px solid transparent; transition:border-color .15s ease;
+  flex:0 0 auto;
+}
+.home .dogsel .av image-slot, .home .dogsel .av img{width:100%;height:100%;display:block;}
+.home .dogsel .av.is-active{border-color:var(--c-rojo);}
+.home .dogsel .av .ini{
+  position:absolute;inset:0;display:flex;align-items:center;justify-content:center;
+  font-family:var(--display);font-size:18px;color:var(--c-text-2);letter-spacing:1px;
+}
+.home .dogsel .add{
+  width:38px;height:38px;border-radius:999px;flex:0 0 auto;
+  border:1px dashed var(--c-hair-2); background:transparent; color:var(--c-text-3);
+  cursor:pointer; display:flex; align-items:center; justify-content:center;
+  transition:all .15s ease;
+}
+.home .dogsel .add:hover{border-color:var(--c-oliva);color:var(--c-oliva);}
+.home .dogsel .add svg{width:16px;height:16px;}
+.home /* — protocolo "Lo que estamos trabajando" — */
+.protocol{display:flex;align-items:center;gap:10px;}
+.home .protocol .pp{flex:1;min-width:0;}
+.home .protocol .pp .k{
+  font-family:var(--body); font-size:9.5px; font-weight:700; letter-spacing:1.4px;
+  text-transform:uppercase; color:var(--c-text-3); margin-bottom:3px;
+}
+.home .protocol .pp .v{
+  font-family:var(--display); font-size:21px; letter-spacing:0.8px; text-transform:uppercase;
+  color:var(--c-text); line-height:1;
+}
+.home .protocol .more{
+  flex:0 0 auto;
+  font-family:var(--body); font-size:10px; font-weight:700; letter-spacing:1.2px;
+  text-transform:uppercase; color:var(--c-oliva); cursor:pointer;
+  border:1px solid var(--c-oliva-line); background:transparent; border-radius:999px;
+  padding:7px 12px; transition:all .15s ease; white-space:nowrap;
+}
+.home .protocol .more:hover{background:var(--c-oliva-soft);}
+.home /* — contador de clases — */
+.clases{display:flex;align-items:stretch;}
+.home .clases .c{
+  flex:1; text-align:center; padding:2px 4px;
+  border-right:1px solid var(--c-hair);
+}
+.home .clases .c:last-child{border-right:0;}
+.home .clases .c .n{
+  font-family:var(--display); font-size:30px; letter-spacing:1px; line-height:0.9; color:var(--c-text);
+}
+.home .clases .c.is-rojo .n{color:var(--c-rojo);}
+.home .clases .c.is-oliva .n{color:var(--c-oliva);}
+.home .clases .c .t{
+  font-family:var(--body); font-size:9px; font-weight:700; letter-spacing:1.2px;
+  text-transform:uppercase; color:var(--c-text-3); margin-top:4px;
+}
+.home /* — zona de trabajo: switch Rutina / Mi progreso — */
+.work-switch{
+  display:flex; gap:0; background:var(--c-field); border-radius:11px; padding:3px;
+  border:1px solid var(--c-hair);
+}
+.home .work-switch button{
+  flex:1; border:0; background:transparent; cursor:pointer; border-radius:8px;
+  padding:10px 8px; min-height:42px;
+  font-family:var(--body); font-size:12px; font-weight:700; letter-spacing:0.8px;
+  color:var(--c-text-3); transition:all .15s ease;
+}
+.home .work-switch button.is-on{background:var(--c-surface);color:var(--c-text);box-shadow:0 1px 4px rgba(0,0,0,0.10);}
+.home[data-theme="oscuro"] .work-switch button.is-on{background:#39341f;color:var(--c-text);}
+.home /* subtabs categoría */
+.subtabs{display:flex;gap:7px;overflow-x:auto;padding-bottom:2px;scrollbar-width:none;-ms-overflow-style:none;}
+.home .subtabs::-webkit-scrollbar{height:0;width:0;display:none;}
+.home .subtabs button{
+  flex:0 0 auto; border:1px solid var(--c-hair-2); background:transparent; cursor:pointer;
+  border-radius:999px; padding:8px 14px;
+  font-family:var(--body); font-size:11px; font-weight:600; letter-spacing:0.4px;
+  color:var(--c-text-2); transition:all .15s ease; display:flex; align-items:center; gap:6px;
+}
+.home .subtabs button .cnt{
+  font-family:var(--body); font-size:9px; font-weight:700;
+  color:var(--c-text-3);
+}
+.home .subtabs button.is-on{background:var(--c-text);color:var(--c-bg);border-color:var(--c-text);}
+.home .subtabs button.is-on .cnt{color:var(--c-bg);opacity:0.7;}
+.home /* lista de rutina */
+.routine{display:flex;flex-direction:column;gap:9px;}
+.home .r-item{
+  display:flex; align-items:center; gap:13px;
+  background:var(--c-surface); border:1px solid var(--c-hair); border-radius:13px;
+  padding:13px 14px; cursor:pointer; transition:border-color .15s ease, transform .1s ease;
+  text-align:left;
+}
+.home .r-item:hover{border-color:var(--c-hair-2);}
+.home .r-item:active{transform:scale(0.99);}
+.home .r-check{
+  width:26px;height:26px;border-radius:999px;flex:0 0 auto;
+  border:1.5px solid var(--c-hair-2); display:flex;align-items:center;justify-content:center;
+  color:transparent; transition:all .15s ease;
+}
+.home .r-check svg{width:14px;height:14px;}
+.home .r-item.is-done .r-check{background:var(--c-oliva);border-color:var(--c-oliva);color:#fff;}
+.home .r-main{flex:1;min-width:0;}
+.home .r-main .nm{
+  font-family:var(--body); font-size:14.5px; font-weight:600; color:var(--c-text);
+  letter-spacing:0.05px; line-height:1.25;
+}
+.home .r-item.is-done .r-main .nm{color:var(--c-text-2);}
+.home .r-main .meta{
+  font-family:var(--body); font-size:11px; font-weight:500; color:var(--c-text-3);
+  margin-top:3px; display:flex; align-items:center; gap:7px; flex-wrap:wrap;
+}
+.home .r-main .meta .cat{
+  font-family:var(--body); font-weight:700; letter-spacing:1px; text-transform:uppercase;
+  font-size:9px; color:var(--c-oliva);
+}
+.home .r-main .meta .dotsep{width:3px;height:3px;border-radius:999px;background:var(--c-text-3);opacity:.6;}
+.home .r-chev{flex:0 0 auto;color:var(--c-text-3);}
+.home .r-chev svg{width:16px;height:16px;}
+.home /* badge "hoy" en item */
+.r-tag{
+  font-family:var(--body); font-size:8.5px; font-weight:700; letter-spacing:1px;
+  text-transform:uppercase; color:var(--c-rojo);
+  border:1px solid var(--c-rojo); border-radius:999px; padding:2px 6px;
+}
+.home /* vista progreso */
+.progress{display:flex;flex-direction:column;gap:14px;}
+.home .progress .pbar-row{}
+.home .progress .pbar-row .top{
+  display:flex; align-items:baseline; justify-content:space-between; margin-bottom:6px;
+}
+.home .progress .pbar-row .top .nm{font-family:var(--body);font-size:13px;font-weight:600;color:var(--c-text);}
+.home .progress .pbar-row .top .pc{font-family:var(--display);font-size:18px;color:var(--c-oliva);letter-spacing:1px;}
+.home .progress .pbar{height:7px;border-radius:999px;background:var(--c-field);overflow:hidden;}
+.home .progress .pbar i{display:block;height:100%;background:var(--c-oliva);border-radius:999px;}
+.home .progress .note{
+  font-family:var(--body); font-size:12px; line-height:1.5; color:var(--c-text-2);
+  background:var(--c-surface); border:1px solid var(--c-hair); border-radius:12px; padding:13px 14px;
+}
+.home .progress .note b{color:var(--c-text);font-weight:600;}
+.home /* — acento de salud (secundario) — */
+.health{
+  display:flex; align-items:center; gap:11px; cursor:pointer;
+  border:1px solid var(--c-oliva-line); background:var(--c-oliva-soft);
+  border-radius:12px; padding:11px 13px; transition:all .15s ease; text-align:left; width:100%;
+}
+.home .health:hover{border-color:var(--c-oliva);}
+.home .health .hmark{
+  width:30px;height:30px;border-radius:8px;flex:0 0 auto;
+  display:flex;align-items:center;justify-content:center;color:var(--c-oliva);
+  border:1px solid var(--c-oliva-line);
+}
+.home .health .hmark svg{width:16px;height:16px;}
+.home .health .htx{flex:1;min-width:0;display:flex;flex-direction:column;gap:2px;}
+.home .health .htx .ht{display:block;font-family:var(--body);font-size:12.5px;font-weight:600;color:var(--c-text);line-height:1.25;}
+.home .health .htx .hs{display:block;font-family:var(--body);font-size:10.5px;color:var(--c-text-3);}
+.home .health .harr{color:var(--c-oliva);flex:0 0 auto;}
+/* Evaluación bloqueada hasta la fecha que dice el subtítulo (16/12/2026) */
+.home .health.is-bloqueada{opacity:.6;}
+.home .health.is-bloqueada .harr{visibility:hidden;}
+.home .health .harr svg{width:16px;height:16px;}
+.home /* — filosofía — */
+.philo{margin-top:16px;padding:4px 2px;}
+.home .philo .pk{
+  font-family:var(--body); font-size:9.5px; font-weight:700; letter-spacing:2px;
+  text-transform:uppercase; color:var(--c-oliva); margin-bottom:9px;
+}
+.home .philo .pt{
+  font-family:var(--body); font-size:13px; line-height:1.62; color:var(--c-text-2);
+  text-wrap:pretty; margin:0;
+}
+.home .philo .pt::first-letter{ }
+.home .philo .sig{
+  font-family:var(--body); font-size:11px; font-weight:600; font-style:italic;
+  color:var(--c-text-3); margin-top:11px;
+}
+.home /* filosofía plegable (dir C) */
+.philo-toggle{
+  display:flex;align-items:center;justify-content:space-between;width:100%;
+  background:transparent;border:0;cursor:pointer;padding:2px;
+}
+.home .philo-toggle .pk{margin:0;}
+.home .philo-toggle .cv{color:var(--c-text-3);transition:transform .2s ease;}
+.home .philo-toggle .cv svg{width:16px;height:16px;}
+.home .philo-collapsible{overflow:hidden;max-height:0;transition:max-height .3s ease;}
+.home .philo-collapsible.is-open{max-height:320px;}
+.home /* ============================================================
+   BARRA DE NAVEGACIÓN INFERIOR (5 ítems) — compartida
+   ============================================================ */
+.nav{
+  flex:0 0 auto;
+  display:flex; align-items:stretch;
+  background:var(--c-surface);
+  border-top:1px solid var(--c-hair);
+  padding:8px 6px calc(8px + env(safe-area-inset-bottom,8px));
+}
+.home .nav button{
+  flex:1; border:0; background:transparent; cursor:pointer;
+  display:flex; flex-direction:column; align-items:center; gap:4px;
+  padding:6px 2px; color:var(--c-text-3); transition:color .15s ease;
+}
+.home .nav button .ico{width:22px;height:22px;}
+.home .nav button .ico svg{width:100%;height:100%;}
+.home .nav button .lb{
+  font-family:var(--body); font-size:9.5px; font-weight:600; letter-spacing:0.3px;
+}
+.home .nav button.is-on{color:var(--c-rojo);}
+.home .nav button.is-on .lb{font-weight:700;}
+.home /* ============================================================
+   DIRECCIÓN A — Hero del perro
+   ============================================================ */
+.dA .scroll{padding:0 0 18px;}
+.home .dA .topbar{padding-top:calc(8px * var(--dens));}
+.home .dA .hero{
+  margin:calc(6px * var(--dens)) 18px 0;
+  background:var(--c-surface); border:1px solid var(--c-hair);
+  border-radius:20px; overflow:hidden;
+}
+.home .dA .hero-top{display:flex;gap:14px;padding:14px 15px calc(14px * var(--dens));}
+.home .dA .hero-photo{
+  width:calc(96px * var(--head-scale)); height:calc(96px * var(--head-scale));
+  border-radius:16px; overflow:hidden; flex:0 0 auto; background:var(--c-field);
+}
+.home .dA .hero-photo image-slot{width:100%;height:100%;display:block;}
+.home .dA .hero-id{flex:1;min-width:0;display:flex;flex-direction:column;justify-content:center;}
+.home .dA .hero-id .nm{
+  font-family:var(--display); font-size:calc(46px * var(--head-scale)); line-height:0.86;
+  letter-spacing:1px; text-transform:uppercase; color:var(--c-text);
+}
+.home .dA .hero-id .br{
+  font-family:var(--body); font-size:12.5px; font-weight:500; color:var(--c-text-2);
+  margin-top:5px; letter-spacing:0.2px;
+}
+.home .dA .hero-proto{padding:0 15px 13px;}
+.home .dA .hero .clases{border-top:1px solid var(--c-hair);padding:12px 6px 13px;}
+.home .dA .work{padding:calc(20px * var(--dens)) 18px 0;}
+.home .dA .work-head{display:flex;align-items:baseline;justify-content:space-between;margin-bottom:12px;}
+.home .dA .work-head .ttl{font-family:var(--display);font-size:17px;letter-spacing:1.2px;text-transform:uppercase;color:var(--c-text);}
+.home .dA .work-head .day{font-family:var(--body);font-size:10px;font-weight:700;letter-spacing:1.2px;text-transform:uppercase;color:var(--c-text-3);}
+.home .dA .work-switch{margin-bottom:14px;}
+.home .dA .subtabs{margin-bottom:14px;}
+.home .dA .health{margin:18px 18px 0;}
+.home .dA .philo-wrap{margin:22px 20px 4px;padding-top:18px;border-top:1px solid var(--c-hair);}
+.home /* ============================================================
+   DIRECCIÓN B — Portada editorial (foto-forward)
+   ============================================================ */
+.dB .scroll{padding:0 0 18px;}
+.home .dB .cover{
+  position:relative; height:calc(312px * var(--head-scale)); overflow:hidden;
+  background:var(--c-field);
+}
+.home .dB .cover image-slot{width:100%;height:100%;display:block;}
+.home .dB .cover .scrim{
+  position:absolute; inset:0; pointer-events:none;
+  background:linear-gradient(180deg,rgba(10,9,6,0.42) 0%,rgba(10,9,6,0) 32%,rgba(10,9,6,0) 50%,rgba(10,9,6,0.82) 100%);
+}
+.home .dB .cover .ctop{
+  position:absolute; top:0; left:0; right:0; padding:14px 18px;
+  display:flex; align-items:center; justify-content:space-between; z-index:5;
+}
+.home .dB .cover .ctop .logo{
+  width:32px;height:32px;border-radius:999px;
+  background-image:url("../img/logo-ucm.png");background-size:cover;background-position:center;
+  box-shadow:0 0 0 1px rgba(0,0,0,0.25);
+}
+.home .dB .cover .cbot{
+  position:absolute; left:0; right:0; bottom:0; padding:18px 20px 16px; z-index:2;
+}
+.home .dB .cover .cbot .hi{
+  font-family:var(--body); font-size:11px; font-weight:700; letter-spacing:1.5px;
+  text-transform:uppercase; color:rgba(245,239,224,0.82); display:flex;gap:8px;align-items:center;
+}
+.home .dB .cover .cbot .hi .edit{border:0;background:transparent;color:rgba(245,239,224,0.7);font-size:9.5px;letter-spacing:1px;cursor:pointer;text-transform:uppercase;font-weight:700;}
+.home .dB .cover .cbot .nm{
+  font-family:var(--display); font-size:calc(62px * var(--head-scale)); line-height:0.84;
+  letter-spacing:1px; text-transform:uppercase; color:#F5EFE0; margin-top:6px;
+}
+.home .dB .cover .cbot .br{
+  font-family:var(--body); font-size:12.5px; font-weight:500; color:rgba(245,239,224,0.85); margin-top:6px;
+}
+.home /* selector flotante sobre la portada */
+.dB .cover .cdogs{position:absolute;top:13px;right:18px;z-index:3;}
+.home .dB .strip{
+  display:flex; align-items:stretch; gap:0;
+  border-bottom:1px solid var(--c-hair);
+}
+.home .dB .strip .proto{
+  flex:1; padding:14px 18px; min-width:0; border-right:1px solid var(--c-hair);
+}
+.home .dB .strip .proto .k{font-family:var(--body);font-size:9px;font-weight:700;letter-spacing:1.4px;text-transform:uppercase;color:var(--c-text-3);margin-bottom:4px;}
+.home .dB .strip .proto .v{font-family:var(--display);font-size:20px;letter-spacing:0.6px;text-transform:uppercase;color:var(--c-text);line-height:1;}
+.home .dB .strip .proto .more{margin-top:7px;display:inline-block;font-family:var(--body);font-size:10px;font-weight:700;letter-spacing:1px;text-transform:uppercase;color:var(--c-oliva);cursor:pointer;border:0;background:transparent;padding:0;}
+.home .dB .strip .clstack{flex:0 0 128px;display:flex;flex-direction:column;justify-content:center;padding:12px 16px;gap:2px;}
+.home .dB .strip .clstack .big{font-family:var(--display);font-size:34px;line-height:0.85;letter-spacing:1px;color:var(--c-rojo);}
+.home .dB .strip .clstack .sub{font-family:var(--body);font-size:10px;font-weight:600;letter-spacing:0.3px;color:var(--c-text-3);}
+.home .dB .strip .clstack .sub b{color:var(--c-oliva);font-weight:700;}
+.home .dB .work{padding:calc(18px * var(--dens)) 18px 0;}
+.home .dB .work-switch{margin-bottom:13px;}
+.home .dB .subtabs{margin-bottom:14px;}
+.home .dB .health{margin:18px 18px 0;}
+.home .dB .philo-wrap{margin:22px 20px 4px;padding-top:18px;border-top:1px solid var(--c-hair);}
+.home /* ============================================================
+   DIRECCIÓN C — Panel profesional / dashboard
+   ============================================================ */
+.dC .scroll{padding:0 0 18px;}
+.home .dC .cbar{
+  display:flex;align-items:center;gap:11px;
+  padding:calc(11px * var(--dens)) 18px;
+  border-bottom:1px solid var(--c-hair);
+}
+.home .dC .cbar .logo{width:30px;height:30px;border-radius:999px;background-image:url("../img/logo-ucm.png");background-size:cover;background-position:center;flex:0 0 auto;box-shadow:0 0 0 1px var(--c-hair);}
+.home .dC .cbar .wm{flex:1;min-width:0;}
+.home .dC .cbar .wm .nm{font-family:var(--display);font-size:14px;letter-spacing:1.5px;text-transform:uppercase;color:var(--c-text);line-height:1;}
+.home .dC .cbar .wm .sl{font-family:var(--body);font-size:9.5px;font-style:italic;color:var(--c-text-3);margin-top:2px;}
+.home .dC .cbar .dogdrop{
+  display:flex;align-items:center;gap:8px;flex:0 0 auto;cursor:pointer;
+  border:1px solid var(--c-hair-2);border-radius:999px;padding:5px 11px 5px 6px;
+  background:var(--c-surface); transition:border-color .15s ease;
+}
+.home .dC .cbar .dogdrop:hover{border-color:var(--c-text-3);}
+.home .dC .cbar .dogdrop .av{width:26px;height:26px;border-radius:999px;overflow:hidden;background:var(--c-field);}
+.home .dC .cbar .dogdrop .av image-slot, .home .dC .cbar .dogdrop .av img{width:100%;height:100%;display:block;}
+.home .dC .cbar .dogdrop .nm{font-family:var(--body);font-size:12px;font-weight:700;color:var(--c-text);}
+.home .dC .cbar .dogdrop svg{width:13px;height:13px;color:var(--c-text-3);}
+.home .dC .greetline{
+  display:flex;align-items:center;justify-content:space-between;
+  padding:13px 18px 4px;
+}
+.home .dC .greetline .hi{font-family:var(--body);font-size:13px;font-weight:600;color:var(--c-text-2);}
+.home .dC .greetline .hi b{color:var(--c-text);}
+.home .dC .greetline .edit{border:0;background:transparent;font-family:var(--body);font-size:10px;font-weight:700;letter-spacing:1px;text-transform:uppercase;color:var(--c-text-3);cursor:pointer;}
+.home .dC .idcard{
+  margin:8px 18px 0; display:flex; align-items:center; gap:13px;
+  background:var(--c-surface); border:1px solid var(--c-hair); border-radius:16px; padding:13px 14px;
+}
+.home .dC .idcard .ph{width:calc(58px * var(--head-scale));height:calc(58px * var(--head-scale));border-radius:13px;overflow:hidden;flex:0 0 auto;background:var(--c-field);}
+.home .dC .idcard .ph image-slot{width:100%;height:100%;display:block;}
+.home .dC .idcard .who{flex:1;min-width:0;}
+.home .dC .idcard .who .nm{font-family:var(--display);font-size:calc(28px * var(--head-scale));letter-spacing:0.8px;text-transform:uppercase;color:var(--c-text);line-height:0.9;}
+.home .dC .idcard .who .br{font-family:var(--body);font-size:11.5px;font-weight:500;color:var(--c-text-2);margin-top:3px;}
+.home .dC .idcard .who .pr{font-family:var(--body);font-size:10px;font-weight:600;letter-spacing:0.2px;color:var(--c-text-3);margin-top:5px;}
+.home .dC .idcard .who .pr b{color:var(--c-oliva);font-weight:700;}
+.home .dC .idcard .kpi{flex:0 0 auto;text-align:center;padding-left:13px;border-left:1px solid var(--c-hair);}
+.home .dC .idcard .kpi .n{font-family:var(--display);font-size:32px;line-height:0.85;color:var(--c-rojo);letter-spacing:1px;}
+.home .dC .idcard .kpi .t{font-family:var(--body);font-size:8.5px;font-weight:700;letter-spacing:0.8px;text-transform:uppercase;color:var(--c-text-3);margin-top:4px;max-width:8ch;}
+.home .dC .panel{
+  margin:calc(16px * var(--dens)) 18px 0;
+  background:var(--c-surface); border:1px solid var(--c-hair); border-radius:16px;
+  padding:14px;
+}
+.home .dC .panel .phead{display:flex;align-items:baseline;justify-content:space-between;margin-bottom:12px;}
+.home .dC .panel .phead .ttl{font-family:var(--display);font-size:16px;letter-spacing:1.2px;text-transform:uppercase;color:var(--c-text);}
+.home .dC .panel .phead .day{font-family:var(--body);font-size:10px;font-weight:700;letter-spacing:1.1px;text-transform:uppercase;color:var(--c-text-3);}
+.home .dC .panel .work-switch{margin-bottom:13px;}
+.home .dC .panel .subtabs{margin-bottom:13px;}
+.home .dC .clases-mini{display:flex;gap:14px;margin-top:13px;padding-top:12px;border-top:1px solid var(--c-hair);}
+.home .dC .clases-mini .c{font-family:var(--body);font-size:10px;font-weight:600;letter-spacing:0.3px;color:var(--c-text-3);}
+.home .dC .clases-mini .c b{font-family:var(--display);font-size:15px;letter-spacing:0.5px;margin-right:4px;color:var(--c-text);}
+.home .dC .clases-mini .c.is-oliva b{color:var(--c-oliva);}
+.home .dC .clases-mini .c.is-rojo b{color:var(--c-rojo);}
+.home .dC .secrow{display:flex;gap:10px;margin:calc(14px * var(--dens)) 18px 0;}
+.home .dC .secrow .health{margin:0;flex:1;}
+.home .dC .philo-wrap{margin:14px 18px 4px;background:var(--c-surface);border:1px solid var(--c-hair);border-radius:14px;padding:13px 14px;}
+.home /* util */
+.mt-auto{margin-top:auto;}
+.home /* ============================================================
+   DIRECCIÓN B+ — Editorial afinada (mezcla de lo mejor)
+   Portada de la B (contenida) + contador legible de la A
+   + remate editorial de la filosofía.
+   ============================================================ */
+.dBp .scroll{padding:0 0 18px;}
+.home .dBp .cover{
+  position:relative; height:calc(224px * var(--head-scale) + env(safe-area-inset-top, 0px)); overflow:hidden;
+  background:var(--c-field);
+}
+.home .dBp .cover image-slot{width:100%;height:100%;display:block;}
+.home .dBp .cover .scrim{
+  position:absolute; inset:0; pointer-events:none;
+  background:linear-gradient(180deg,rgba(10,9,6,0.46) 0%,rgba(10,9,6,0) 30%,rgba(10,9,6,0) 44%,rgba(10,9,6,0.86) 100%);
+}
+.home .dBp .cover .ctop{
+  position:absolute; top:0; left:0; right:0; padding:calc(14px + env(safe-area-inset-top, 0px)) 18px 14px; z-index:5;
+  display:flex; align-items:center; justify-content:space-between;
+}
+.home .dBp .cover .ctop .logo{
+  width:32px;height:32px;border-radius:999px;
+  background-image:url("../img/logo-ucm.png");background-size:cover;background-position:center;
+  box-shadow:0 0 0 1px rgba(0,0,0,0.25);
+}
+.home .dBp .cover .cdogs{z-index:3;}
+.home .dBp .cover .ctop-right{display:flex;align-items:center;gap:9px;z-index:3;}
+.home .dBp .cover .theme-toggle{
+  width:32px;height:32px;border-radius:999px;flex:0 0 auto;cursor:pointer;
+  display:flex;align-items:center;justify-content:center;
+  background:rgba(20,18,12,0.38); color:#F5EFE0;
+  border:1px solid rgba(245,239,224,0.30);
+  backdrop-filter:blur(6px);-webkit-backdrop-filter:blur(6px);
+  transition:background .15s ease, border-color .15s ease;
+}
+.home .dBp .cover .theme-toggle:hover{background:rgba(20,18,12,0.55);border-color:rgba(245,239,224,0.55);}
+.home .dBp .cover .theme-toggle svg{width:16px;height:16px;}
+/* Botón "?" del tutorial: lo iguala al theme-toggle dentro del header nuevo. */
+.home .dBp .cover .tutorial-btn{
+  width:32px;height:32px;border-radius:999px;flex:0 0 auto;margin:0;
+  background:rgba(20,18,12,0.38); color:#F5EFE0;
+  border:1px solid rgba(245,239,224,0.30);
+  backdrop-filter:blur(6px);-webkit-backdrop-filter:blur(6px);
+}
+.home .dBp .cover .tutorial-btn:hover{background:rgba(20,18,12,0.55);border-color:rgba(245,239,224,0.55);}
+.home .dBp .cover .tutorial-btn svg{width:16px;height:16px;}
+.home .dBp .cover .cbot{position:absolute; left:0; right:0; bottom:0; padding:0 20px 15px; z-index:2;}
+.home .dBp .cover .cbot .hi{
+  font-family:var(--body); font-size:11px; font-weight:700; letter-spacing:1.5px;
+  text-transform:uppercase; color:rgba(245,239,224,0.82); display:flex; gap:8px; align-items:center;
+}
+.home .dBp .cover .cbot .hi .edit{border:0;background:transparent;color:rgba(245,239,224,0.7);font-size:9.5px;letter-spacing:1px;cursor:pointer;text-transform:uppercase;font-weight:700;}
+.home .dBp .cover .cbot .nm{
+  font-family:var(--display); font-size:calc(52px * var(--head-scale)); line-height:0.84;
+  letter-spacing:1px; text-transform:uppercase; color:#F5EFE0; margin-top:5px;
+}
+.home .dBp .cover .cbot .br{font-family:var(--body); font-size:12px; font-weight:500; color:rgba(245,239,224,0.85); margin-top:5px;}
+.home /* banda: protocolo + contador legible (A) */
+.dBp .band{margin:0 18px;border-bottom:1px solid var(--c-hair);}
+.home .dBp .band .proto-row{display:flex;align-items:center;gap:10px;padding:14px 0 13px;}
+.home .dBp .band .clases{border-top:1px solid var(--c-hair);padding:12px 4px 13px;}
+.home .dBp .work{padding:calc(16px * var(--dens)) 18px 0;}
+.home .dBp .work-head{display:flex;align-items:baseline;justify-content:space-between;margin-bottom:12px;}
+.home .dBp .work-head .ttl{font-family:var(--display);font-size:17px;letter-spacing:1.2px;text-transform:uppercase;color:var(--c-text);}
+.home .dBp .work-head .day{font-family:var(--body);font-size:10px;font-weight:700;letter-spacing:1.2px;text-transform:uppercase;color:var(--c-text-3);}
+.home .dBp .work-switch{margin-bottom:13px;}
+.home .dBp .subtabs{margin-bottom:14px;}
+.home .dBp .health{margin:18px 18px 0;}
+.home .dBp .philo-wrap{margin:22px 20px 4px;padding-top:18px;border-top:1px solid var(--c-hair);}
+
+/* ── Integración con la app real (home-bridge) ─────────────── */
+#screen-app.home{ background:var(--c-bg); color:var(--c-text); }
+.home #tab-rutina{ padding:0; }                 /* cover a sangrado */
+/* OJO: con `:not([hidden])` para no pisar el `.tab-panel[hidden] { display:none }`
+   global. Sin esto, esta regla gana por especificidad (incluye un ID) y deja
+   a tab-rutina ocupando espacio aunque tenga [hidden] → empuja las otras tabs
+   fuera de viewport. (La misma regla existía duplicada en home-bridge.css.) */
+.home #tab-rutina.tab-panel:not([hidden]){ display:block; }
+.home .philo{ padding-left:0; padding-right:0; }
+
+/* ── Asistente Jaime (Fase 1): botón flotante + burbuja ──────────────── */
+/* FAB: carita-sticker sin círculo de fondo, drop-shadow de silueta. Va arriba
+   de la barra inferior. z-index 45 = sobre el contenido, debajo del nav (50)
+   y de los modales (200). */
+.home .jaime-fab{
+  position:fixed; right:16px; bottom:calc(env(safe-area-inset-bottom,0px) + 76px);
+  z-index:45; width:76px; height:76px; padding:0; border:0; cursor:pointer;
+  background:transparent; filter:drop-shadow(0 4px 6px rgba(0,0,0,.35));
+  display:flex; align-items:center; justify-content:center;
+  transition:transform .12s ease;
+  touch-action:none; will-change:transform;
+}
+.home .jaime-fab:active{ transform:scale(.93); }
+.home .jaime-fab[hidden]{ display:none; }
+/* Los hijos NO capturan el puntero: así el pointerdown siempre cae en el
+   <button> (setPointerCapture es frágil si lo recibe un hijo). */
+.home .jaime-fab img, .home .jaime-zzz{ pointer-events:none; }
+/* Arrastrable: durante el arrastre, seguimiento instantáneo (sin transición) y
+   feedback leve. El transform inline (translate + scale) pisa el :active de
+   arriba, así que no interfiere. Al soltar: snap animado al borde. */
+.home .jaime-fab.jaime-fab--drag{ transition:none; opacity:.9; cursor:grabbing; }
+.home .jaime-fab.jaime-fab--snap{ transition:transform .28s cubic-bezier(.22,1,.36,1); }
+/* Modo posicionable: reanclamos el FAB a top-left (0,0) para que el
+   transform:translate() en coordenadas de viewport lo coloque bien. Sin esta
+   clase, ese translate se sumaría SOBRE el anclaje right/bottom del CSS por
+   defecto y mandaría el FAB fuera de pantalla → el clamp lo devolvía siempre
+   al borde derecho (bug del snap que no persistía). Especificidad (0,3,0) para
+   ganarle al anclaje base sin depender de estilos inline. */
+.home .jaime-fab.jaime-fab--libre{ left:0; top:0; right:auto; bottom:auto; }
+.home .jaime-fab img{ width:100%; height:100%; object-fit:contain; display:block; }
+
+/* "zzz" flotante: decorativo, solo en estado dormido. Nunca intercepta clicks. */
+.home .jaime-zzz{
+  position:absolute; top:-6px; right:-4px; pointer-events:none;
+  display:none; line-height:1;
+}
+.home .jaime-fab.is-durmiendo .jaime-zzz{ display:block; }
+.home .jaime-zzz span{
+  position:absolute; bottom:0; right:0;
+  font-family:var(--body); font-weight:700; font-style:italic;
+  color:var(--c-oliva); opacity:0;
+  animation:jaimeZzz 2.7s ease-in-out infinite;
+}
+.home .jaime-zzz span:nth-child(1){ font-size:11px; animation-delay:0s; }
+.home .jaime-zzz span:nth-child(2){ font-size:14px; animation-delay:.9s; }
+.home .jaime-zzz span:nth-child(3){ font-size:17px; animation-delay:1.8s; }
+@keyframes jaimeZzz{
+  0%   { opacity:0; transform:translate(0,0) scale(.8); }
+  20%  { opacity:.85; }
+  100% { opacity:0; transform:translate(8px,-22px) scale(1.1); }
+}
+@media (prefers-reduced-motion: reduce){
+  .home .jaime-zzz span{ animation:none; opacity:.85; }
+  /* Sin animación las z quedarían amontonadas (todas en bottom:0 right:0):
+     las escalonamos en posición estática. */
+  .home .jaime-zzz span:nth-child(1){ transform: translate(0, 0); }
+  .home .jaime-zzz span:nth-child(2){ transform: translate(-5px, -11px); }
+  .home .jaime-zzz span:nth-child(3){ transform: translate(-11px, -22px); }
+}
+
+/* Burbuja: sale del FAB hacia arriba/izquierda, con colita apuntando al botón. */
+.home .jaime-burbuja{
+  position:fixed; right:16px; bottom:calc(env(safe-area-inset-bottom,0px) + 140px);
+  z-index:46; width:max-content; max-width:280px;
+  background:var(--c-surface); border:1px solid var(--c-hair-2); border-radius:14px;
+  padding:14px 14px 13px; display:flex; flex-direction:column; gap:9px;
+}
+.home .jaime-burbuja[hidden]{ display:none; }
+/* Colita por defecto: triángulo en el borde INFERIOR apuntando hacia abajo (para
+   la burbuja colocada ENCIMA del FAB — caso fallback). La burbuja se ancla por su
+   borde derecho al FAB, así que la colita va cerca del borde derecho. */
+.home .jaime-burbuja::after{
+  content:''; position:absolute; right:24px; bottom:-8px;
+  width:0; height:0; border-left:8px solid transparent; border-right:8px solid transparent;
+  border-top:8px solid var(--c-surface);
+}
+.home .jaime-burbuja::before{
+  content:''; position:absolute; right:23px; bottom:-10px;
+  width:0; height:0; border-left:9px solid transparent; border-right:9px solid transparent;
+  border-top:9px solid var(--c-hair-2);
+}
+/* Burbuja anclada por JS DEBAJO del FAB: la colita pasa al borde SUPERIOR,
+   apuntando hacia ARRIBA (al FAB que queda encima). Especificidad mayor que la
+   base, así que gana sin importar el orden. */
+.home .jaime-burbuja--arriba::after{
+  top:-8px; bottom:auto;
+  border-top:none; border-bottom:8px solid var(--c-surface);
+}
+.home .jaime-burbuja--arriba::before{
+  top:-10px; bottom:auto;
+  border-top:none; border-bottom:9px solid var(--c-hair-2);
+}
+.home .jaime-burbuja__texto{
+  margin:0; padding-right:18px; font-family:var(--body); font-size:14px; line-height:1.5; color:var(--c-text);
+}
+.home .jaime-burbuja__cta{
+  align-self:flex-start; border:0; cursor:pointer; border-radius:9px;
+  padding:8px 14px; font-family:var(--body); font-size:13px; font-weight:600;
+  background:var(--c-oliva); color:#fff;
+}
+.home .jaime-burbuja__cta[hidden]{ display:none; }
+.home .jaime-burbuja__cerrar{
+  /* Área táctil de 44px (Apple HIG) SIN mover el glifo: antes la caja era de
+     24px anclada en 7px, o sea centrada a 19px de la esquina. Al crecer a 44px
+     el offset pasa a -3px para que el centro siga en esos mismos 19px. */
+  position:absolute; top:-3px; right:-3px;
+  min-width:44px; min-height:44px;
+  display:inline-flex; align-items:center; justify-content:center;
+  border:0; background:transparent; cursor:pointer; color:var(--c-text-3);
+  font-size:13px; line-height:1; border-radius:50%;
+}
+.home .jaime-burbuja__cerrar:hover{ color:var(--c-text); }
+.home .jaime-burbuja__chat{
+  align-self:flex-start; border:1px solid var(--c-oliva-line); cursor:pointer; border-radius:9px;
+  padding:7px 12px; font-family:var(--body); font-size:13px; font-weight:600;
+  background:transparent; color:var(--c-oliva);
+}
+/* "Ver el tutorial": misma forma, variante secundaria (más apagada). */
+.home .jaime-burbuja__tutorial{
+  align-self:flex-start; border:1px solid var(--c-hair-2); cursor:pointer; border-radius:9px;
+  padding:7px 12px; font-family:var(--body); font-size:13px; font-weight:600;
+  background:transparent; color:var(--c-text-3);
+}
+.home .jaime-burbuja__tutorial[hidden]{ display:none; }
+
+/* ── Jaime Fase 2: panel de chat (hoja inferior, por encima del FAB y del
+   contenido, debajo de los modales; deja la barra de navegación visible). ── */
+.home .jaime-chat{
+  position:fixed; left:0; right:0; bottom:calc(env(safe-area-inset-bottom,0px) + 60px);
+  z-index:100; max-width:560px; margin:0 auto; height:70vh; max-height:600px;
+  display:flex; flex-direction:column; overflow:hidden;
+  background:var(--c-bg); border:1px solid var(--c-hair-2); border-bottom:0;
+  border-radius:18px 18px 0 0;
+}
+.home .jaime-chat[hidden]{ display:none; }
+.home .jaime-chat__head{
+  display:flex; align-items:center; gap:10px; flex-shrink:0;
+  padding:12px 14px; border-bottom:1px solid var(--c-hair-2);
+}
+.home .jaime-chat__cara{ width:34px; height:34px; object-fit:contain; flex-shrink:0; }
+.home .jaime-chat__nombre{ flex:1; font-family:var(--display); font-size:18px; letter-spacing:1px; color:var(--c-text); }
+.home .jaime-chat__cerrar{
+  /* Área táctil de 44px (Apple HIG). El .jaime-chat__head es flex con
+     align-items:center, así que absorbe la altura sin descuadrar nada. */
+  min-width:44px; min-height:44px; flex-shrink:0;
+  display:inline-flex; align-items:center; justify-content:center;
+  border:0; background:transparent; cursor:pointer;
+  color:var(--c-text-3); font-size:14px; line-height:1; border-radius:50%;
+}
+.home .jaime-chat__cerrar:hover{ color:var(--c-text); }
+.home .jaime-chat__msgs{
+  flex:1; overflow-y:auto; padding:14px; display:flex; flex-direction:column; gap:10px;
+}
+.home .jaime-chat__fila{ display:flex; align-items:flex-end; gap:8px; max-width:85%; }
+.home .jaime-chat__fila--jaime{ align-self:flex-start; }
+.home .jaime-chat__fila--user{ align-self:flex-end; }
+.home .jaime-chat__msgcara{ width:26px; height:26px; object-fit:contain; flex-shrink:0; }
+.home .jaime-chat__burb{
+  padding:9px 12px; border-radius:14px; font-family:var(--body); font-size:14px;
+  line-height:1.45; white-space:pre-wrap; word-break:break-word;
+}
+.home .jaime-chat__fila--jaime .jaime-chat__burb{
+  background:var(--c-surface); color:var(--c-text); border:1px solid var(--c-hair-2);
+}
+.home .jaime-chat__fila--user .jaime-chat__burb{ background:var(--c-oliva); color:#fff; }
+.home .jaime-chat__burb--typing{ display:flex; gap:4px; align-items:center; }
+.home .jaime-chat__burb--typing span{
+  width:6px; height:6px; border-radius:50%; background:var(--c-text-3);
+  animation:jaimeTyping 1s infinite ease-in-out;
+}
+.home .jaime-chat__burb--typing span:nth-child(2){ animation-delay:.15s; }
+.home .jaime-chat__burb--typing span:nth-child(3){ animation-delay:.3s; }
+@keyframes jaimeTyping{ 0%,60%,100%{ opacity:.3; } 30%{ opacity:1; } }
+.home .jaime-chat__chips{
+  align-self:flex-start; display:flex; flex-wrap:wrap; gap:6px; margin-top:2px; max-width:85%;
+}
+.home .jaime-chat__chip{
+  font-family:var(--body); font-size:12.5px; line-height:1.2; cursor:pointer;
+  padding:6px 12px; border-radius:999px;
+  border:1px solid var(--c-oliva-line); background:var(--c-oliva-soft); color:var(--c-oliva);
+}
+.home .jaime-chat__chip:hover{ border-color:var(--c-oliva); }
+.home .jaime-chat__barra{
+  display:flex; align-items:flex-end; gap:8px; flex-shrink:0;
+  padding:10px 12px; border-top:1px solid var(--c-hair-2);
+}
+.home .jaime-chat__input{
+  flex:1; resize:none; max-height:96px; border:1px solid var(--c-hair-2); border-radius:12px;
+  /* 1rem = 16px: por debajo, iOS Safari hace auto-zoom al enfocar. */
+  padding:10px 12px; font-family:var(--body); font-size:1rem; line-height:1.4;
+  background:var(--c-surface); color:var(--c-text);
+}
+.home .jaime-chat__input:focus{ outline:none; border-color:var(--c-oliva); }
+.home .jaime-chat__enviar{
+  flex-shrink:0; width:40px; height:40px; border:0; border-radius:50%; cursor:pointer;
+  background:var(--c-oliva); color:#fff; font-size:15px;
+}
+.home .jaime-chat__enviar:disabled{ opacity:.5; cursor:default; }
+
+/* ── Tareas: control "días que la usaste esta semana" (0-7) ──────────── */
+.home .tarea-dias{ margin-top:11px; }
+.home .tarea-dias__label{
+  display:block; font-family:var(--body); font-size:11px; font-weight:700;
+  letter-spacing:.4px; text-transform:uppercase; color:var(--c-text-3); margin-bottom:7px;
+}
+.home .tarea-dias__pills{ display:flex; gap:5px; flex-wrap:wrap; }
+.home .tarea-dias__pill{
+  flex:1 1 auto; min-width:32px; padding:7px 0; cursor:pointer;
+  border:1px solid var(--c-hair-2); border-radius:9px; background:transparent;
+  font-family:var(--body); font-size:14px; font-weight:600; color:var(--c-text);
+  transition:background .12s ease, border-color .12s ease, color .12s ease;
+}
+.home .tarea-dias__pill--sel{ background:var(--c-oliva); border-color:var(--c-oliva); color:#fff; }
+.home .tarea-dias--saving{ opacity:.7; }
+
+/* ── Sombras de tarjetas de superficie — SOLO tema claro ──────────────
+   En claro el lift de --c-surface sobre --c-bg es sutil (ΔL* bajo): la
+   sombra es lo que define el plano. En oscuro el contraste de luminosidad
+   ya separa las tarjetas, así que ahí no se aplica. ────────────────── */
+.home[data-theme="claro"] .rutina-card,
+.home[data-theme="claro"] .r-item,
+.home[data-theme="claro"] .progreso-item,
+.home[data-theme="claro"] .progress .note,
+.home[data-theme="claro"] .dC .panel,
+.home[data-theme="claro"] .idcard,
+.home[data-theme="claro"] .dA .hero{
+  box-shadow:0 1px 3px rgba(26,26,26,0.08),0 1px 2px rgba(26,26,26,0.04);
+}
+
+/* ═══════════════════════════════════════════════════════════════════
+   MANADA VETERANA (Fase 1) — cabecera de club, chapa, tarjetas.
+   Scopeado bajo .home; reemplaza el home clásico solo para el veterano.
+   ═══════════════════════════════════════════════════════════════════ */
+.home #manada-home{padding:2px 18px 30px;}
+.home .rutina-volver{
+  display:inline-flex;align-items:center;gap:4px;margin:12px 0 2px;
+  background:transparent;border:0;cursor:pointer;padding:6px 2px;
+  font-family:var(--body);font-size:12px;font-weight:700;letter-spacing:.4px;
+  text-transform:uppercase;color:var(--c-text-2);
+}
+.home .rutina-volver:hover{color:var(--c-rojo);}
+.home .rutina-volver[hidden]{display:none;}
+
+/* — cabecera de club (chapa + identidad; la fila de controles vive en el hero
+     colapsado, ver .cover.is-manada más abajo) — */
+.home .mn-head{padding:6px 0 4px;}
+.home .mn-badge{font-family:var(--body);font-weight:800;border:0;border-radius:999px;}
+@keyframes mnPulse{0%{box-shadow:0 0 0 0 rgba(217, 27, 29,.45);}70%{box-shadow:0 0 0 9px rgba(217, 27, 29,0);}100%{box-shadow:0 0 0 0 rgba(217, 27, 29,0);}}
+
+/* — la chapa colgante — */
+.home .mn-chapa{display:flex;flex-direction:column;align-items:center;margin:10px 0 2px;}
+.home .mn-chapa__hook{width:2px;height:14px;background:var(--c-hair-2);border-radius:2px;}
+.home .mn-chapa__swing{transform-origin:top center;animation:mnSwing 3.2s ease-in-out infinite;}
+@keyframes mnSwing{0%,100%{transform:rotate(-5deg);}50%{transform:rotate(5deg);}}
+.home .mn-chapa__disc{
+  position:relative;display:flex;align-items:flex-end;justify-content:center;
+  width:150px;height:150px;border-radius:999px;overflow:hidden;
+  background:var(--c-field);border:3px solid var(--c-rojo);
+  box-shadow:0 8px 22px rgba(0,0,0,.22), inset 0 0 0 2px rgba(255,255,255,.06);
+}
+.home .mn-chapa__foto{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;}
+.home .mn-chapa__foto--fb{display:flex;align-items:center;justify-content:center;font-family:var(--display);font-size:64px;color:#fff;background:var(--perro-color,#6B7A3A);}
+.home .mn-chapa__nombre{
+  position:relative;z-index:2;width:100%;text-align:center;
+  font-family:var(--display);font-size:22px;letter-spacing:1px;text-transform:uppercase;color:#fff;
+  padding:14px 6px 8px;background:linear-gradient(180deg,rgba(10,9,6,0) 0%,rgba(10,9,6,.74) 62%);
+}
+
+/* — MANADA + PERROS DE LA ISLA — */
+.home .mn-club{text-align:center;margin-top:12px;}
+.home .mn-club__t{font-family:var(--display);font-size:40px;letter-spacing:2px;color:var(--c-text);line-height:.9;}
+.home .mn-club__s{font-family:var(--body);font-size:10px;font-weight:700;letter-spacing:4px;color:var(--c-text-3);margin-top:4px;}
+.home .mn-club__u{display:block;width:34px;height:3px;background:var(--c-rojo);border-radius:2px;margin:10px auto 0;}
+
+/* — tarjetas — */
+.home .mn-cards{display:flex;flex-direction:column;gap:10px;margin-top:20px;}
+.home .mn-card{
+  position:relative;   /* ancla del .mn-chip-menu (position:absolute); sin esto cae relativo al body */
+  display:flex;align-items:center;gap:13px;width:100%;text-align:left;
+  background:var(--c-surface);border:1px solid var(--c-hair);border-radius:15px;padding:15px;
+  color:var(--c-text);transition:border-color .15s ease, transform .08s ease;
+}
+.home .mn-card[role="button"]{cursor:pointer;}
+.home .mn-card[role="button"]:hover{border-color:var(--c-hair-2);}
+/* La tarjeta NO debe encogerse mientras tiene el desplegable abierto: el scale
+   desplazaría el ítem bajo el puntero y el click se re-dirige al ancestro. */
+.home .mn-card[role="button"]:active:not(:has(.mn-chip-menu)){transform:scale(.99);}
+.home .mn-card--accion{border-color:var(--c-rojo);}
+.home .mn-card__ic{flex:0 0 auto;width:40px;height:40px;border-radius:11px;display:flex;align-items:center;justify-content:center;background:var(--c-field);color:var(--c-text-2);}
+.home .mn-card__ic svg{width:20px;height:20px;}
+.home .mn-card__ic--rojo{background:var(--c-rojo);color:#fff;}
+.home .mn-card__tx{flex:1 1 auto;min-width:0;display:flex;flex-direction:column;gap:2px;}
+.home .mn-card__t{font-family:var(--body);font-size:15px;font-weight:700;color:var(--c-text);}
+.home .mn-card__s{font-family:var(--body);font-size:12px;color:var(--c-text-3);line-height:1.35;}
+.home .mn-card__arr{flex:0 0 auto;color:var(--c-text-3);display:flex;}
+.home .mn-card__arr svg{width:20px;height:20px;}
+
+/* — chip de perro en la tarjeta — */
+.home .mn-chip{position:relative;flex:0 0 auto;display:inline-flex;align-items:center;gap:5px;background:var(--c-field);border:1px solid var(--c-hair);border-radius:999px;padding:6px 11px;cursor:pointer;color:var(--c-text);}
+.home .mn-chip[data-single]{cursor:default;}
+.home .mn-chip__nom{font-family:var(--body);font-size:12px;font-weight:700;max-width:92px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}
+.home .mn-chip__car{font-size:10px;color:var(--c-text-3);}
+.home .mn-chip-menu{position:absolute;top:calc(100% + 6px);right:0;z-index:20;min-width:140px;display:flex;flex-direction:column;gap:2px;padding:5px;background:var(--c-surface);border:1px solid var(--c-hair-2);border-radius:12px;box-shadow:0 10px 26px rgba(0,0,0,.3);}
+.home .mn-chip-menu__it{text-align:left;background:transparent;border:0;cursor:pointer;padding:9px 11px;border-radius:8px;font-family:var(--body);font-size:13px;color:var(--c-text);}
+.home .mn-chip-menu__it:hover{background:var(--c-field);}
+.home .mn-chip-menu__it.is-active{color:var(--c-rojo);font-weight:700;}
+
+/* — separador INCLUIDO + tarjetas PRÓXIMAMENTE — */
+.home .mn-sep{display:flex;align-items:center;gap:12px;margin:26px 2px 4px;}
+.home .mn-sep__l{flex:1 1 auto;height:1px;background:var(--c-hair);}
+.home .mn-sep__t{font-family:var(--body);font-size:9.5px;font-weight:800;letter-spacing:2px;text-transform:uppercase;color:var(--c-text-3);white-space:nowrap;}
+.home .mn-cards--soon{margin-top:12px;}
+.home .mn-card--soon{opacity:.6;}
+.home .mn-badge--soon{flex:0 0 auto;font-size:9px;letter-spacing:1.2px;padding:5px 9px;background:var(--c-oliva-soft);color:var(--c-oliva);border:1px solid var(--c-oliva-line);}
+
+/* — pie — */
+.home .mn-foot{text-align:center;font-family:var(--display);font-size:22px;letter-spacing:1.5px;color:var(--c-text-2);margin:26px 0 6px;}
+.home .mn-foot__hoy{color:var(--c-rojo);}
+
+/* — chip de categoría en el hero (activo/inactivo/consulta) — */
+.home .dBp .cover .cbot .hero-cat-chip{
+  margin-top:9px;display:inline-block;cursor:pointer;
+  font-family:var(--body);font-size:10px;font-weight:700;letter-spacing:1px;text-transform:uppercase;
+  color:#F5EFE0;background:rgba(20,18,12,0.42);border:1px solid rgba(245,239,224,0.34);
+  border-radius:999px;padding:5px 11px;backdrop-filter:blur(6px);-webkit-backdrop-filter:blur(6px);
+}
+.home .dBp .cover .cbot .hero-cat-chip:hover{border-color:rgba(245,239,224,0.6);}
+/* Respetar el atributo hidden: sin esto, el display:inline-block de arriba pisa
+   el [hidden] del UA y el chip no se oculta nunca (se veía "ACTIVO" hasta en el
+   veterano, que no debe llevar chip). */
+.home .dBp .cover .cbot .hero-cat-chip[hidden]{display:none;}
+
+/* — hero clásico colapsado a barra de controles cuando el veterano está en la
+     Manada: se ocultan foto de portada, "Hola, X", raza/edad y cámara; queda la
+     fila de controles (tema, editar, selector, avatar/logout) + badge VETERANO. */
+.home .dBp .cover.is-manada{height:auto;background:transparent;overflow:visible;}
+.home .dBp .cover.is-manada .cover-photo,
+.home .dBp .cover.is-manada .cover-fallback,
+.home .dBp .cover.is-manada .cover-fotobtn,
+.home .dBp .cover.is-manada .scrim,
+.home .dBp .cover.is-manada .cbot,
+.home .dBp .cover.is-manada .ctop .logo{display:none;}
+.home .dBp .cover.is-manada .ctop{position:static;padding:calc(12px + env(safe-area-inset-top,0px)) 18px 2px;}
+/* Sin foto detrás, el toggle de tema pasa a tokens de tema para que se lea. */
+.home .dBp .cover.is-manada .theme-toggle{background:var(--c-surface);color:var(--c-text-2);border-color:var(--c-hair-2);}
+.home .dBp .cover.is-manada .theme-toggle:hover{background:var(--c-field);border-color:var(--c-text-3);}
+
+/* Editar mis datos: discreto, solo visible en la barra Manada. */
+.home .dBp .cover .hero-mn-edit{display:none;width:32px;height:32px;border-radius:999px;flex:0 0 auto;cursor:pointer;align-items:center;justify-content:center;background:var(--c-surface);color:var(--c-text-2);border:1px solid var(--c-hair-2);}
+.home .dBp .cover.is-manada .hero-mn-edit{display:flex;}
+.home .dBp .cover .hero-mn-edit:hover{border-color:var(--c-text-3);color:var(--c-text);}
+.home .dBp .cover .hero-mn-edit svg{width:15px;height:15px;}
+
+/* Badge VETERANO a la derecha de la barra Manada; abre el modal de categorías. */
+.home .dBp .cover .hero-badge-vet{display:none;flex:0 0 auto;cursor:pointer;border:0;border-radius:999px;font-family:var(--body);font-weight:800;font-size:10px;letter-spacing:1.4px;padding:7px 13px;background:var(--c-rojo);color:#fff;animation:mnPulse 2.4s ease-out infinite;}
+.home .dBp .cover.is-manada .hero-badge-vet{display:inline-flex;align-items:center;}
+
+@media (prefers-reduced-motion: reduce){
+  .home .mn-chapa__swing{animation:none;}
+  .home .dBp .cover .hero-badge-vet{animation:none;}
+}
