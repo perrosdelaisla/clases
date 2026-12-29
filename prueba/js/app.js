@@ -16,15 +16,14 @@
 // lo suyo en perros, planes_caso, ejercicios_asignados, citas, etc.
 // =====================================================================
 
-import { supabase, getSessionConTimeout, recuperarSesionDeStorage } from './supabase.js?v=t1d';
-import { initSwipeTabs } from './swipe-tabs.js?v=t1d';
+import { supabase, getSessionConTimeout, recuperarSesionDeStorage } from './supabase.js?v=t1e';
+import { initSwipeTabs } from './swipe-tabs.js?v=t1e';
 import {
     estadoChipFrecuencia,
     COLOR_CHIP_FRECUENCIA,
     textoChipFrecuencia,
-    textoObjetivoBajoNombre,
-} from './frecuencia.js?v=t1d';
-import { activarNotificaciones, desactivarNotificaciones, estadoNotificaciones } from './push-cliente.js?v=t1d';
+    textoObjetivoBajoNombre, esEntreno, pasosSuperados, calcularCumplimiento } from './frecuencia.js?v=t1e';
+import { activarNotificaciones, desactivarNotificaciones, estadoNotificaciones } from './push-cliente.js?v=t1e';
 
 // Intro UCM: duración mínima del telón de arranque para que la animación se
 // vea entera aunque los datos carguen rápido.
@@ -1510,6 +1509,14 @@ async function cargarRutinaDelPerro(perroId) {
 
 // Cache de la RPC get_progreso_perro: { ejercicio_asignado_id → row }
 const _progresoCache = new Map();
+let _progresoDia = '';   // día en que se leyó: al pasar de día hay que releerlo
+
+// Con la app abierta de un día para otro, "Hecho hoy" y la semana se quedaban
+// en los de ayer. Al volver a mirarla, si ha cambiado el día, se vuelve a leer.
+document.addEventListener('visibilitychange', () => {
+    if (document.visibilityState !== 'visible' || !_progresoDia || !state.perroSeleccionadoId) return;
+    if (_progresoDia !== formatearFechaLocal(new Date())) renderRutinaPerroSeleccionado();
+});
 
 // Cache de la RPC get_racha_perro: { ejercicio_asignado_id → racha_semanas }
 const _rachaCache = new Map();
@@ -3011,17 +3018,38 @@ function evaluarProgresoEjercicio(row) {
     };
     if (!row) return out;
 
-    const estado = estadoChipFrecuencia(row.min_semanal, row.max_diario, row.count_7d);
+    // Últimos siete días de calendario, los mismos que las tarjetas de arriba.
+    const desde7 = inicioUltimosDias(7);
+    const en7 = _regsAnio.filter((r) => r.ejercicio_asignado_id === row.ejercicio_asignado_id
+        && new Date(r.registrado_en).getTime() >= desde7).length;
+    const estado = estadoChipFrecuencia(row.min_semanal, row.max_diario, en7);
     if (estado === 'sin') return out;
 
     out.tieneTarget = true;
     out.estado = estado;
-    out.chipTexto = textoChipFrecuencia(row.min_semanal, row.max_diario, row.count_7d);
+    out.chipTexto = textoChipFrecuencia(row.min_semanal, row.max_diario, en7);
     // Útil para el cartel post-guardar cuando el cliente reporta y pasa
     // el tope diario.
     out.superoTopeDiario = (row.max_diario != null && row.max_diario > 0
                             && Number(row.count_dia ?? 0) > row.max_diario);
     return out;
+}
+
+// Registros de unos ejercicios, de mil en mil: la base no devuelve más por
+// consulta y, sin esto, a partir de mil se perderían los demás sin avisar.
+async function traerRegistros(ids, desdeIso) {
+    const todos = [];
+    if (!ids.length) return todos;
+    for (let i = 0; ; i += 1000) {
+        let q = supabase.from('registros_ejercicio')
+            .select('id, ejercicio_asignado_id, registrado_en, datos_registro')
+            .in('ejercicio_asignado_id', ids);
+        if (desdeIso) q = q.gte('registrado_en', desdeIso);
+        const { data, error } = await q.order('registrado_en', { ascending: true }).order('id', { ascending: true }).range(i, i + 999);
+        if (error) throw error;
+        todos.push(...(data || []));
+        if (!data || data.length < 1000) return todos;
+    }
 }
 
 async function cargarProgresoPerro(perroId) {
@@ -3039,6 +3067,7 @@ async function cargarProgresoPerro(perroId) {
         throw error;
     }
     _progresoCache.clear();
+    _progresoDia = formatearFechaLocal(new Date());
     (data || []).forEach((row) => _progresoCache.set(row.ejercicio_asignado_id, row));
     return data || [];
 }
@@ -3062,11 +3091,7 @@ async function cargarHistorialSemanal(perroId) {
 
     const ids = asignados.map((a) => a.id);
 
-    const { data: registros, error: errR } = await supabase
-        .from('registros_ejercicio')
-        .select('ejercicio_asignado_id, registrado_en')
-        .in('ejercicio_asignado_id', ids);
-    if (errR) throw errR;
+    const registros = (await traerRegistros(ids)).filter(esEntreno);
 
     // Agrupo los timestamps de registro por ejercicio asignado.
     const tsPorAsignado = new Map();
@@ -3083,7 +3108,6 @@ async function cargarHistorialSemanal(perroId) {
     asignados.forEach((a) => {
         const inicio = new Date(a.asignado_en).getTime();
         if (!Number.isFinite(inicio)) return;
-        _asignadoDesde.set(a.id, inicio);
         const totalSemanas = Math.max(1, Math.ceil((ahora - inicio) / SEMANA_MS));
         const counts = new Array(totalSemanas).fill(0);
 
@@ -4557,23 +4581,13 @@ async function renderRutinaPerroSeleccionado() {
         // periodos (7 días / mes / año) sin volver a consultar. Aditivo: si
         // falla, los gráficos salen en su estado vacío.
         _regsAnio = [];
-        _asignadoDesde.clear();
-        filas.forEach((f) => {
-            const t = new Date(f.asignado_en).getTime();
-            if (Number.isFinite(t)) _asignadoDesde.set(f.id, t);
-        });
         try {
-            const ids = filas.map((f) => f.id);
-            if (ids.length > 0) {
-                const desde = new Date(Date.now() - 365 * 86400000).toISOString();
-                const { data: regs, error: errRegs } = await supabase
-                    .from('registros_ejercicio')
-                    .select('ejercicio_asignado_id, registrado_en')
-                    .in('ejercicio_asignado_id', ids)
-                    .gte('registrado_en', desde);
-                if (errRegs) throw errRegs;
-                _regsAnio = regs || [];
-            }
+            // También los ejercicios ya retirados: ese día se entrenó igual.
+            const { data: todos, error: errTodos } = await supabase
+                .from('ejercicios_asignados').select('id').eq('perro_id', perro.id);
+            if (errTodos) throw errTodos;
+            const desde = new Date(Date.now() - 366 * 86400000).toISOString();
+            _regsAnio = (await traerRegistros((todos || []).map((a) => a.id), desde)).filter(esEntreno);
         } catch (e) {
             console.error('[stats] no se pudieron cargar los registros del año:', e);
         }
@@ -5587,7 +5601,6 @@ async function registrarEntrenoRapido(btn) {
         _rapidoRegistroId = data.id;
         _rapidoAsignadoId = asignadoId;
 
-        const estadoAntes = evaluarProgresoEjercicio(_progresoCache.get(asignadoId));
         // Si la semana YA estaba hecha antes de este toque, el cartel lo dice:
         // no es lo mismo cumplir que sumar de mas.
         const cumplidoAntes = _ejercicioCumplido(_progresoCache.get(asignadoId));
@@ -5599,12 +5612,13 @@ async function registrarEntrenoRapido(btn) {
 
         // El podio cambia con cada entreno nuevo: se tira la cache.
         _podioCache.clear();
-        _regsAnio.push({ ejercicio_asignado_id: asignadoId,
+        _regsAnio.push({ id: data.id, ejercicio_asignado_id: asignadoId,
                          registrado_en: new Date().toISOString() });
         actualizarCardProgreso(asignadoId);
         if (_escaleraCache.has(asignadoId)) { refrescarEscalera(asignadoId); }
         renderAnilloSemana();
-        const logroSemana = (estadoAntes.estado === 'debajo' && estadoDespues.estado === 'en_zona');
+        // La semana va de lunes a domingo, igual que los puntos de la tarjeta.
+        const logroSemana = !cumplidoAntes && _ejercicioCumplido(row);
         if (logroSemana) {
             marcarPulsoLogro(asignadoId);
         }
@@ -5667,9 +5681,8 @@ async function deshacerEntrenoRapido(registroId, asignadoId) {
             .delete()
             .eq('id', registroId);
         if (error) throw error;
-        for (let i = _regsAnio.length - 1; i >= 0; i--) {
-            if (_regsAnio[i].ejercicio_asignado_id === asignadoId) { _regsAnio.splice(i, 1); break; }
-        }
+        _podioCache.clear();
+        _regsAnio = _regsAnio.filter((r) => r.id !== registroId);
         try { await cargarProgresoPerro(state.perroSeleccionadoId); } catch (e) { /* no bloquea */ }
         actualizarCardProgreso(asignadoId);
         renderAnilloSemana();
@@ -5806,7 +5819,6 @@ let _semanaCompleta = false;
 let _regsAnio = [];               // registros_ejercicio del último año del perro seleccionado
 let _condCache = null;            // { segs:[{id,nombre}], regs:[{seguimiento_id,fecha,color}] }
 let _bienCache = null;            // evaluaciones del test de bienestar, la más nueva primero
-const _asignadoDesde = new Map(); // asignadoId → ms de asignado_en
 
 const _ST_DIAS   = { '7d': 7, mes: 30, ano: 365 };
 const _ST_TITULO = { '7d': 'ÚLTIMOS 7 DÍAS', mes: 'ÚLTIMOS 30 DÍAS', ano: 'ÚLTIMO AÑO' };
@@ -5827,8 +5839,27 @@ function stColor(token, fallback) {
     return v || fallback || '#6B7A3A';
 }
 
+// Días de calendario, hoy incluido: así cuadra con las barras de días y con
+// lo que cuenta cualquiera a mano.
+function inicioUltimosDias(n) {
+    const h = new Date();
+    return new Date(h.getFullYear(), h.getMonth(), h.getDate() - (n - 1)).getTime();
+}
 function stDesdeMs() {
-    return Date.now() - (_ST_DIAS[_statsPeriodo] || 7) * 86400000;
+    return inicioUltimosDias(_ST_DIAS[_statsPeriodo] || 7);
+}
+
+// Lo que cuenta para las estadísticas: la rutina activa con su mínimo.
+function asignadosParaContar() {
+    return (state.rutinaFilas || []).map((f) => ({
+        id: f.id, nombre: f.ejercicios?.nombre, categoria: f.ejercicios?.categoria || 'ejercicio',
+        min_semanal: _progresoCache.get(f.id)?.min_semanal, asignado_en: f.asignado_en, progresa_de: f.progresa_de,
+    }));
+}
+// La rutina de hoy: sin los pasos que ya tienen uno siguiente.
+function rutinaVigente() {
+    const sup = pasosSuperados(state.rutinaFilas);
+    return (state.rutinaFilas || []).filter((f) => !sup.has(f.id));
 }
 
 // segs = [{ v, color }]. Devuelve el SVG del donut (sin el número del centro).
@@ -5932,7 +5963,7 @@ function stRutina(perro) {
     const tile   = document.getElementById('st-t-rutina');
     if (!cuerpo) return;
 
-    const filas = state.rutinaFilas || [];
+    const filas = rutinaVigente();
     const cuenta = {};
     filas.forEach((f) => {
         const cat = f.ejercicios?.categoria || 'ejercicio';
@@ -5948,7 +5979,7 @@ function stRutina(perro) {
     }
 
     const nombre = perro?.nombre || 'tu perro';
-    const conObjetivo = [..._progresoCache.values()].filter((r) => r.min_semanal != null && r.min_semanal > 0).length;
+    const conObjetivo = filas.filter((f) => _progresoCache.get(f.id)?.min_semanal > 0).length;
     if (sub) {
         sub.textContent = conObjetivo > 0
             ? `${total} cosas activas en la rutina de ${nombre}. ${conObjetivo} con objetivo semanal.`
@@ -5973,24 +6004,8 @@ function stEntreno() {
     if (!cuerpo) return;
 
     const dias  = _ST_DIAS[_statsPeriodo] || 7;
-    const desde = stDesdeMs();
-    const ahora = Date.now();
-
-    const filas = [..._progresoCache.values()]
-        .filter((r) => r.min_semanal != null && r.min_semanal > 0)
-        .map((r) => {
-            const id = r.ejercicio_asignado_id;
-            const inicio = _asignadoDesde.get(id);
-            const ventana = Number.isFinite(inicio)
-                ? Math.max(0, Math.min(dias, (ahora - inicio) / 86400000))
-                : dias;
-            const objetivo = Math.max(1, Math.round((r.min_semanal * ventana) / 7));
-            const hecho = _regsAnio.reduce((a, x) => (
-                x.ejercicio_asignado_id === id && new Date(x.registrado_en).getTime() >= desde ? a + 1 : a
-            ), 0);
-            return { nombre: r.nombre || 'Ejercicio', hecho, objetivo };
-        })
-        .sort((a, b) => (a.hecho / a.objetivo) - (b.hecho / b.objetivo));
+    const { filas, hecho, pedido, extra, pct } = calcularCumplimiento(asignadosParaContar(), _regsAnio, stDesdeMs());
+    filas.sort((a, b) => (a.hecho / a.objetivo) - (b.hecho / b.objetivo));
 
     if (filas.length === 0) {
         if (tile) tile.textContent = '—';
@@ -6000,16 +6015,14 @@ function stEntreno() {
         return;
     }
 
-    const hecho  = filas.reduce((a, f) => a + f.hecho, 0);
-    const pedido = filas.reduce((a, f) => a + f.objetivo, 0);
-    const pct    = pedido > 0 ? Math.round((hecho * 100) / pedido) : 0;
     if (tile) tile.textContent = `${pct}%`;
     if (_statsPeriodo === '7d') _semanaCompleta = (pct >= 100);
     if (sub) {
         const cuando = _statsPeriodo === 'ano'
             ? 'Desde que le asignamos cada ejercicio'
             : `En los últimos ${dias} días`;
-        sub.textContent = `${cuando} se hicieron ${hecho} de las ${pedido} veces pedidas.`;
+        sub.textContent = `${cuando} se hicieron ${hecho} de las ${pedido} veces pedidas.`
+            + (extra ? ` Y ${extra} más de lo pedido.` : '');
     }
 
     const verde = stColor('--st-verde');
@@ -6020,7 +6033,7 @@ function stEntreno() {
         const w = Math.min(100, (f.hecho * 100) / f.objetivo);
         const cl = w >= 100 ? 'ok' : (w >= 60 ? 'medio' : 'bajo');
         const col = cl === 'ok' ? verde : (cl === 'medio' ? ambar : rojo);
-        return `<div class="st-o"><span class="st-o__nm">${escapeHTML(f.nombre)}</span>
+        return `<div class="st-o"><span class="st-o__nm">${escapeHTML(f.nombre)}${f.superado ? ' (paso anterior)' : ''}</span>
             <span class="st-o__ct st-o__ct--${cl}">${f.hecho}/${f.objetivo}</span>
             <span class="st-o__bar"><i style="width:${w.toFixed(1)}%;background:${col}"></i></span></div>`;
     }).join('')}</div>`;
@@ -6035,32 +6048,28 @@ function stEntreno() {
 // por mes en el año. Es el contexto que le falta al porcentaje.
 function stConstancia() {
     const ahora = new Date();
-    const hoy0 = new Date(ahora.getFullYear(), ahora.getMonth(), ahora.getDate()).getTime();
+    // Días por su fecha, no restando 24 horas: con el cambio de hora se perdían.
+    const hace = (n) => new Date(ahora.getFullYear(), ahora.getMonth(), ahora.getDate() - n);
     const diasConEntreno = new Set();
     _regsAnio.forEach((r) => {
         const t = new Date(r.registrado_en);
-        if (!Number.isFinite(t.getTime())) return;
-        diasConEntreno.add(new Date(t.getFullYear(), t.getMonth(), t.getDate()).getTime());
+        if (Number.isFinite(t.getTime())) diasConEntreno.add(formatearFechaLocal(t));
     });
+    const hubo = (d) => diasConEntreno.has(formatearFechaLocal(d));
 
     let titulo = '';
     const barras = [];
     if (_statsPeriodo === '7d') {
         titulo = 'Días con entreno, últimos 7 días';
-        for (let i = 6; i >= 0; i--) {
-            const d = new Date(hoy0 - i * 86400000);
-            barras.push({ x: String(d.getDate()), v: diasConEntreno.has(d.getTime()) ? 1 : 0 });
-        }
+        for (let i = 6; i >= 0; i--) barras.push({ x: String(hace(i).getDate()), v: hubo(hace(i)) ? 1 : 0 });
         return stBarras(titulo, barras, 1);
     }
     if (_statsPeriodo === 'mes') {
         titulo = 'Días con entreno, últimas 8 semanas';
         for (let s = 7; s >= 0; s--) {
-            const fin = hoy0 - s * 7 * 86400000;
-            const ini = fin - 6 * 86400000;
             let n = 0;
-            diasConEntreno.forEach((t) => { if (t >= ini && t <= fin) n++; });
-            barras.push({ x: String(new Date(ini).getDate()), v: n });
+            for (let k = 0; k < 7; k++) if (hubo(hace(s * 7 + k))) n++;
+            barras.push({ x: String(hace(s * 7 + 6).getDate()), v: n });
         }
         return stBarras(titulo, barras, 7);
     }
@@ -6068,11 +6077,8 @@ function stConstancia() {
     const MES = ['ene', 'feb', 'mar', 'abr', 'may', 'jun', 'jul', 'ago', 'sep', 'oct', 'nov', 'dic'];
     for (let i = 11; i >= 0; i--) {
         const d = new Date(ahora.getFullYear(), ahora.getMonth() - i, 1);
-        let n = 0;
-        diasConEntreno.forEach((t) => {
-            const x = new Date(t);
-            if (x.getFullYear() === d.getFullYear() && x.getMonth() === d.getMonth()) n++;
-        });
+        const mes = formatearFechaLocal(d).slice(0, 7);
+        const n = [...diasConEntreno].filter((f) => f.startsWith(mes)).length;
         barras.push({ x: MES[d.getMonth()], v: n });
     }
     return stBarras(titulo, barras, 31);
@@ -6609,8 +6615,9 @@ function renderListaProgreso() {
     const empty = document.getElementById('progreso-empty');
     if (!lista || !empty) return;
 
-    const items = [..._progresoCache.values()].filter((r) =>
-        r.min_semanal != null || r.max_diario != null);
+    const vigentes = new Set(rutinaVigente().map((f) => f.id));
+    const items = [..._progresoCache.values()].filter((r) => vigentes.has(r.ejercicio_asignado_id)
+        && (r.min_semanal != null || r.max_diario != null));
 
     if (items.length === 0) {
         lista.hidden = true;
@@ -7442,7 +7449,7 @@ async function confirmarReserva() {
 // el deber entre clases no depende de que ya hayan reservado.
 //
 // Todo se calcula en el front con lo que ya está cargado al arrancar
-// (_regsAnio, _progresoCache, _asignadoDesde, state.rutinaFilas). Lo
+// (_regsAnio, _progresoCache, state.rutinaFilas). Lo
 // único que puede faltar son las conductas, que solo las carga la
 // pestaña de progreso: se piden una vez y se repinta la tira.
 // ───────────────────────────────────────────────────────────
@@ -7470,31 +7477,8 @@ function rcDatos(desdeMs) {
     // con mínimo semanal (hay cambios de rutina y tareas con frecuencia), y
     // entonces el "de N" hablaba de más cosas que el número de ejercicios de
     // al lado. Ahora los dos números hablan de lo mismo.
-    const idsEjercicio = new Set(
-        (state.rutinaFilas || [])
-            .filter((f) => (f.ejercicios?.categoria || 'ejercicio') === 'ejercicio')
-            .map((f) => f.id)
-    );
-
-    let hecho = 0;
-    let pedido = 0;
-    [..._progresoCache.values()]
-        .filter((r) => r.min_semanal != null && r.min_semanal > 0)
-        .filter((r) => idsEjercicio.has(r.ejercicio_asignado_id))
-        .forEach((r) => {
-            const id = r.ejercicio_asignado_id;
-            const inicio = _asignadoDesde.get(id);
-            const ventana = Number.isFinite(inicio)
-                ? Math.max(0, Math.min(dias, (ahora - inicio) / 86400000))
-                : dias;
-            pedido += Math.max(1, Math.round((r.min_semanal * ventana) / 7));
-            hecho += _regsAnio.reduce((a, x) => (
-                x.ejercicio_asignado_id === id && new Date(x.registrado_en).getTime() >= desdeMs ? a + 1 : a
-            ), 0);
-        });
-
-    const ejercicios = (state.rutinaFilas || [])
-        .filter((f) => (f.ejercicios?.categoria || 'ejercicio') === 'ejercicio').length;
+    const { hecho, pedido, extra, pct } = calcularCumplimiento(asignadosParaContar(), _regsAnio, desdeMs, ahora, (a) => a.categoria === 'ejercicio');
+    const ejercicios = rutinaVigente().filter((f) => (f.ejercicios?.categoria || 'ejercicio') === 'ejercicio').length;
 
     const cond = { hay: false, verde: 0, amarillo: 0, rojo: 0, total: 0 };
     if (_condCache && _condCache.segs.length > 0) {
@@ -7509,7 +7493,7 @@ function rcDatos(desdeMs) {
         });
     }
 
-    return { dias: Math.round(dias), hecho, pedido, ejercicios, cond };
+    return { dias: Math.round(dias), hecho, pedido, extra, pct, ejercicios, cond };
 }
 
 function rcFechaCorta(cita) {
@@ -7533,7 +7517,7 @@ function rcTiraHTML(ahora) {
     const items = [];
 
     // Verde al llegar al objetivo, rojo por debajo de la mitad, ámbar en medio.
-    const pct = d.pedido > 0 ? Math.min(100, Math.round((d.hecho * 100) / d.pedido)) : null;
+    const pct = d.pct;
     const nivel = pct == null ? '' : (pct >= 100 ? 'ok' : (pct < 50 ? 'flojo' : 'medio'));
 
     if (d.pedido > 0) {
@@ -11244,9 +11228,8 @@ async function guardarReporteEjercicio() {
             }
         }
 
-        // Comparación de estados para detectar el "pulso de logro": pasamos
-        // de 'debajo' (no llegabamos al mínimo) a 'en_zona' (justo cumplido).
-        const estadoAntes = evaluarProgresoEjercicio(_progresoCache.get(asignadoId));
+        // "Pulso de logro": con este entreno se completa la semana.
+        const cumplidoAntes = _ejercicioCumplido(_progresoCache.get(asignadoId));
         try {
             await cargarProgresoPerro(perroId);
         } catch (e) {
@@ -11254,8 +11237,7 @@ async function guardarReporteEjercicio() {
             console.error('[reporte] no se pudo refrescar progreso:', e);
         }
         const estadoDespues = evaluarProgresoEjercicio(_progresoCache.get(asignadoId));
-        const justoCumplido = (estadoAntes.estado === 'debajo'
-                              && estadoDespues.estado === 'en_zona');
+        const justoCumplido = !cumplidoAntes && _ejercicioCumplido(_progresoCache.get(asignadoId));
         // Cartel informativo si con este registro el cliente superó el tope
         // diario del ejercicio. NO bloquea el guardado, sólo avisa.
         const superoTopeDiario = estadoDespues.superoTopeDiario;

@@ -80,9 +80,9 @@ export function textoObjetivoBajoNombre(min_semanal, max_diario) {
  * Texto compacto para el chip mismo (lo que se muestra ADENTRO del chip).
  * El chip vive en la card de rutina y muestra cuántos en los últimos 7 días
  * frente al objetivo / tope. Ejemplos:
- *   · ambos:    "3/4 sem"        (verde si entre 4 y 14, rojo si <4, azul si >14)
- *   · sólo min: "3/4 sem"
- *   · sólo max: "5 últ. 7d"      (verde si ≤14, azul si >14)
+ *   · ambos:    "3/4 en 7 días"        (verde si entre 4 y 14, rojo si <4, azul si >14)
+ *   · sólo min: "3/4 en 7 días"
+ *   · sólo max: "5 en 7 días"      (verde si ≤14, azul si >14)
  *
  * @param {number|null} min_semanal
  * @param {number|null} max_diario
@@ -93,8 +93,8 @@ export function textoChipFrecuencia(min_semanal, max_diario, count_7d) {
     const tieneMin = (min_semanal != null && min_semanal > 0);
     const tieneMax = (max_diario != null && max_diario > 0);
     const total = Number(count_7d) || 0;
-    if (tieneMin) return `${total}/${min_semanal} sem`;
-    if (tieneMax) return `${total} últ. 7d`;
+    if (tieneMin) return `${total}/${min_semanal} en 7 días`;
+    if (tieneMax) return `${total} en 7 días`;
     return '';
 }
 
@@ -116,4 +116,57 @@ export function warningMinSupeaTope(min_semanal, max_diario) {
         return `Con un máximo de ${max_diario} por día, el cliente no podría llegar al mínimo de ${min_semanal} por semana (tope alcanzable: ${max_diario * 7}).`;
     }
     return null;
+}
+
+// ── Cuentas de entrenos (29/12/2026) ─────────────────────────────────
+// Un solo sitio para la app y el panel, así los números no se separan.
+
+/** Un "uso" (recurrir a algo porque lo necesitaba) no es un entreno. */
+export const esEntreno = (r) => r?.datos_registro?.tipo !== 'uso';
+
+/**
+ * Ejercicios que ya tienen un paso siguiente activo: { id → ms en que se
+ * asignó ese paso }. Desde ese momento dejan de pedirse.
+ */
+export function pasosSuperados(asignados) {
+    const m = new Map();
+    (asignados || []).forEach((a) => {
+        if (!a.progresa_de) return;
+        const t = new Date(a.asignado_en).getTime();
+        if (!m.has(a.progresa_de) || t < m.get(a.progresa_de)) m.set(a.progresa_de, t);
+    });
+    return m;
+}
+
+/**
+ * Cuánto se ha cumplido de lo pedido desde un momento dado.
+ *   · pedido: mínimo semanal × días / 7, desde que se asignó cada ejercicio
+ *     y hasta que se pasó al paso siguiente.
+ *   · hecho: entrenos de ese tramo. Lo que pasa del mínimo de un ejercicio no
+ *     tapa lo que falta en otro: va aparte, en `extra`.
+ * @param {Array} asignados activos: { id, nombre, min_semanal, asignado_en, progresa_de }
+ * @param {Array} registros { ejercicio_asignado_id, registrado_en, datos_registro }
+ */
+export function calcularCumplimiento(asignados, registros, desdeMs, ahoraMs = Date.now(), cuenta = () => true) {
+    const DIA = 86400000;
+    const fin = pasosSuperados(asignados);
+    const filas = (asignados || []).filter((a) => Number(a.min_semanal) > 0 && cuenta(a)).map((a) => {
+        const inicio = new Date(a.asignado_en).getTime();
+        const superado = fin.has(a.id);
+        const hasta = superado ? fin.get(a.id) : ahoraMs;
+        const desde = Number.isFinite(inicio) ? Math.max(desdeMs, inicio) : desdeMs;
+        const pedido = Math.round((a.min_semanal * Math.max(0, hasta - desde)) / DIA / 7);
+        const hecho = (registros || []).filter((r) => {
+            if (r.ejercicio_asignado_id !== a.id || !esEntreno(r)) return false;
+            const t = new Date(r.registrado_en).getTime();
+            return t >= desdeMs && (!superado || t < hasta);
+        }).length;
+        return { id: a.id, nombre: a.nombre || 'Ejercicio', superado, hecho, objetivo: superado ? pedido : Math.max(1, pedido) };
+    }).filter((f) => f.objetivo > 0);
+    const pedido = filas.reduce((n, f) => n + f.objetivo, 0);
+    const hecho = filas.reduce((n, f) => n + Math.min(f.hecho, f.objetivo), 0);
+    const extra = filas.reduce((n, f) => n + Math.max(0, f.hecho - f.objetivo), 0);
+    // El 100 % solo sale cuando de verdad está todo hecho.
+    const pct = !pedido ? null : hecho >= pedido ? 100 : Math.min(99, Math.round((hecho * 100) / pedido));
+    return { filas, pedido, hecho, extra, pct };
 }
