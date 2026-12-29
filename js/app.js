@@ -3340,7 +3340,9 @@ function abrirLaIsla() {
         toast(`La próxima evaluación de ${perro.nombre || 'tu perro'} estará disponible el ${textoFechaEvaluacion(disp)}.`, 'info', 4000);
         return;
     }
-    const url = new URL('https://perrosdelaisla.github.io/isla/');
+    // Directo al dominio propio: pasando por github.io, en Android lo abría la
+    // app de Paseos instalada (se queda con todas las direcciones de ese dominio).
+    const url = new URL('https://bienestar.perrosdelaisla.es/');
     url.searchParams.set('perro_id', perro.id);
     url.searchParams.set('cliente_id', state.cliente.id);
     url.searchParams.set('origen', 'cliente_activo');
