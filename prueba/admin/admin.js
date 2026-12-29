@@ -7,15 +7,15 @@
 // usuario logueado y deja pasar el SELECT a clientes/perros/admins.
 // =====================================================================
 
-import { getSupabase, getSessionConTimeout } from '../js/supabase.js?v=t2f';
-import * as agenda from './agenda/api.js?v=t2f';
-import * as stats from './stats/api.js?v=t2f';
-import * as catalogo from './catalogo/api.js?v=t2f';
-import { CATEGORIA_LABEL, ORDEN_CATEGORIAS } from './catalogo-labels.js?v=t2f';
-import { initSwipeTabs } from '../js/swipe-tabs.js?v=t2f';
-import { initAvisos, precargarBadgeAvisos } from './avisos.js?v=t2f';
-import { initAtencion, precargarBadgeAtencion } from './atencion.js?v=t2f';
-import { initJaime, jaimeEscuchando } from './jaime.js?v=t2f';
+import { getSupabase, getSessionConTimeout } from '../js/supabase.js?v=t2g';
+import * as agenda from './agenda/api.js?v=t2g';
+import * as stats from './stats/api.js?v=t2g';
+import * as catalogo from './catalogo/api.js?v=t2g';
+import { CATEGORIA_LABEL, ORDEN_CATEGORIAS } from './catalogo-labels.js?v=t2g';
+import { initSwipeTabs } from '../js/swipe-tabs.js?v=t2g';
+import { initAvisos, precargarBadgeAvisos } from './avisos.js?v=t2g';
+import { initAtencion, precargarBadgeAtencion } from './atencion.js?v=t2g';
+import { initJaime, jaimeEscuchando } from './jaime.js?v=t2g';
 const supabase = getSupabase('admin');
 // Chart.js cargado vía <script> UMD en index.html (window.Chart)
 const Chart = window.Chart;
@@ -34,7 +34,7 @@ const Chart = window.Chart;
 (async function prepararServiceWorkerAdmin() {
     if (!('serviceWorker' in navigator)) return;
     try {
-        const { migrarScopePush } = await import('./push.js?v=t2f');
+        const { migrarScopePush } = await import('./push.js?v=t2g');
         await migrarScopePush();
     } catch (e) {
         console.warn('[sw-admin] migración de scope:', e);
@@ -4295,13 +4295,15 @@ function renderRegistroActividad(r) {
         : '';
 
     let pie;
+    const coment = r.comentario_admin
+        ? `<div class="actividad-comentario"><strong>Tu comentario:</strong> ${escapeHTML(r.comentario_admin)}</div>`
+        : '';
     if (r.visto_por_admin) {
-        const coment = r.comentario_admin
-            ? `<div class="actividad-comentario"><strong>Tu comentario:</strong> ${escapeHTML(r.comentario_admin)}</div>`
-            : '';
         pie = `<div class="actividad-visto">✓ Visto</div>${coment}`;
     } else {
-        pie = `
+        // Ya lo habías visto y el cliente le sumó algo después (30/12/2026).
+        const cambio = r.visto_en ? '<div class="actividad-visto">Lo ha cambiado después de que lo vieras</div>' : '';
+        pie = `${cambio}${coment}
             <div class="actividad-acciones">
                 <button type="button" class="btn-secondary" data-action="visto" data-registro-id="${escapeHTML(r.registro_id)}">Visto ✓</button>
                 <button type="button" class="btn-secondary" data-action="comentar" data-registro-id="${escapeHTML(r.registro_id)}">Comentar</button>

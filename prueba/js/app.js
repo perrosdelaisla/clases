@@ -16,14 +16,14 @@
 // lo suyo en perros, planes_caso, ejercicios_asignados, citas, etc.
 // =====================================================================
 
-import { supabase, getSessionConTimeout, recuperarSesionDeStorage } from './supabase.js?v=t2f';
-import { initSwipeTabs } from './swipe-tabs.js?v=t2f';
+import { supabase, getSessionConTimeout, recuperarSesionDeStorage } from './supabase.js?v=t2g';
+import { initSwipeTabs } from './swipe-tabs.js?v=t2g';
 import {
     estadoChipFrecuencia,
     COLOR_CHIP_FRECUENCIA,
     textoChipFrecuencia,
-    textoObjetivoBajoNombre, esEntreno, pasosSuperados, calcularCumplimiento, lunesDe } from './frecuencia.js?v=t2f';
-import { activarNotificaciones, desactivarNotificaciones, estadoNotificaciones } from './push-cliente.js?v=t2f';
+    textoObjetivoBajoNombre, esEntreno, pasosSuperados, calcularCumplimiento, lunesDe } from './frecuencia.js?v=t2g';
+import { activarNotificaciones, desactivarNotificaciones, estadoNotificaciones } from './push-cliente.js?v=t2g';
 
 // Intro UCM: duración mínima del telón de arranque para que la animación se
 // vea entera aunque los datos carguen rápido.
@@ -11374,6 +11374,13 @@ async function subirVideoEntreno(file) {
     return path;
 }
 
+// Lo que cambia después de que el equipo lo viera vuelve a sus pendientes. Su
+// comentario y la fecha en que lo vio se quedan: el panel los usa.
+function otraVezPendiente(antes, trq, nota, video = null) {
+    const igual = antes && !video && (antes.nota || null) === nota && (antes.tranquilidad ?? null) === trq;
+    return igual ? {} : { visto_por_admin: false };
+}
+
 async function guardarReporteEjercicio() {
     const errBox = document.getElementById('reporte-error');
     const showErr = (msg) => {
@@ -11469,9 +11476,10 @@ async function guardarReporteEjercicio() {
         if (esEdicion) {
             // EDICIÓN: UPDATE de marca + tranquilidad + nota. NO tocamos
             // practica_id ni video_path.
+            const antes = (_misEntrenosCache || []).find((x) => x.id === _editandoRegistroId);
             const { error } = await supabase
                 .from('registros_ejercicio')
-                .update({ datos_registro, tranquilidad: trq, nota })
+                .update({ datos_registro, tranquilidad: trq, nota, ...otraVezPendiente(antes, trq, nota) })
                 .eq('id', _editandoRegistroId);
             if (error) throw error;
             _editandoRegistroId = null;
@@ -11490,7 +11498,7 @@ async function guardarReporteEjercicio() {
                 insertPayload.video_subido_en = new Date().toISOString();
             }
             if (marcado) {
-                const cambios = { tranquilidad: trq, nota };
+                const cambios = { tranquilidad: trq, nota, ...otraVezPendiente(_completaReg || marcado, trq, nota, videoPath) };
                 if (videoPath) { cambios.video_path = videoPath; cambios.video_subido_en = new Date().toISOString(); }
                 const { error } = await supabase.from('registros_ejercicio').update(cambios).eq('id', marcado.id);
                 if (error) throw error;
@@ -11727,7 +11735,7 @@ function renderMiEntrenoItem(reg) {
     const visto = reg.visto_por_admin
         ? '<p class="mientreno-item__visto">✓ Visto por tu adiestrador</p>'
         : '';
-    const comentario = (reg.visto_por_admin && reg.comentario_admin)
+    const comentario = reg.comentario_admin
         ? `<div class="mientreno-item__comentario"><span class="mientreno-item__comentario-label">Tu adiestrador:</span> ${escapeHTML(reg.comentario_admin)}</div>`
         : '';
 
