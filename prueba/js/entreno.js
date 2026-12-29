@@ -9,11 +9,11 @@
 //   1) Vamos a entrenar  → ejercicio por ejercicio, con India.
 //   2) Ya hemos entrenado → una lista, se marca lo hecho y listo.
 // =====================================================================
-import { supabase } from './supabase.js?v=t2e';
-import { indiaHTML, PIEZAS } from './india.js?v=t2e';
+import { supabase } from './supabase.js?v=t2f';
+import { indiaHTML, PIEZAS } from './india.js?v=t2f';
 const animo = (a, texto) => { raiz?.querySelector('[data-india] pdli-india')?.setAttribute('animo', a); const g = raiz?.querySelector('[data-globo], .eg-globo p'); if (g && texto) g.textContent = texto; };
 const pausa = (ms) => new Promise((ok) => setTimeout(ok, ms));
-import { mueve, celebra, presentacion as corre, DURA } from './corre.js?v=t2e';
+import { mueve, celebra, presentacion as corre, DURA } from './corre.js?v=t2f';
 
 const $ = (s, r = document) => r.querySelector(s);
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -279,5 +279,5 @@ function tarjeta() {
 }
 const EJEMPLO = [['7b3557b0-18ec-4138-b8df-4f23b78a4035', 'Buscar su comida diaria'], ['e0b3350d-7485-4c6e-a5f9-b7397f3bc9b5', 'Resuelve el juguete'], ['d059d576-c2eb-4667-b59f-60b91954e51c', 'Paseos en semilibertad'], ['2796b064-5f58-4a70-9040-86ba7a38651c', 'Masticables'], ['ff31847c-b7e0-4b65-943a-25d013427766', 'Contra condicionamiento de estímulos externos'], ['da7aa1b3-19bb-4db4-b646-8ea79e2a6b4d', 'Espacio de calma']].map(([ejercicio_id, nombre], i) => ({ id: 'ejemplo-' + i, ejercicio_id, ejercicios: { nombre } }));
 const deEjemplo = () => App().state.perroSeleccionadoId === 'dffad0ee-98da-415f-a7d0-a828c7d4ef26' && !habitos().length && !usos().length && !masticables().length;
-window.PdliEntreno = { abrir, tarjeta, habitos: () => (deEjemplo() ? EJEMPLO.slice(0, 3) : habitos()), masticables: () => (deEjemplo() ? EJEMPLO.slice(3, 4) : masticables()), usos: () => (deEjemplo() ? EJEMPLO.slice(4) : usos()) };
+window.PdliEntreno = { entra: (id) => entrenables().some((f) => f.id === id), abrir, tarjeta, habitos: () => (deEjemplo() ? EJEMPLO.slice(0, 3) : habitos()), masticables: () => (deEjemplo() ? EJEMPLO.slice(3, 4) : masticables()), usos: () => (deEjemplo() ? EJEMPLO.slice(4) : usos()) };
 if (window.PdliApp?.state.rutinaFilas?.length) tarjeta();

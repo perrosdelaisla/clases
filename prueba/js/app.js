@@ -16,14 +16,14 @@
 // lo suyo en perros, planes_caso, ejercicios_asignados, citas, etc.
 // =====================================================================
 
-import { supabase, getSessionConTimeout, recuperarSesionDeStorage } from './supabase.js?v=t2e';
-import { initSwipeTabs } from './swipe-tabs.js?v=t2e';
+import { supabase, getSessionConTimeout, recuperarSesionDeStorage } from './supabase.js?v=t2f';
+import { initSwipeTabs } from './swipe-tabs.js?v=t2f';
 import {
     estadoChipFrecuencia,
     COLOR_CHIP_FRECUENCIA,
     textoChipFrecuencia,
-    textoObjetivoBajoNombre, esEntreno, pasosSuperados, calcularCumplimiento, lunesDe } from './frecuencia.js?v=t2e';
-import { activarNotificaciones, desactivarNotificaciones, estadoNotificaciones } from './push-cliente.js?v=t2e';
+    textoObjetivoBajoNombre, esEntreno, pasosSuperados, calcularCumplimiento, lunesDe } from './frecuencia.js?v=t2f';
+import { activarNotificaciones, desactivarNotificaciones, estadoNotificaciones } from './push-cliente.js?v=t2f';
 
 // Intro UCM: duración mínima del telón de arranque para que la animación se
 // vea entera aunque los datos carguen rápido.
@@ -8149,26 +8149,45 @@ async function fetchAsignadoParametros(asignadoId) {
     }
 }
 
-// Botón de la ficha. Con el tope del día alcanzado no deja apuntar otro; si el
-// último de hoy está sin nota ni vídeo, sigue dejando completarlo.
+// Los entrenos se marcan en un solo sitio: «Empezar» o la huella de la tarjeta.
+// La ficha solo añade nota o vídeo a uno de hoy (Charly, 30/12/2026). Lo que no
+// se puede marcar en otro lado (un paso anterior, una escalera terminada, o si
+// el entreno guiado no ha cargado) devuelve null y se sigue apuntando desde la ficha.
+function dondeSeMarca(asignadoId) {
+    const filas = state.rutinaFilas || [], fila = filas.find((f) => f.id === asignadoId);
+    if (!fila || filas.some((f) => f.progresa_de === asignadoId)) return null;
+    const prog = _progresoCache.get(asignadoId);
+    if (prog?.se_entrena === false) return prog.se_usa ? 'uso' : null;
+    if (esEscalera(fila) && _escaleraCache.has(asignadoId)) return _escaleraCache.get(asignadoId).completa ? null : 'huella';
+    if (fila.ejercicios?.categoria === 'cambio_rutina') return 'huella';
+    return window.PdliEntreno?.entra(asignadoId) ? 'empezar' : null;
+}
+const MARCA_TXT = {
+    empezar: 'Para marcarlo, toca «Empezar», arriba de la lista. Después podrás añadirle aquí una nota o un vídeo.',
+    huella: 'Para marcarlo, toca la huella de su tarjeta. Después podrás añadirle aquí una nota o un vídeo.',
+    uso: 'Se anota cuando lo usáis, desde su tarjeta.',
+};
+// El último de hoy al que todavía le falta la nota o el vídeo.
 function entrenoSinCompletar() {
     return (_misEntrenosCache || []).find((r) => esDeHoyLocal(r.registrado_en)
-        && r.datos_registro?.tipo !== 'uso' && !r.nota && !r.video_path) || null;
+        && r.datos_registro?.tipo !== 'uso' && (!r.nota || !r.video_path)) || null;
 }
 function pintarBotonReportar(asignadoId) {
-    const btn = document.getElementById('btn-reportar-entreno'), aviso = document.getElementById('tope-hoy');
+    const btn = document.getElementById('btn-reportar-entreno'), aviso = document.getElementById('tope-hoy'), donde = document.getElementById('marca-donde');
     if (!btn || !aviso) return;
-    const row = _progresoCache.get(asignadoId), tope = topeHoy(row);
+    const row = _progresoCache.get(asignadoId), tope = topeHoy(row), modo = dondeSeMarca(asignadoId);
+    const hoy = _progresoDia === formatearFechaLocal(new Date()) && Number(row?.count_dia || 0) > 0;
     aviso.hidden = !tope;
-    btn.classList.toggle('btn-primary', !tope);
-    btn.classList.toggle('btn-secondary', tope);
-    if (tope) {
-        const completa = !['tarea', 'cambio_rutina'].includes(row.categoria) && !!entrenoSinCompletar();
-        btn.hidden = !completa;
-        btn.textContent = 'Añadir nota o vídeo al de hoy';
+    if (donde) { donde.hidden = !modo || hoy || tope; donde.textContent = MARCA_TXT[modo] || ''; }
+    btn.classList.toggle('btn-primary', !modo && !tope);
+    btn.classList.toggle('btn-secondary', !!modo || tope);
+    if (modo || tope) {
+        const sinFicha = !modo && ['tarea', 'cambio_rutina'].includes(row?.categoria);
+        btn.hidden = modo === 'uso' || sinFicha || !entrenoSinCompletar();
+        btn.textContent = 'Añadir nota o vídeo';
     } else {
         btn.hidden = false;
-        btn.textContent = Number(row?.count_dia || 0) > 0 ? 'Reportar otro entreno' : 'Reportar entreno';
+        btn.textContent = hoy ? 'Reportar otro entreno' : 'Reportar entreno';
     }
 }
 
@@ -8215,7 +8234,7 @@ function abrirModalEjercicio(ej, ejercicioAsignadoId) {
 
     // El tipo manda: solo las tareas de tipo "lista" abren la lista de ítems.
     // Las de tipo "montaje" se resuelven enteras en la tarjeta (✓ y fotos), y
-    // las de tipo "práctica" usan el flujo normal de reportar entreno.
+    // las de tipo "práctica" usan el flujo normal.
     const _progModal = _progresoCache.get(ejercicioAsignadoId);
     const _tipoTarea = _progModal?.tipo_tarea
         || ((ej.categoria === 'tarea') ? 'practica' : null);
@@ -8261,11 +8280,11 @@ function abrirModalEjercicio(ej, ejercicioAsignadoId) {
         cargarMisEntrenos(ejercicioAsignadoId);
     }
 
-    if (esTarea || esMontajeModal || esHerramienta) document.getElementById('tope-hoy').hidden = true;
+    if (esTarea || esMontajeModal || esHerramienta) ['tope-hoy', 'marca-donde'].forEach((id) => { document.getElementById(id).hidden = true; });
     renderPautaEjercicio(ejercicioAsignadoId);
     abrirModal('modal-ejercicio-detalle');
     // Las notas del canal "+ Añadir nota" se quitaron; el cliente deja notas
-    // solo al reportar el entreno. Pero el flujo de reporte necesita saber qué
+    // solo al completar un entreno de hoy. Pero el flujo de reporte necesita saber qué
     // ejercicio está abierto, así que conservamos la asignación.
     _ejercicioModalActualId = ejercicioAsignadoId;
 }
@@ -10649,6 +10668,7 @@ function renderReporteControl() {
 // Reporte de entreno por ejercicio (Bloque B)
 // ───────────────────────────────────────────────────────────
 
+let _completaReg = null;   // entreno de hoy al que se añade nota o vídeo
 function abrirModalReporte() {
     if (!_ejercicioModalActualId) {
         toast('Cerrá y reabrí la ficha del ejercicio', 'error');
@@ -10675,9 +10695,13 @@ function abrirModalReporte() {
     const err = document.getElementById('reporte-error');
     if (err) { err.textContent = ''; err.hidden = true; }
 
-    // Con el tope del día solo se completa el de hoy: parte de lo que ya puso.
-    const _completa = topeHoy(_progresoCache.get(_ejercicioModalActualId)) ? entrenoSinCompletar() : null;
-    if (_completa && tituloModal) tituloModal.textContent = 'Completar el entreno de hoy';
+    // Se completa uno de hoy, sin crear otro: parte de lo que ya puso.
+    const _completa = (dondeSeMarca(_ejercicioModalActualId) || topeHoy(_progresoCache.get(_ejercicioModalActualId))) ? entrenoSinCompletar() : null;
+    _completaReg = _completa;
+    if (_completa && tituloModal) tituloModal.textContent = 'Añadir nota o vídeo';
+    if (_completa && notaEl) notaEl.value = _completa.nota || '';
+    if (_completa?.video_path && videoField) videoField.hidden = true;   // el vídeo ya está
+    document.getElementById('reporte-trq-op').hidden = !_completa;
     _reporteTranquilidad = _completa?.tranquilidad != null ? Number(_completa.tranquilidad) : null;
     document.querySelectorAll('#reporte-tranquilidad .reporte-pill').forEach((p) => {
         const activa = Number(p.dataset.valor) === _reporteTranquilidad;
@@ -10711,7 +10735,7 @@ function abrirModalReporte() {
     const _formEl = document.querySelector('#modal-reporte-ejercicio .reporte-form');
     const _tareaEl = document.getElementById('reporte-tarea');
     const _guardarBtn = document.getElementById('reporte-guardar');
-    if (_esTareaOCambio) {
+    if (_esTareaOCambio && !_completa) {
         if (_formEl) _formEl.hidden = true;
         if (_guardarBtn) _guardarBtn.hidden = true;
         if (_tareaEl) {
@@ -10735,6 +10759,8 @@ function abrirModalReporte() {
 function abrirModalReporteEdicion(reg) {
     if (!reg?.id || !_ejercicioModalActualId) return;
     _editandoRegistroId = reg.id;
+    _completaReg = null;
+    document.getElementById('reporte-trq-op').hidden = true;
     _reporteCampos = _progresoCache.get(_ejercicioModalActualId)?.campos || [];
 
     // Modo "editar": título + botón + ocultar el control de video.
@@ -11362,7 +11388,12 @@ async function guardarReporteEjercicio() {
     // hizo y de cómo lo pasó el perro.
     const datos_registro = { v: 2 };
 
-    if (trq == null) {
+    const completa = _editandoRegistroId == null ? _completaReg : null;
+    if (completa && !nota && !_reporteVideoFile && (trq == null || trq === Number(completa.tranquilidad))) {
+        showErr('Escribe una nota, sube un vídeo o marca cómo lo pasó tu perro.');
+        return;
+    }
+    if (!completa && trq == null) {
         showErr('Marca cómo lo pasó tu perro.');
         return;
     }
@@ -11394,8 +11425,13 @@ async function guardarReporteEjercicio() {
             const hechos = (deHoy || []).filter((r) => r.datos_registro?.tipo !== 'uso');
             const max = Number(_progresoCache.get(asignadoId)?.max_diario) || 0;
             const tope = max > 0 && hechos.length >= max;
-            // Sin tope, «otro entreno» es otro: siempre suma. Con tope, completa.
-            if (tope) marcado = hechos.find((r) => !r.nota && !r.video_path) || null;
+            // Al completar uno de hoy nunca se crea otro.
+            if (completa) marcado = hechos.find((r) => r.id === completa.id) || null;
+            if (completa && !marcado) {
+                showErr('Ese entreno ya no está. Cierra y vuelve a abrir el ejercicio.');
+                if (btn) btn.disabled = false;
+                return;
+            }
             if (tope && !marcado) {
                 showErr('Por hoy ya está: este ejercicio ya tiene todos los entrenos del día.');
                 if (btn) btn.disabled = false;
@@ -11418,6 +11454,7 @@ async function guardarReporteEjercicio() {
             videoPath = await subirVideoEntreno(_reporteVideoFile);
         } catch (e) {
             console.error('[reporte] error subiendo video:', e);
+            if (completa && !nota && trq == null) { showErr('No hemos podido subir el vídeo. Inténtalo de nuevo.'); if (btn) btn.disabled = false; return; }
             // No bloquear: el video es opcional. Aceptar = guardar sin video;
             // Cancelar = volver (el cliente puede reintentar el guardado).
             const guardarSinVideo = window.confirm(
@@ -11507,7 +11544,7 @@ async function guardarReporteEjercicio() {
 
         // Si el perro lo pasó mal (tranquilidad <= 2), ofrecemos contárselo
         // al adiestrador. Banner no bloqueante, una vez por registro.
-        if (trqGuardada != null && trqGuardada <= 2) {
+        if (trqGuardada != null && trqGuardada <= 2 && !(completa && Number(completa.tranquilidad) === trqGuardada)) {
             mostrarAvisoTranquilidadBaja(nombrePerroAviso, nombreEjAviso);
         }
 
