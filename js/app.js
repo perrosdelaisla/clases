@@ -4629,12 +4629,8 @@ async function renderRutinaPerroSeleccionado() {
         } else {
             if (myToken !== _renderRutinaToken) return;
             loading.setAttribute('hidden', '');
-            // Agrupación por protocolo ("la llave"): solo en Ejercicios y solo
-            // si el adiestrador asignó algún grupo. Si no, lista plana (idéntica
-            // a como era antes — cero cambio visual).
-            const agrupado = (state.rutinaCategoriaActiva === 'ejercicio')
-                ? renderGruposEjercicios(cadenasFiltradas)
-                : null;
+            // Una carpeta por protocolo, con su pestaña de color.
+            const agrupado = renderCarpetas(cadenasFiltradas);
             if (agrupado) {
                 lista.classList.add('rutina-lista--agrupada');
                 lista.innerHTML = agrupado;
@@ -4689,18 +4685,6 @@ function renderSelloFase(slug) {
     return `<span class="rutina-fase" style="--fase-color:${f.color}"><span class="rutina-fase__dots">${dots}</span>${escapeHTML(f.label)}</span>`;
 }
 
-// Colores de la llave por posición del grupo (principal siempre rojo; los
-// complementarios rotan; "sin grupo" gris). Con transparencia para la barra.
-const _GRUPO_COLORES = ['#D91B1D', '#4E7A9E', '#6B7A3A', '#D97962', '#E8B62D', '#8E6BA8'];
-function _grupoColor(idx, esSinGrupo) {
-    if (esSinGrupo) return '#8A867E';
-    return _GRUPO_COLORES[idx % _GRUPO_COLORES.length];
-}
-
-// Agrupa las cadenas de ejercicios por grupo_protocolo del vigente y las pinta
-// con la llave. Orden de grupos: protocolo principal, complementarios (en su
-// orden), cualquier slug suelto, y "Sin grupo" al final. Devuelve null si NINGÚN
-// ejercicio tiene grupo (para que el caller haga la lista plana de siempre).
 // Pestaña de la carpeta: el protocolo del ejercicio. Sin protocolo asignado,
 // dice de qué tipo es (así ninguna carpeta queda sin nombre).
 const _TAB_CATEGORIA = { ejercicio: 'General', cambio_rutina: 'Cambio de rutina', tarea: 'Tarea', herramienta: 'Herramienta' };
@@ -4717,63 +4701,20 @@ function pestanaDe(fila) {
     if (g) return { nombre: PROTOCOLOS_LABEL[g] || g, color: _TAB_COLORES[_ordenProtocolos().indexOf(g) % _TAB_COLORES.length] };
     return { nombre: _TAB_CATEGORIA[fila.ejercicios?.categoria] || 'General', color: '#6F6A60' };
 }
-function renderGruposEjercicios(cadenas) {
-    const conGrupo = cadenas.some((c) => c.vigente.grupo_protocolo);
-    if (!conGrupo) return null;
-
-    const perro = state.perros.find((p) => p.id === state.perroSeleccionadoId);
-    const orden = [];
-    if (perro?.protocolo_principal) orden.push(perro.protocolo_principal);
-    (perro?.protocolos_complementarios || []).forEach((s) => {
-        if (s && !orden.includes(s)) orden.push(s);
+function renderCarpetas(cadenas) {
+    const orden = _ordenProtocolos();
+    const pos = (c) => { const i = orden.indexOf(c.vigente.grupo_protocolo); return i < 0 ? 99 : i; };
+    // Una carpeta por protocolo, con todos sus ejercicios dentro.
+    const carpetas = new Map();
+    [...cadenas].sort((a, b) => pos(a) - pos(b)).forEach((c) => {
+        const t = pestanaDe(c.vigente);
+        if (!carpetas.has(t.nombre)) carpetas.set(t.nombre, { ...t, slug: c.vigente.grupo_protocolo, cadenas: [] });
+        carpetas.get(t.nombre).cadenas.push(c);
     });
-    // Slugs presentes en los ejercicios pero no en la ficha del perro (defensivo).
-    cadenas.forEach((c) => {
-        const g = c.vigente.grupo_protocolo;
-        if (g && !orden.includes(g)) orden.push(g);
-    });
-
-    // Reparte cada cadena en su grupo (o en "sin grupo").
-    const buckets = new Map();
-    orden.forEach((s) => buckets.set(s, []));
-    const sinGrupo = [];
-    cadenas.forEach((c) => {
-        const g = c.vigente.grupo_protocolo;
-        if (g && buckets.has(g)) buckets.get(g).push(c);
-        else sinGrupo.push(c);
-    });
-
-    let html = '';
-    let idx = 0;
-    const pintarGrupo = (nombre, lista, color, slug) => {
-        if (lista.length === 0) return '';
-        const cards = lista.map((c) => renderRutinaCard(c, 'article')).join('');
-        const nom = escapeHTML(nombre);
-        const sello = slug ? renderSelloFase(slug) : '';
-        return `
-            <li class="rutina-grupo">
-                <div class="rutina-grupo__llave" style="--grupo-color:${color}">
-                    <span class="rutina-grupo__bar"></span>
-                    <span class="rutina-grupo__lbl">${nom}</span>
-                    <span class="rutina-grupo__bar"></span>
-                </div>
-                <div class="rutina-grupo__body">
-                    <div class="rutina-grupo__head">
-                        <span class="rutina-grupo__nom">${nom}</span>
-                        <span class="rutina-grupo__cuenta">${lista.length}</span>
-                    </div>
-                    ${sello}
-                    ${cards}
-                </div>
-            </li>`;
-    };
-    orden.forEach((slug) => {
-        const nombre = PROTOCOLOS_LABEL[slug] || slug;
-        html += pintarGrupo(nombre, buckets.get(slug) || [], _grupoColor(idx, false), slug);
-        if ((buckets.get(slug) || []).length > 0) idx += 1;
-    });
-    html += pintarGrupo('Otros ejercicios', sinGrupo, _grupoColor(0, true), null);
-    return html;
+    return [...carpetas.values()].map((k) => `<li class="crp" style="--tab:${k.color}">
+        <span class="crp__tab">${escapeHTML(k.nombre)}</span>
+        <div class="crp__c">${k.slug ? renderSelloFase(k.slug) : ''}${k.cadenas.map((c) => renderRutinaCard(c, 'article')).join('')}</div>
+    </li>`).join('');
 }
 
 function renderRutinaCard(cadena, tag = 'li') {
