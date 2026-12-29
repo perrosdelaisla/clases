@@ -14,11 +14,11 @@
     <meta name="apple-mobile-web-app-title" content="PDLI Clases">
     <link rel="apple-touch-icon" href="/clases/img/icon-192.png">
 
-    <link rel="stylesheet" href="./css/styles.css?v=t1h">
-    <link rel="stylesheet" href="./css/home.css?v=t1h">
-    <link rel="stylesheet" href="./css/home-bridge.css?v=t1h">
-    <link rel="stylesheet" href="./css/seguimiento.css?v=t1h">
-    <link rel="stylesheet" href="./css/entreno.css?v=t1h">
+    <link rel="stylesheet" href="./css/styles.css?v=t1i">
+    <link rel="stylesheet" href="./css/home.css?v=t1i">
+    <link rel="stylesheet" href="./css/home-bridge.css?v=t1i">
+    <link rel="stylesheet" href="./css/seguimiento.css?v=t1i">
+    <link rel="stylesheet" href="./css/entreno.css?v=t1i">
 </head>
 <body class="app-cliente">
 
@@ -447,6 +447,10 @@
                                 <button type="button" class="avatar-menu__item" id="familia-btn" role="menuitem" hidden>
                                     <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M23 21v-2a4 4 0 0 0-3-3.87M16 3.13a4 4 0 0 1 0 7.75"/></svg>
                                     <span class="avatar-menu__lbl">Mi familia</span>
+                                </button>
+                                <button type="button" class="avatar-menu__item" id="grabacion-btn" role="menuitem" hidden>
+                                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="9" y="3" width="6" height="12" rx="3"/><path d="M5 11a7 7 0 0 0 14 0"/><line x1="12" y1="18" x2="12" y2="22"/></svg>
+                                    <span class="avatar-menu__lbl">Permiso de grabación</span>
                                 </button>
                                 <!-- Los avisos se piden UNA sola vez, en la franja del inicio.
                                      Aqui viven de forma permanente, como un ajuste, para quien
@@ -1919,19 +1923,19 @@
 
     <div class="toast" id="toast" hidden role="status" aria-live="polite"></div>
 
-    <script src="./js/vendor/supabase.umd.js?v=t1h"></script>
+    <script src="./js/vendor/supabase.umd.js?v=t1i"></script>
     <!-- Tutorial / tour de bienvenida. Cargamos los pasos antes del motor
          para que `window.PDLI_TUTORIAL_PASOS` exista cuando el motor se
          inicialice. Ambos son scripts clásicos (no módulos) a propósito. -->
-    <script src="./js/tutorial-pasos.js?v=t1h"></script>
-    <script src="./js/tutorial.js?v=t1h"></script>
-    <script type="module" src="./js/app.js?v=t1h"></script>
-    <script type="module" src="./js/novedades.js?v=t1h"></script>
-    <script type="module" src="./js/india.js?v=t1h"></script>
-    <script type="module" src="./js/entreno.js?v=t1h"></script>
-    <script type="module" src="./js/cumple.js?v=t1h"></script>
-    <script type="module" src="./js/pack.js?v=t1h"></script>
-    <script type="module" src="./js/privacidad.js?v=t1h"></script>
+    <script src="./js/tutorial-pasos.js?v=t1i"></script>
+    <script src="./js/tutorial.js?v=t1i"></script>
+    <script type="module" src="./js/app.js?v=t1i"></script>
+    <script type="module" src="./js/novedades.js?v=t1i"></script>
+    <script type="module" src="./js/india.js?v=t1i"></script>
+    <script type="module" src="./js/entreno.js?v=t1i"></script>
+    <script type="module" src="./js/cumple.js?v=t1i"></script>
+    <script type="module" src="./js/pack.js?v=t1i"></script>
+    <script type="module" src="./js/privacidad.js?v=t1i"></script>
     <!-- Copia de prueba: la app de los clientes está en /clases/. -->
     <div style="position:fixed;left:0;top:45%;z-index:99999;writing-mode:vertical-rl;padding:8px 2px;border-radius:0 6px 6px 0;background:#1A1A1A;color:#F5EFE0;font:600 10px Inter,sans-serif;opacity:.6;pointer-events:none">PRUEBA</div>
 </body>

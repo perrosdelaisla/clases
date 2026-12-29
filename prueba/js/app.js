@@ -16,14 +16,14 @@
 // lo suyo en perros, planes_caso, ejercicios_asignados, citas, etc.
 // =====================================================================
 
-import { supabase, getSessionConTimeout, recuperarSesionDeStorage } from './supabase.js?v=t1h';
-import { initSwipeTabs } from './swipe-tabs.js?v=t1h';
+import { supabase, getSessionConTimeout, recuperarSesionDeStorage } from './supabase.js?v=t1i';
+import { initSwipeTabs } from './swipe-tabs.js?v=t1i';
 import {
     estadoChipFrecuencia,
     COLOR_CHIP_FRECUENCIA,
     textoChipFrecuencia,
-    textoObjetivoBajoNombre, esEntreno, pasosSuperados, calcularCumplimiento, lunesDe } from './frecuencia.js?v=t1h';
-import { activarNotificaciones, desactivarNotificaciones, estadoNotificaciones } from './push-cliente.js?v=t1h';
+    textoObjetivoBajoNombre, esEntreno, pasosSuperados, calcularCumplimiento, lunesDe } from './frecuencia.js?v=t1i';
+import { activarNotificaciones, desactivarNotificaciones, estadoNotificaciones } from './push-cliente.js?v=t1i';
 
 // Intro UCM: duración mínima del telón de arranque para que la animación se
 // vea entera aunque los datos carguen rápido.
@@ -1198,6 +1198,7 @@ function ejecutarItemAvatar(id) {
     if (id === 'familia-btn') abrirModalFamilia();
     else if (id === 'logout-btn') cerrarSesion();
     else if (id === 'privacidad-btn') { cerrarMenuAvatar(); window.PdliPrivacidad?.abre(); }
+    else if (id === 'grabacion-btn') { cerrarMenuAvatar(); abrirModalGrabacion(); }
     // Tema y "editar mis datos" ahora viven dentro del menú del avatar
     // (hero despejado). Se manejan acá para no duplicar con bindings directos.
     else if (id === 'theme-toggle') {
@@ -1464,7 +1465,7 @@ async function cargarCliente(clienteId) {
     // Campos editables (modal "Mis datos") + pack_actual (para el hero).
     const { data, error } = await supabase
         .from('clientes')
-        .select('id, nombre, apellido1, apellido2, telefono, email, direccion, ubicacion_maps, zona, pack_actual, clase_extra_habilitada, estado, grabacion_estado, podio_oculto, max_familiares')
+        .select('id, nombre, apellido1, apellido2, telefono, email, direccion, ubicacion_maps, zona, pack_actual, clase_extra_habilitada, estado, grabacion_estado, grabacion_actualizado_en, podio_oculto, max_familiares')
         .eq('id', clienteId)
         .maybeSingle();
     if (error) {
@@ -1573,7 +1574,7 @@ let _jaimeAvisoActual = null;   // { texto, ctaLabel, ctaAccion } o null
 
 // ── La marca en la cara de India ──
 //   · Como mucho un aviso al día. Los `urgente` (el plazo del pack que se
-//     acaba, una cita de salud, un cumpleaños) no esperan a mañana.
+//     acaba, una cita de salud, un cumpleaños, el permiso de grabación) no esperan a mañana.
 //   · Lo que ya se abrió no vuelve a marcar hasta pasados `cada` días (sin
 //     `cada`, nunca). Tocando a India se puede releer mientras siga vigente.
 //   · Un aviso cuenta como visto al ABRIRLO, no al ponerse la marca. Si en tres
@@ -2064,11 +2065,23 @@ function jfabReclamp() {
 // diálogo. El estado real lo fija el propio cliente vía RPC segura.
 function mostrarAvisoGrabacion() {
     indiaOfrece({
-        id: 'grabacion', cada: 3,   // hace falta antes de la clase: se recuerda mientras siga pendiente
+        // Solo existe si Charly lo pide desde el panel, y marca una vez por
+        // pedido (29/12/2026). Si quiere insistir, lo cancela y lo vuelve a
+        // pedir: cambia la fecha y vuelve a marcar.
+        id: `grabacion_${state.cliente?.grabacion_actualizado_en || ''}`, urgente: true,
         texto: 'Antes de tu próxima clase necesitamos tu permiso para grabar la clase y prepararte el resumen.',
         ctaLabel: 'Ver permiso',
         ctaAccion: abrirModalGrabacion,
     });
+}
+
+// Mientras esté sin contestar, el permiso sigue a mano en el menú del avatar.
+function grabacionPendiente() {
+    return state.cliente?.grabacion_estado === 'solicitado' && esPrincipal();
+}
+function pintarMenuGrabacion() {
+    const b = document.getElementById('grabacion-btn');
+    if (b) b.hidden = !grabacionPendiente();
 }
 
 function abrirModalGrabacion() {
@@ -2331,6 +2344,7 @@ async function cargarAvisoJaime() {
     const fab = document.getElementById('jaime-fab');
     if (!fab) return;
     setupJaimeFabArrastrable(); // arrastre + persistencia (idempotente)
+    pintarMenuGrabacion();
 
     // Bind del FAB (toggle) y del ✕ — idempotente (onclick reasignado). Si el
     // click viene de soltar un arrastre, se ignora (no togglea la burbuja).
@@ -2367,8 +2381,8 @@ async function cargarAvisoJaime() {
 
     // Se ofrecen por orden y gana el primero que pueda marcar; los urgentes
     // pasan por delante. Ninguno corta el paso a los siguientes.
-    // · Permiso de grabación pendiente (solo el titular decide).
-    if (state.cliente?.grabacion_estado === 'solicitado' && esPrincipal()) mostrarAvisoGrabacion();
+    // · Permiso de grabación pedido desde el panel (solo el titular decide).
+    if (grabacionPendiente()) mostrarAvisoGrabacion();
     // · Cumpleaños o aniversario de llegada (js/cumple.js): es de hoy.
     window.PdliCumple?.aviso();
     // · Novedad del registro con la huella: solo a quien venía de antes.
