@@ -2573,7 +2573,7 @@ async function renderHerramientas() {
 
     const { data, error } = await supabase
         .from('ejercicios_asignados')
-        .select('id, ejercicio_id, posicion_rutina, ejercicios (id, nombre, categoria)')
+        .select('id, ejercicio_id, posicion_rutina, estado_cliente, estado_actualizado_en, fotos_cliente, ejercicios (id, nombre, categoria)')
         .eq('perro_id', state.perroId)
         .eq('activo', true)
         .order('posicion_rutina', { ascending: true });
@@ -2603,6 +2603,7 @@ async function renderHerramientas() {
     listaEl.querySelectorAll('.toggle').forEach((btn) => {
         btn.addEventListener('click', () => onToggleHerramienta(btn));
     });
+    pintarFotosClienteAdmin(listaEl);
 }
 
 function renderHerramientaCard(row) {
@@ -2610,6 +2611,26 @@ function renderHerramientaCard(row) {
     if (!ej) return '';
     const nombre = escapeHTML(ej.nombre || 'Sin nombre');
     const categoria = ej.categoria || 'herramienta';
+
+    // Lo que contestó el cliente en su app y las fotos que subió (29/12/2026:
+    // se guardaban desde junio y esta pestaña no las mostraba).
+    const fotos = Array.isArray(row.fotos_cliente) ? row.fotos_cliente : [];
+    const desde = row.estado_actualizado_en
+        ? new Date(row.estado_actualizado_en).toLocaleDateString('es-ES')
+        : '';
+    let clase = 'sin-marcar';
+    let txt = 'Sin contestar';
+    if (row.estado_cliente === 'tiene') {
+        clase = fotos.length ? 'tiene' : 'sin-foto';
+        txt = (desde ? `La tiene desde el ${desde}` : 'La tiene') + (fotos.length ? '' : ' · sin foto');
+    } else if (row.estado_cliente === 'no') {
+        clase = 'no-tiene';
+        txt = desde ? `Aún no la tiene (${desde})` : 'Aún no la tiene';
+    }
+    const fotosHtml = fotos.length === 0 ? '' : `
+        <div class="fotos-cli">${fotos.map((path) => `
+            <a class="fotos-cli__i" data-foto-path="${escapeHTML(path)}" target="_blank" rel="noopener" title="Abrir la foto"><img alt="Foto del cliente"></a>`).join('')}
+        </div>`;
 
     return `
         <li class="ejercicio-activo-card" data-ejercicio-id="${escapeHTML(ej.id)}">
@@ -2622,6 +2643,11 @@ function renderHerramientaCard(row) {
                     <span class="toggle-thumb"></span>
                 </button>
             </div>
+            <div class="herramienta-estado herramienta-estado--${clase}">
+                <span class="herramienta-estado__dot"></span>
+                <span class="herramienta-estado__txt">${escapeHTML(txt)}</span>
+            </div>
+            ${fotosHtml}
         </li>
     `;
 }
@@ -2918,7 +2944,7 @@ async function cargarNotas() {
     listaEl.innerHTML = '';
 
     try {
-        const [regs, msgs] = await Promise.all([
+        const [regs, msgs, conducta] = await Promise.all([
             supabase.from('registros_ejercicio')
                 .select('nota, registrado_en, tranquilidad, ejercicios_asignados!inner(perro_id, ejercicios(nombre))')
                 .eq('ejercicios_asignados.perro_id', state.perroId)
@@ -2929,9 +2955,15 @@ async function cargarNotas() {
                 .eq('ejercicios_asignados.perro_id', state.perroId)
                 .not('ejercicio_asignado_id', 'is', null)
                 .order('created_at', { ascending: false }),
+            supabase.from('registros_conducta')
+                .select('nota, fecha, color, seguimientos_conducta!inner(perro_id, nombre)')
+                .eq('seguimientos_conducta.perro_id', state.perroId)
+                .not('nota', 'is', null)
+                .order('fecha', { ascending: false }),
         ]);
         if (regs.error) throw regs.error;
         if (msgs.error) throw msgs.error;
+        if (conducta.error) throw conducta.error;
 
         const nombreEj = (row) => {
             const ea = row.ejercicios_asignados;
@@ -2945,7 +2977,12 @@ async function cargarNotas() {
         const B = (msgs.data || [])
             .filter((m) => (m.contenido || '').trim())
             .map((m) => ({ fecha: m.created_at, ejercicio: nombreEj(m), texto: m.contenido, tranquilidad: null, fuente: 'comentario' }));
-        const todas = [...A, ...B].sort((a, b) => (b.fecha || '').localeCompare(a.fecha || ''));
+        // Lo que el cliente escribe en el seguimiento de conductas. Solo tiene
+        // fecha, sin hora.
+        const C = (conducta.data || [])
+            .filter((r) => (r.nota || '').trim())
+            .map((r) => ({ fecha: `${r.fecha}T12:00:00`, ejercicio: `Conducta: ${r.seguimientos_conducta?.nombre || '—'}`, texto: r.nota, color: r.color, fuente: 'conducta' }));
+        const todas = [...A, ...B, ...C].sort((a, b) => (Date.parse(b.fecha) || 0) - (Date.parse(a.fecha) || 0));
 
         loadingEl.setAttribute('hidden', '');
         if (todas.length === 0) {
@@ -2966,15 +3003,16 @@ async function cargarNotas() {
 
 function renderNotaFeedItem(n) {
     const fecha = fmtFechaDia(n.fecha);
-    const hora  = fmtHora(n.fecha);
+    const hora  = n.fuente === 'conducta' ? '' : fmtHora(n.fecha);
+    const marca = { verde: '🟢', amarillo: '🟡', rojo: '🔴' }[n.color] || '';
     const tranq = (n.fuente === 'entreno' && n.tranquilidad != null)
         ? `<span class="nota-feed__tranq">Estado emocional ${n.tranquilidad}/5</span>`
         : '';
     return `
         <article class="nota-feed__item">
             <header class="nota-feed__head">
-                <span class="nota-feed__fecha">${escapeHTML(fecha)} · ${escapeHTML(hora)}</span>
-                <span class="nota-feed__ej">${escapeHTML(n.ejercicio)}</span>
+                <span class="nota-feed__fecha">${escapeHTML(fecha)}${hora ? ` · ${escapeHTML(hora)}` : ''}</span>
+                <span class="nota-feed__ej">${marca ? `${marca} ` : ''}${escapeHTML(n.ejercicio)}</span>
             </header>
             <p class="nota-feed__texto">${escapeHTML(n.texto)}</p>
             ${tranq}

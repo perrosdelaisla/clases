@@ -40,6 +40,7 @@ function iconoPara(tipo) {
         case 'cita_pago':        return '💶';
         case 'mensaje_nuevo':    return '💬';
         case 'ejercicio_nuevo':  return '🏃';
+        case 'ejercicio_foto':   return '📷';
         default:                 return '📌';
     }
 }
