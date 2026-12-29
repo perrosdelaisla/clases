@@ -144,8 +144,7 @@ pdli-india{ display:block; position:relative; cursor:pointer; -webkit-tap-highli
 #pv-marco ul{ margin:0 0 14px; padding-left:22px; list-style:disc; } #pv-marco li{ margin:0 0 8px; } #pv-marco .pv-f{ padding:0 16px; list-style:none; border:1px solid var(--h); border-radius:16px; background:var(--s); } #pv-marco .pv-f li{ margin:0; padding:14px 0; } #pv-marco .pv-f li + li{ border-top:1px solid var(--h); } #pv-marco .pv-f b{ display:block; font-weight:700; } #pv-marco .pv-f p{ margin:4px 0 0; } #pv-marco .pv-f small{ display:block; margin-top:6px; color:var(--t2); font:600 13px/1.4 Inter,sans-serif; }
 /* Con el menú abierto, India y su globo no tapan las últimas opciones. */ #screen-app:has(#avatar-menu:not([hidden])) :is(.jaime-fab,#jaime-burbuja){ visibility:hidden; }
 
-/* ── India: la marca de aviso y su chat, con la forma de Mensajes (29/12/2026) ── */
-.home .jaime-fab__marca{ position:absolute; top:0; right:0; min-width:24px; height:24px; box-sizing:border-box; border:2px solid #fff; border-radius:99px; background:#D91B1D; color:#fff; font:700 13px/20px Inter,sans-serif; text-align:center; pointer-events:none; } .home .jaime-fab__marca[hidden]{ display:none; }
+/* ── India: su chat, con la forma de Mensajes (29/12/2026) ── */
 .home .jaime-chat{ top:0; bottom:auto; height:100dvh; max-height:none; border:0; border-radius:0; background:var(--ch-f); }
 .home .jaime-chat__head{ gap:8px; padding:calc(6px + env(safe-area-inset-top,0px)) 14px 6px 4px; border:0; background:#6B7A3A; color:#fff; }
 .home .jaime-chat__cerrar,.home .jaime-chat__cerrar:hover{ width:44px; height:44px; color:#fff; } .home .jaime-chat__cerrar svg{ width:26px; height:26px; }
