@@ -16,7 +16,7 @@ import {
     estadoChipFrecuencia,
     COLOR_CHIP_FRECUENCIA,
     textoChipFrecuencia,
-    warningMinSupeaTope, esEntreno, pasosSuperados, calcularCumplimiento } from '../js/frecuencia.js?v=2';
+    warningMinSupeaTope, esEntreno, pasosSuperados, calcularCumplimiento } from '../js/frecuencia.js?v=3';
 
 const SCREENS = {
     loading: document.getElementById('screen-loading'),
@@ -302,7 +302,7 @@ async function cargarResumenInicio(perro) {
         });
 
         // ── pintar ──
-        const nivel = pct == null ? '' : (pct >= 100 ? 'ok' : (pct < 50 ? 'flojo' : 'medio'));
+        const nivel = pct == null ? '' : (pct >= 100 ? 'ok' : (pct < 50 && dias >= 7 ? 'flojo' : 'medio'));
 
         const items = [];
         if (pedido > 0) {

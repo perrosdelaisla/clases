@@ -141,7 +141,9 @@ export function pasosSuperados(asignados) {
 /**
  * Cuánto se ha cumplido de lo pedido desde un momento dado.
  *   · pedido: mínimo semanal × días / 7, desde que se asignó cada ejercicio
- *     y hasta que se pasó al paso siguiente.
+ *     y hasta que se pasó al paso siguiente. Nunca menos que una semana
+ *     entera: a un ejercicio puesto hoy se le pedía 1 y, con dos entrenos,
+ *     salía "100 % del objetivo" (Charly, 29/12/2026).
  *   · hecho: entrenos de ese tramo. Lo que pasa del mínimo de un ejercicio no
  *     tapa lo que falta en otro: va aparte, en `extra`.
  * @param {Array} asignados activos: { id, nombre, min_semanal, asignado_en, progresa_de }
@@ -153,15 +155,19 @@ export function calcularCumplimiento(asignados, registros, desdeMs, ahoraMs = Da
     const filas = (asignados || []).filter((a) => Number(a.min_semanal) > 0 && cuenta(a)).map((a) => {
         const inicio = new Date(a.asignado_en).getTime();
         const superado = fin.has(a.id);
-        const hasta = superado ? fin.get(a.id) : ahoraMs;
+        // El paso nuevo ya pide su semana entera: el anterior solo cuenta hasta
+        // donde empieza esa semana, para no pedir dos veces los mismos días.
+        const hasta = superado ? Math.min(fin.get(a.id), ahoraMs - 7 * DIA) : ahoraMs;
         const desde = Number.isFinite(inicio) ? Math.max(desdeMs, inicio) : desdeMs;
-        const pedido = Math.round((a.min_semanal * Math.max(0, hasta - desde)) / DIA / 7);
+        const tramo = Math.max(0, hasta - desde) / DIA;
+        const dias = superado ? tramo : Math.max(7, Math.ceil(tramo));
+        const pedido = Math.round((a.min_semanal * dias) / 7);
         const hecho = (registros || []).filter((r) => {
             if (r.ejercicio_asignado_id !== a.id || !esEntreno(r)) return false;
             const t = new Date(r.registrado_en).getTime();
             return t >= desdeMs && (!superado || t < hasta);
         }).length;
-        return { id: a.id, nombre: a.nombre || 'Ejercicio', superado, hecho, objetivo: superado ? pedido : Math.max(1, pedido) };
+        return { id: a.id, nombre: a.nombre || 'Ejercicio', superado, hecho, objetivo: pedido };
     }).filter((f) => f.objetivo > 0);
     const pedido = filas.reduce((n, f) => n + f.objetivo, 0);
     const hecho = filas.reduce((n, f) => n + Math.min(f.hecho, f.objetivo), 0);
