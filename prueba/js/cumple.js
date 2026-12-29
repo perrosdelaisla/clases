@@ -20,18 +20,13 @@ export function fiestas(p, hoy = new Date()) {
 }
 export const hoy = () => (A()?.state?.perros || []).flatMap((p) => fiestas(p));
 
-// El aviso de India: una vez al año por perro y por fiesta (la marca queda en el móvil).
-const sesion = new Set();
-const clave = (f) => `pdli_cumple_${f.perroId}_${new Date().getFullYear()}_${f.tipo}`;
-const visto = (k) => { try { return localStorage.getItem(k) === '1'; } catch (_e) { return false; } };
-document.addEventListener('click', (e) => { if (e.target.closest('#jaime-burbuja__cerrar, #jaime-burbuja__cta')) sesion.clear(); }, true);
+// El aviso de India: una vez al año por perro y por fiesta (la memoria de avisos queda en el móvil).
 function aviso() {
-    const f = hoy().find((x) => sesion.has(clave(x)) || !visto(clave(x))); if (!f) return false;
-    sesion.add(clave(f)); try { localStorage.setItem(clave(f), '1'); } catch (_e) { /* modo privado */ }
-    const texto = f.tipo === 'nac' ? `¡Hoy ${f.perro} cumple ${anios(f.anios)}! Felicidades a toda la casa.`
-        : `Hoy hace ${anios(f.anios)} que ${f.perro} llegó a casa. Felicidades: todo lo que habéis construido desde entonces empezó ese día.`;
-    A().avisoIndia(texto, '', null);
-    return true;
+    hoy().forEach((f) => A().ofreceAviso({
+        id: `cumple_${f.perroId}_${new Date().getFullYear()}_${f.tipo}`, urgente: true, unBoton: true, ctaLabel: '', ctaAccion: null,
+        texto: f.tipo === 'nac' ? `¡Hoy ${f.perro} cumple ${anios(f.anios)}! Felicidades a toda la casa.`
+            : `Hoy hace ${anios(f.anios)} que ${f.perro} llegó a casa. Felicidades: todo lo que habéis construido desde entonces empezó ese día.`,
+    }));
 }
 // Ficha incompleta (Charly, 25/12): India la pide, como mucho una vez cada 30 días por perro.
 // Sin fecha de nacimiento basta la edad aproximada: no todo el mundo la sabe.
@@ -40,11 +35,7 @@ function ficha() {
     const s = A()?.state, p = s?.perros.find((x) => x.id === s.perroSeleccionadoId); if (!p) return false;
     const falta = [!p.fecha_nacimiento && !p.edad_aprox_meses && 'su edad o fecha de nacimiento', !p.fecha_adopcion && 'cuándo llegó a casa', !p.peso_kg && 'su peso'].filter(Boolean);
     if (!falta.length) return false;
-    const k = `pdli_ficha_${p.id}`; let antes = 0; try { antes = +localStorage.getItem(k) || 0; } catch (_e) { /* modo privado */ }
-    if (!sesion.has(k) && Date.now() - antes < 30 * 864e5) return false;
-    if (!sesion.has(k)) { sesion.add(k); try { localStorage.setItem(k, Date.now()); } catch (_e) { /* igual */ } }
     const porque = !p.fecha_nacimiento || !p.fecha_adopcion ? ' Con las fechas podremos felicitaros en su día.' : '';
-    A().avisoIndia(`A la ficha de ${corto(p)} le falta ${junta(falta)}. ¿La completamos?${porque}`, 'Completar la ficha', () => { A().cierraAviso(); A().editarPerro(); });
-    return true;
+    return A().ofreceAviso({ id: `ficha_${p.id}`, cada: 30, unBoton: true, texto: `A la ficha de ${corto(p)} le falta ${junta(falta)}. ¿La completamos?${porque}`, ctaLabel: 'Completar la ficha', ctaAccion: () => A().editarPerro() });
 }
 window.PdliCumple = { aviso, ficha };

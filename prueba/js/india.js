@@ -1,5 +1,5 @@
 // India, la asistente. Los gestos están en expresiva.js (<pdli-india animo="…">).
-import './expresiva.js?v=t1g';
+import './expresiva.js?v=t1h';
 export const PIEZAS = ['cola', 'pata', 'cuerpo', 'oi', 'od', 'lisa'];
 export const indiaHTML = (animo = 'contenta') => `<pdli-india class="india-d" animo="${animo}"></pdli-india>`;
 
@@ -30,7 +30,7 @@ window.PdliIndia = { estado(e) {
         if (m.includes('no puedo responder')) gesto(enChat(), 'duda', 4000, 'contenta');
         else { const ms = Math.min(6500, Math.max(1800, m.length * 45)); hablaHasta = Date.now() + ms; gesto(enChat(), 'habla', ms, 'contenta'); }
     }
-    if (e === 'durmiendo') fijo(rincon(), 'dormida'); else if (antes === 'durmiendo') gesto(rincon(), 'sorprendida', 1100, 'contenta');
+    if (e === 'durmiendo') fijo(rincon(), 'dormida'); else if (antes === 'durmiendo') gesto(rincon(), 'escucha', 1100, 'contenta');
     antes = e;
 } };
 // Mientras el tutor escribe, escucha. Si borra todo y se queda parado, duda.
@@ -38,8 +38,9 @@ document.addEventListener('input', (e) => { if (e.target.id === 'jaime-chat__inp
 document.addEventListener('focusin', (e) => { if (e.target.id === 'jaime-chat__input' && antes !== 'pensando' && Date.now() > hablaHasta) gesto(enChat(), 'escucha', 2600, 'contenta'); });
 // Mientras lee en voz alta, mueve la boca.
 setInterval(() => { if (document.querySelector('.jaime-speak--playing')) gesto(document.querySelector('#jaime-chat:not([hidden])') ? enChat() : rincon(), 'habla', 700, 'contenta'); }, 350);
-// Cuando salta su aviso al abrir la app, lo dice ella.
+// Cuando se abre su aviso, lo dice ella.
 const burbuja = document.getElementById('jaime-burbuja');
 if (burbuja) new MutationObserver(() => { if (!burbuja.hidden) gesto(rincon(), 'habla', 3200, 'contenta'); }).observe(burbuja, { attributes: true, attributeFilter: ['hidden'] });
-// En el rincón no se queda quieta: de vez en cuando hace algo.
-setInterval(() => { const r = rincon(); if (r && r.getAttribute('animo') === 'contenta' && !document.hidden) gesto(r, ['guino', 'escucha', 'risa', 'piensa', 'orgullosa', 'duda', 'sorprendida'][Math.floor(Math.random() * 7)], 1900); }, 7500);
+// En el rincón no se queda quieta: de vez en cuando hace algo. Sin «sorprendida»:
+// su «!» rojo parecía un aviso, y el aviso es solo la marca (29/12/2026).
+setInterval(() => { const r = rincon(); if (r && r.getAttribute('animo') === 'contenta' && !document.hidden) gesto(r, ['guino', 'escucha', 'risa', 'piensa', 'orgullosa', 'duda'][Math.floor(Math.random() * 6)], 1900); }, 7500);
