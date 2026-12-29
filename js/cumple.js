@@ -23,7 +23,7 @@ export const hoy = () => (A()?.state?.perros || []).flatMap((p) => fiestas(p));
 // El aviso de India: una vez al año por perro y por fiesta (la memoria de avisos queda en el móvil).
 function aviso() {
     hoy().forEach((f) => A().ofreceAviso({
-        id: `cumple_${f.perroId}_${new Date().getFullYear()}_${f.tipo}`, urgente: true, unBoton: true, ctaLabel: '', ctaAccion: null,
+        id: `cumple_${f.perroId}_${new Date().getFullYear()}_${f.tipo}`, urgente: true, alegre: true, unBoton: true, ctaLabel: '', ctaAccion: null,
         texto: f.tipo === 'nac' ? `¡Hoy ${f.perro} cumple ${anios(f.anios)}! Felicidades a toda la casa.`
             : `Hoy hace ${anios(f.anios)} que ${f.perro} llegó a casa. Felicidades: todo lo que habéis construido desde entonces empezó ese día.`,
     }));

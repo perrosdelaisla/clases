@@ -1565,14 +1565,14 @@ function formatearFechaLocal(d) {
 // ───────────────────────────────────────────────────────────
 // Asistente India (Fase 1, sin IA). Botón flotante + burbuja con UN aviso.
 // India está callada (Charly, 29/12/2026: «está todo el tiempo con algún
-// mensaje»): si tiene algo que decir se le pone una marca en la cara, y la
-// burbuja se abre solo al tocarla. La única que se abre sola es la bienvenida,
+// mensaje»): si tiene algo que decir trae algo en la boca (zapatilla: algo
+// pendiente; hueso: buena noticia) y la burbuja se abre solo al tocarla. La única que se abre sola es la bienvenida,
 // una vez en la vida.
 // ───────────────────────────────────────────────────────────
 const JAIME_BIENVENIDA_KEY = 'jaime_bienvenida_vista';
 let _jaimeAvisoActual = null;   // { texto, ctaLabel, ctaAccion } o null
 
-// ── La marca en la cara de India ──
+// ── Los avisos de India: lo que trae en la boca («marca») ──
 //   · Como mucho un aviso al día. Los `urgente` (el plazo del pack que se
 //     acaba, una cita de salud, un cumpleaños, el permiso de grabación) no esperan a mañana.
 //   · Lo que ya se abrió no vuelve a marcar hasta pasados `cada` días (sin
@@ -1597,11 +1597,12 @@ function indiaGuarda() {
     try { localStorage.setItem(INDIA_AVISOS_KEY, JSON.stringify(indiaMemo())); } catch (_e) { /* vale para esta sesión */ }
 }
 function indiaPintaMarca() {
-    const n = document.getElementById('jaime-fab-marca');
-    if (n) n.hidden = !_jaimePendiente;
-    document.getElementById('jaime-fab')?.setAttribute('aria-label', _jaimePendiente ? 'India tiene un aviso para ti' : 'Abrir asistente India');
+    const p = _jaimePendiente;
+    window.PdliIndiaTrae = p ? (p.alegre ? 'hueso' : 'zapatilla') : null;
+    window.PdliIndia?.trae(window.PdliIndiaTrae);
+    document.getElementById('jaime-fab')?.setAttribute('aria-label', p ? 'India tiene un aviso para ti' : 'Abrir asistente India');
 }
-// aviso: { id, texto, ctaLabel, ctaAccion, unBoton, cada, urgente, soloSiToca, alVer }
+// aviso: { id, texto, ctaLabel, ctaAccion, unBoton, cada, urgente, alegre, soloSiToca, alVer }
 function indiaOfrece(aviso) {
     if (!_jaimeRespaldo || _jaimeRespaldo.turno !== _jaimeTurno) _jaimeRespaldo = { ...aviso, turno: _jaimeTurno };
     if (aviso.soloSiToca) return false;
@@ -2649,7 +2650,7 @@ async function ofrecerAvisoDeLaBase(perro, yo) {
     // o cuando cambian las clases que quedan.
     const porReservar = _packJaime?.por_reservar ?? 0;
     const regla = REGLA[data.tipo] || (['racha', 'regreso', 'semana_redonda'].includes(data.tipo)
-        ? { id: `${data.tipo}_${perro.id}_${semana}` }
+        ? { id: `${data.tipo}_${perro.id}_${semana}`, alegre: true }
         : { id: `checkin_${perro.id}_${data.sin_agendar || data.tipo === 'agendar_clase' ? porReservar : 0}_${data.silencio ? 1 : 0}`, cada: 15 });
     // Mensajes ya leídos: el próximo que llegue vuelve a marcar.
     if (data.tipo !== 'mensaje') {
