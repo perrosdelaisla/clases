@@ -2,7 +2,7 @@
 // Las cuatro completas siguen en la tienda: sus textos y vídeos no pueden estar aquí, este repositorio es público.
 // Quien ya compró una la abre desde aquí con su enlace personal, que va en su cuenta (mis_guias).
 // El calendario de caricias se guarda en este móvil; todavía no se une al «Seguimiento de conductas» de la app.
-import { supabase } from './supabase.js?v=t2d';
+import { supabase } from './supabase.js?v=t2e';
 const GRATIS = { 'tu-perro-te-habla': 'Tu perro te habla', 'educar-sin-miedo': 'Educar sin miedo' }, ID = 'gu-marco';
 let antes, consume = false;
 const quita = () => { document.getElementById(ID)?.remove(); antes?.isConnected && antes.focus({ preventScroll: true }); };
@@ -43,10 +43,12 @@ async function compradas() {
     const t = document.getElementById('guias-otra'); if (t) t.textContent = mias ? '¿Ya compraste alguna con otro correo?' : 'No hemos podido comprobar si ya tienes alguna guía. ¿Compraste una?';
     (mias || []).forEach((g) => {
         const a = P.find((x) => x.dataset.pago === g.guia); if (!a || !g.enlace) return;
-        const valor = a.closest('.guia-item').querySelector('.guia-item__precio');
+        const fila = a.closest('.guia-item'), valor = fila.querySelector('.guia-item__precio'), suyas = document.getElementById('guias-mias');
+        if (suyas && !suyas.contains(fila)) { suyas.querySelector('.guias-list').append(fila); suyas.hidden = false; }
         a.href = LEE + encodeURIComponent(g.enlace); a.dataset.mia = '1'; a.textContent = 'Abrir'; a.classList.add('guia-item__cta--free');
         if (valor) { valor.className = 'guia-item__tuya'; valor.textContent = 'Ya es tuya'; }
     });
+    const pago = document.getElementById('guias-pago'); if (pago) pago.hidden = !pago.querySelector('.guia-item');
 }
 document.addEventListener('click', (e) => {
     const a = e.target.closest('[data-pago]'); if (!a) return;
