@@ -13,7 +13,7 @@
 // resuelve cada request al SW del scope más específico.
 // =====================================================================
 
-const CACHE_VERSION = 'v361';
+const CACHE_VERSION = 'v362';
 const CACHE_NAME = `clases-${CACHE_VERSION}`;
 
 const PRECACHE_URLS = [
@@ -28,6 +28,18 @@ const PRECACHE_URLS = [
     '/clases/js/tutorial.js',
     '/clases/js/novedades.js',
     '/clases/js/vendor/supabase.umd.js',
+    '/clases/js/india.js',
+    '/clases/js/expresiva.js',
+    '/clases/js/corre.js',
+    '/clases/img/india-cara.webp',
+    '/clases/img/india-cara-duerme.webp',
+    '/clases/img/ip-cabeza.webp',
+    '/clases/img/ip-cola.webp',
+    '/clases/img/ip-cuerpo.webp',
+    '/clases/img/ip-lisa.webp',
+    '/clases/img/ip-od.webp',
+    '/clases/img/ip-oi.webp',
+    '/clases/img/ip-pata.webp',
     '/clases/img/logo.png',
     '/clases/img/logo-ucm.png',
     '/clases/img/jaime.png',

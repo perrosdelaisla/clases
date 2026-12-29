@@ -22,8 +22,7 @@ import {
     estadoChipFrecuencia,
     COLOR_CHIP_FRECUENCIA,
     textoChipFrecuencia,
-    textoObjetivoBajoNombre,
-} from './frecuencia.js?v=1';
+    textoObjetivoBajoNombre, esEntreno, pasosSuperados, calcularCumplimiento, lunesDe } from './frecuencia.js?v=4';
 import { activarNotificaciones, desactivarNotificaciones, estadoNotificaciones } from './push-cliente.js?v=1';
 
 // Intro UCM: duración mínima del telón de arranque para que la animación se
@@ -1198,6 +1197,8 @@ function cerrarMenuAvatar() {
 function ejecutarItemAvatar(id) {
     if (id === 'familia-btn') abrirModalFamilia();
     else if (id === 'logout-btn') cerrarSesion();
+    else if (id === 'privacidad-btn') { cerrarMenuAvatar(); window.PdliPrivacidad?.abre(); }
+    else if (id === 'grabacion-btn') { cerrarMenuAvatar(); abrirModalGrabacion(); }
     // Tema y "editar mis datos" ahora viven dentro del menú del avatar
     // (hero despejado). Se manejan acá para no duplicar con bindings directos.
     else if (id === 'theme-toggle') {
@@ -1464,7 +1465,7 @@ async function cargarCliente(clienteId) {
     // Campos editables (modal "Mis datos") + pack_actual (para el hero).
     const { data, error } = await supabase
         .from('clientes')
-        .select('id, nombre, apellido1, apellido2, telefono, email, direccion, ubicacion_maps, zona, pack_actual, clase_extra_habilitada, estado, grabacion_estado, podio_oculto, max_familiares')
+        .select('id, nombre, apellido1, apellido2, telefono, email, direccion, ubicacion_maps, zona, pack_actual, clase_extra_habilitada, estado, grabacion_estado, grabacion_actualizado_en, podio_oculto, max_familiares')
         .eq('id', clienteId)
         .maybeSingle();
     if (error) {
@@ -1509,14 +1510,21 @@ async function cargarRutinaDelPerro(perroId) {
 
 // Cache de la RPC get_progreso_perro: { ejercicio_asignado_id → row }
 const _progresoCache = new Map();
+let _progresoDia = '';   // día en que se leyó: al pasar de día hay que releerlo
+
+// Con la app abierta de un día para otro, "Hecho hoy" y la semana se quedaban
+// en los de ayer. Al volver a mirarla, si ha cambiado el día, se vuelve a leer.
+document.addEventListener('visibilitychange', () => {
+    if (document.visibilityState !== 'visible' || !_progresoDia || !state.perroSeleccionadoId) return;
+    if (_progresoDia !== formatearFechaLocal(new Date())) renderRutinaPerroSeleccionado();
+});
 
 // Cache de la RPC get_racha_perro: { ejercicio_asignado_id → racha_semanas }
 const _rachaCache = new Map();
 
 // Cache del historial semanal por ejercicio, calculado 100% en el frontend
 // (sin RPC nueva): { ejercicio_asignado_id → [{ idx, count, estado, actual }] }.
-// Semana 0 = la de asignación; cada semana es una ventana de 7 días desde
-// asignado_en. El color de cada semana usa la MISMA lógica que el chip.
+// Semana 0 = la de asignación; cada semana va de lunes a domingo. El color de cada semana usa la MISMA lógica que el chip.
 const _historialCache = new Map();
 
 // Lunes 00:00:00 local en ISO (UTC). Si hoy es domingo, retrocede 6 días.
@@ -1555,15 +1563,84 @@ function formatearFechaLocal(d) {
 }
 
 // ───────────────────────────────────────────────────────────
-// Asistente Jaime (Fase 1, sin IA). Botón flotante + burbuja con UN aviso
-// calculado por la RPC get_avisos_jaime. El botón vive siempre en la app;
-// la burbuja se abre sola con el aviso (salvo 'al_dia' o descartado hoy) y se
-// puede abrir/cerrar tocando el botón. Aditivo: si no hay aviso, error o no
-// hay perro, la burbuja no se abre sola.
+// Asistente India (Fase 1, sin IA). Botón flotante + burbuja con UN aviso.
+// India está callada (Charly, 29/12/2026: «está todo el tiempo con algún
+// mensaje»): si tiene algo que decir trae algo en la boca (zapatilla: algo
+// pendiente; hueso: buena noticia) y la burbuja se abre solo al tocarla. La única que se abre sola es la bienvenida,
+// una vez en la vida.
 // ───────────────────────────────────────────────────────────
-const JAIME_AVISO_OCULTO_KEY = 'jaime_aviso_oculto';
 const JAIME_BIENVENIDA_KEY = 'jaime_bienvenida_vista';
 let _jaimeAvisoActual = null;   // { texto, ctaLabel, ctaAccion } o null
+
+// ── Los avisos de India: lo que trae en la boca («marca») ──
+//   · Como mucho un aviso al día. Los `urgente` (el plazo del pack que se
+//     acaba, una cita de salud, un cumpleaños, el permiso de grabación) no esperan a mañana.
+//   · Lo que ya se abrió no vuelve a marcar hasta pasados `cada` días (sin
+//     `cada`, nunca). Tocando a India se puede releer mientras siga vigente.
+//   · Un aviso cuenta como visto al ABRIRLO, no al ponerse la marca. Si en tres
+//     días distintos no lo abren, se da por visto para que no tape a los demás.
+const INDIA_AVISOS_KEY = 'pdli_india_avisos';
+let _jaimePendiente = null;     // el que está detrás de la marca
+let _jaimeRespaldo = null;      // lo que cuenta si la tocan sin marca
+let _jaimeTurno = 0;
+let _jaimePerroAviso = null;
+let _indiaMemo = null;
+function indiaMemo() {
+    if (_indiaMemo) return _indiaMemo;
+    try { _indiaMemo = JSON.parse(localStorage.getItem(INDIA_AVISOS_KEY)); } catch (_e) { /* modo privado */ }
+    if (!_indiaMemo || typeof _indiaMemo !== 'object') _indiaMemo = {};
+    _indiaMemo.v = _indiaMemo.v || {};   // id → último día que se abrió
+    _indiaMemo.m = _indiaMemo.m || {};   // id → días que estuvo marcado sin abrir
+    return _indiaMemo;
+}
+function indiaGuarda() {
+    try { localStorage.setItem(INDIA_AVISOS_KEY, JSON.stringify(indiaMemo())); } catch (_e) { /* vale para esta sesión */ }
+}
+function indiaPintaMarca() {
+    const p = _jaimePendiente;
+    window.PdliIndiaTrae = p ? (p.alegre ? 'hueso' : 'zapatilla') : null;
+    window.PdliIndia?.trae(window.PdliIndiaTrae);
+    document.getElementById('jaime-fab')?.setAttribute('aria-label', p ? 'India tiene un aviso para ti' : 'Abrir asistente India');
+}
+// aviso: { id, texto, ctaLabel, ctaAccion, unBoton, cada, urgente, alegre, soloSiToca, alVer }
+function indiaOfrece(aviso) {
+    if (!_jaimeRespaldo || _jaimeRespaldo.turno !== _jaimeTurno) _jaimeRespaldo = { ...aviso, turno: _jaimeTurno };
+    if (aviso.soloSiToca) return false;
+    const m = indiaMemo(), hoy = formatearFechaLocal(new Date());
+    const visto = m.v[aviso.id];
+    if (visto && Math.round((Date.parse(hoy) - Date.parse(visto)) / 86400000) < (aviso.cada || Infinity)) return false;
+    const marcado = m.m[aviso.id] || [];
+    if (marcado.length >= 3 && !marcado.includes(hoy)) {
+        m.v[aviso.id] = marcado[marcado.length - 1]; delete m.m[aviso.id]; indiaGuarda();
+        return false;
+    }
+    if (!aviso.urgente && (m.dia === hoy || _jaimePendiente?.turno === _jaimeTurno)) return false;
+    if (_jaimePendiente?.turno === _jaimeTurno && _jaimePendiente.urgente) return false;
+    if (!marcado.includes(hoy)) { m.m[aviso.id] = [...marcado, hoy]; indiaGuarda(); }
+    _jaimePendiente = { ...aviso, turno: _jaimeTurno };
+    indiaPintaMarca();
+    return true;
+}
+// Fin de una vuelta de avisos: si nadie puso marca en ella, se quita la vieja.
+function indiaCierraTurno() {
+    if (_jaimePendiente && _jaimePendiente.turno !== _jaimeTurno) _jaimePendiente = null;
+    if (_jaimeRespaldo && _jaimeRespaldo.turno !== _jaimeTurno) _jaimeRespaldo = null;
+    indiaPintaMarca();
+}
+function indiaAbre() {
+    const p = _jaimePendiente;
+    _jaimeAvisoActual = p || _jaimeRespaldo;
+    if (p) {
+        const m = indiaMemo();
+        m.dia = formatearFechaLocal(new Date());
+        m.v[p.id] = m.dia; delete m.m[p.id];
+        indiaGuarda();
+        _jaimePendiente = null;
+        indiaPintaMarca();
+        p.alVer?.();
+    }
+    abrirBurbujaJaime();
+}
 
 function jaimeBienvenidaVista() {
     try { return localStorage.getItem(JAIME_BIENVENIDA_KEY) === '1'; } catch (_e) { return false; }
@@ -1584,18 +1661,15 @@ function novedadRegistroVista() {
 function marcarNovedadRegistroVista() {
     try { localStorage.setItem(JAIME_NOVEDAD_KEY, '1'); } catch (_e) {}
 }
-// Burbuja de novedad. Se marca como vista al mostrarla (igual que la
-// bienvenida) para que no vuelva a saltar en cada carga.
 function mostrarNovedadRegistro() {
     const nom = primerNombreTutor();
     const hola = nom ? `¡Hola, ${nom}!` : '¡Hola!';
-    _jaimeAvisoActual = {
+    indiaOfrece({
+        id: 'novedad_registro', alVer: marcarNovedadRegistroVista,
         texto: `${hola} Hemos cambiado cómo se registra la rutina. Los cambios de rutina ya se marcan con la huella, igual que los ejercicios. Las herramientas se contestan desde la propia tarjeta y puedes mandarnos una foto. Y lo que no se entrena sino que se usa cuando tu perro lo necesita, lo tienes arriba del todo para anotarlo de un toque.`,
         ctaLabel: 'Ver cómo funciona',
         ctaAccion: () => { cerrarBurbujaJaime(); window.PdliTour?.abrir?.(0); },
-    };
-    marcarNovedadRegistroVista();
-    abrirBurbujaJaime();
+    });
 }
 // Primer nombre del tutor (la primera palabra de usuarioCliente.nombre).
 function primerNombreTutor() {
@@ -1605,12 +1679,12 @@ function primerNombreTutor() {
 }
 
 // Burbuja de bienvenida (primera vez). Auto-abierta, con prioridad sobre el
-// aviso normal. Botones: "Hablar con Jaime" (existente) y "Ver el tutorial".
+// aviso normal. Botones: "Hablar con India" (existente) y "Ver el tutorial".
 function mostrarBienvenidaJaime(perro) {
     const nom = primerNombreTutor();
     const nombrePerro = perro?.nombre || 'tu perro';
     const saludo = nom ? `¡Hola, ${nom}!` : '¡Hola!';
-    const texto = `${saludo} Soy Jaime, el asistente de Perros de la Isla. Estoy aquí para ayudarte con la app y con la rutina de ${nombrePerro}: pregúntame lo que necesites, como registrar una clase o ver el progreso. ¿Te enseño cómo funciona la app?`;
+    const texto = `${saludo} Soy India, la asistente de Perros de la Isla. Estoy aquí para ayudarte con la app y con la rutina de ${nombrePerro}: pregúntame lo que necesites, como registrar una clase o ver el progreso. ¿Te enseño cómo funciona la app?`;
     // En bienvenida no usamos el CTA normal; mostramos chat + "Ver el tutorial".
     _jaimeAvisoActual = { texto, ctaLabel: '', ctaAccion: null };
     document.getElementById('jaime-burbuja__tutorial')?.removeAttribute('hidden');
@@ -1618,6 +1692,10 @@ function mostrarBienvenidaJaime(perro) {
     // nueva), y las escaleras que tenga se las explica Charly en la clase.
     marcarNovedadRegistroVista();
     _escaleraCache.forEach((esc, id) => marcarEscaleraPresentada(id));
+    // Se abre sola esta única vez, y es el aviso de hoy.
+    marcarBienvenidaJaimeVista();
+    indiaMemo().dia = formatearFechaLocal(new Date());
+    indiaGuarda();
     abrirBurbujaJaime();
 }
 
@@ -1627,6 +1705,8 @@ function pintarBurbujaJaime() {
     const a = _jaimeAvisoActual;
     const texto = a ? a.texto : 'Por hoy no hay novedades. ¡Seguimos!';
     if (textoEl) textoEl.textContent = texto;
+    const chatEl = document.getElementById('jaime-burbuja__chat');
+    if (chatEl) chatEl.style.display = a?.unBoton ? 'none' : '';
     // Botón de escuchar la burbuja (si el navegador soporta TTS).
     const speakEl = document.getElementById('jaime-burbuja__speak');
     if (speakEl) {
@@ -1640,7 +1720,8 @@ function pintarBurbujaJaime() {
     if (ctaEl) {
         if (a && a.ctaLabel && a.ctaAccion) {
             ctaEl.textContent = a.ctaLabel;
-            ctaEl.onclick = a.ctaAccion;
+            // La burbuja se cierra: si no, tapa justo la pantalla a la que lleva.
+            ctaEl.onclick = () => { cerrarBurbujaJaime(); a.ctaAccion(); };
             ctaEl.hidden = false;
         } else {
             ctaEl.onclick = null;
@@ -1679,7 +1760,7 @@ function cerrarBurbujaJaime() {
     document.getElementById('jaime-burbuja')?.setAttribute('hidden', '');
 }
 
-// Deep-link desde un aviso de Jaime: lleva a Rutina, activa el subtab de la
+// Deep-link desde un aviso de India: lleva a Rutina, activa el subtab de la
 // categoría y abre la card puntual del item (por su ejercicio_asignado_id).
 // Si no se encuentra la card, se queda en Rutina (comportamiento neutro).
 function irAItemRutina(asignadoId, categoria) {
@@ -1714,7 +1795,7 @@ function irAItemRutina(asignadoId, categoria) {
     }));
 }
 
-// ─────────────────── FAB de Jaime: arrastrable + persistencia ───────────────────
+// ─────────────────── FAB de India: arrastrable + persistencia ───────────────────
 // Calca el patrón probado del admin (admin/jaime.js): TAP corto (<250ms, sin
 // desplazarse) → togglea la burbuja como siempre; mantener ~250ms o mover >8px
 // → arrastre (el FAB sigue al dedo por transform, sin reflow). Al soltar, snap
@@ -1765,8 +1846,8 @@ function jfabSafeAreas() {
 // invadir safe-areas ni la barra de tabs inferior del cliente (.bottom-nav).
 function jfabBounds() {
     const fab = _jfabGet();
-    const w = (fab && fab.offsetWidth) || 64;
-    const h = (fab && fab.offsetHeight) || 64;
+    const w = (fab && fab.offsetWidth) || 92;
+    const h = (fab && fab.offsetHeight) || 80;
     const vw = window.innerWidth, vh = window.innerHeight;
     const sa = jfabSafeAreas();
     let bottomReserve = 0;
@@ -1959,6 +2040,8 @@ function setupJaimeFabArrastrable() {
         clearTimeout(resizeTimer);
         resizeTimer = setTimeout(jfabReclamp, 120);
     });
+    // El FAB se coloca antes de que la pantalla sea visible: al aparecer se ajusta.
+    if (window.ResizeObserver) new ResizeObserver(() => { if (fab.offsetWidth && !_jfabArrastrando) { jfabReclamp(); anclarBurbujaAlFab(); } }).observe(fab);
 }
 
 // Re-clamp en resize/rotación. Si el FAB nunca se movió, no tocamos nada (su
@@ -1979,15 +2062,27 @@ function jfabReclamp() {
 
 // ─────────────── Permiso de grabación de la clase (RGPD) ───────────────
 // El admin (Charly) lo pide desde la ficha del cliente (grabacion_estado =
-// 'solicitado'). Jaime se lo muestra al TITULAR con un aviso cuyo CTA abre el
+// 'solicitado'). India se lo muestra al TITULAR con un aviso cuyo CTA abre el
 // diálogo. El estado real lo fija el propio cliente vía RPC segura.
 function mostrarAvisoGrabacion() {
-    _jaimeAvisoActual = {
+    indiaOfrece({
+        // Solo existe si Charly lo pide desde el panel, y marca una vez por
+        // pedido (29/12/2026). Si quiere insistir, lo cancela y lo vuelve a
+        // pedir: cambia la fecha y vuelve a marcar.
+        id: `grabacion_${state.cliente?.grabacion_actualizado_en || ''}`, urgente: true,
         texto: 'Antes de tu próxima clase necesitamos tu permiso para grabar la clase y prepararte el resumen.',
         ctaLabel: 'Ver permiso',
         ctaAccion: abrirModalGrabacion,
-    };
-    abrirBurbujaJaime();
+    });
+}
+
+// Mientras esté sin contestar, el permiso sigue a mano en el menú del avatar.
+function grabacionPendiente() {
+    return state.cliente?.grabacion_estado === 'solicitado' && esPrincipal();
+}
+function pintarMenuGrabacion() {
+    const b = document.getElementById('grabacion-btn');
+    if (b) b.hidden = !grabacionPendiente();
 }
 
 function abrirModalGrabacion() {
@@ -2009,7 +2104,7 @@ async function responderGrabacion(nuevo) {
         if (state.cliente) state.cliente.grabacion_estado = nuevo;
         cerrarModal('modal-grabacion');
         cerrarBurbujaJaime();
-        _jaimeAvisoActual = null;
+        cargarAvisoJaime();
         if (nuevo === 'concedido') segToast('¡Gracias! Ya podemos preparar tu resumen después de la clase.');
     } catch (e) {
         console.error('[grabacion] no se pudo guardar el permiso:', e);
@@ -2041,8 +2136,8 @@ function bindGrabacionCliente() {
 //   vencido      · se pasó y le quedaban clases
 //
 // Las dos primeras se enseñan UNA vez (marca por dispositivo): son
-// informativas y taparían el resto de avisos de Jaime si salieran a diario.
-// Las dos últimas salen siempre, hasta que se resuelvan.
+// informativas. «urgente» marca a los 10, a los 3 y el último día; «vencido»,
+// una vez al mes. El plazo está siempre a la vista bajo «por reservar».
 // ───────────────────────────────────────────────────────────
 
 const _PACK_ETAPAS_UNA_VEZ = ['inicio', 'recordatorio'];
@@ -2067,11 +2162,12 @@ function construirAvisoPack(pack) {
 
     if (_PACK_ETAPAS_UNA_VEZ.includes(etapa)) {
         if (_packAvisoVisto(etapa, pack.caduca_en)) return null;
-        _marcarPackAvisoVisto(etapa, pack.caduca_en);
     }
+    const clave = `pack_${etapa}_${pack.caduca_en || 'sf'}`;
 
     if (etapa === 'inicio') {
         return {
+            id: clave, alVer: () => _marcarPackAvisoVisto(etapa, pack.caduca_en),
             texto: `Un apunte para que lo tengas en cuenta: las clases del pack se pueden usar hasta ${meses} meses después de la última que hagas. Mientras vengas cada tanto no tienes que preocuparte, el plazo se renueva con cada clase. Ahora mismo te ${n === 1 ? 'queda' : 'quedan'} ${clases}, hasta el ${fecha}.`,
             ctaLabel: 'Reservar clase',
             ctaAccion: () => showTab('reservar'),
@@ -2079,6 +2175,7 @@ function construirAvisoPack(pack) {
     }
     if (etapa === 'recordatorio') {
         return {
+            id: clave, alVer: () => _marcarPackAvisoVisto(etapa, pack.caduca_en),
             texto: `Hace un par de meses que no nos vemos. Te ${n === 1 ? 'queda' : 'quedan'} ${clases} del pack y el plazo termina el ${fecha}. ¿Buscamos hueco?`,
             ctaLabel: 'Reservar clase',
             ctaAccion: () => showTab('reservar'),
@@ -2087,6 +2184,7 @@ function construirAvisoPack(pack) {
     if (etapa === 'urgente') {
         const cuando = dias <= 0 ? 'hoy mismo' : dias === 1 ? 'mañana' : `en ${dias} días`;
         return {
+            id: `${clave}_${dias <= 1 ? 1 : dias <= 3 ? 3 : 10}`, urgente: true,
             texto: `Atención: te ${n === 1 ? 'queda' : 'quedan'} ${clases} del pack y el plazo termina ${cuando}, el ${fecha}. Después ya no podrás reservarlas.`,
             ctaLabel: 'Reservar ahora',
             ctaAccion: () => showTab('reservar'),
@@ -2094,6 +2192,7 @@ function construirAvisoPack(pack) {
     }
     // vencido
     return {
+        id: clave, cada: 30,
         texto: `Te ${n === 1 ? 'quedaba' : 'quedaban'} ${clases} y el plazo terminó el ${fecha}, así que ya no puedes reservar desde la app. Escríbenos y lo vemos: casi siempre hay una solución.`,
         ctaLabel: 'Escribir al adiestrador',
         ctaAccion: () => showTab('mensajes'),
@@ -2102,7 +2201,7 @@ function construirAvisoPack(pack) {
 
 
 // Presentación de una escalera nueva. NO es automática: solo cuando Charly
-// marca "que Jaime se lo cuente" al montarla, que es para cuando la asigna
+// marca "que India se lo cuente" al montarla, que es para cuando la asigna
 // fuera de clase. Lo normal es que la explique él en la sesión (03/09/2026).
 const JAIME_ESCALERA_KEY = 'pdli_escalera_presentada_';
 function escaleraPresentada(id) {
@@ -2120,47 +2219,13 @@ function escaleraSinPresentar() {
     return null;
 }
 // cargarAvisoJaime() corre ANTES de que las escaleras estén cargadas, así que
-// la presentación se dispara aquí, cuando ya sabemos que existen. Respeta las
-// mismas prioridades: bienvenida, permiso de grabación y novedad del registro
-// van primero.
+// la presentación se dispara aquí, cuando ya sabemos que existen. Si ya hay
+// otro aviso marcado, indiaOfrece() la deja para otro día.
 function presentarEscaleraSiToca(perro) {
     if (!perro || !state.usuarioCliente) return;
     if (!jaimeBienvenidaVista()) return;
-    if (state.cliente?.grabacion_estado === 'solicitado' && esPrincipal()) return;
-    if (!novedadRegistroVista()) return;
     const esc = escaleraSinPresentar();
     if (esc) mostrarNovedadEscalera(esc, perro);
-}
-
-/* ───────── Aniversario de la llegada a casa (17/09/2026) ─────────
-   Charly: la fecha de adopcion no es solo un dato para el admin. El dia que se
-   cumplen años de su llegada, Jaime lo felicita. Una vez por perro y por año;
-   la marca vive en el movil del tutor, no en la base. */
-function aniversarioVisto(perroId, anio) {
-    try { return localStorage.getItem(`pdli_aniv_${perroId}_${anio}`) === '1'; }
-    catch (_e) { return false; }
-}
-function marcarAniversarioVisto(perroId, anio) {
-    try { localStorage.setItem(`pdli_aniv_${perroId}_${anio}`, '1'); } catch (_e) { /* modo privado */ }
-}
-
-function mostrarAniversarioSiToca(perro) {
-    const anios = aniversarioAdopcionHoy(perro);
-    if (!anios) return false;
-    const anioActual = new Date().getFullYear();
-    if (aniversarioVisto(perro.id, anioActual)) return false;
-
-    const nombre = perro.nombre || 'tu perro';
-    const cuanto = anios === 1 ? 'un año' : `${anios} años`;
-    _jaimeAvisoActual = {
-        texto: `Hoy hace ${cuanto} que ${nombre} llegó a casa. Felicidades a los dos: `
-             + 'todo lo que habéis construido desde entonces empezó ese día.',
-        ctaLabel: '',
-        ctaAccion: null,
-    };
-    marcarAniversarioVisto(perro.id, anioActual);
-    abrirBurbujaJaime();
-    return true;
 }
 
 function mostrarNovedadEscalera(esc, perro) {
@@ -2171,16 +2236,15 @@ function mostrarNovedadEscalera(esc, perro) {
     const min = esc.reps_min, max = esc.reps_max;
     const cuantas = (min != null && max != null) ? `de ${min} a ${max} veces al día`
                   : (min != null ? `${min} o más veces al día` : 'unas cuantas veces al día');
-    _jaimeAvisoActual = {
-        texto: `${hola} Charly ha añadido algo nuevo a la rutina de ${nombrePerro}: una escalera para ${conducta}. `
+    indiaOfrece({
+        id: `escalera_${esc.asignado_id}`, alVer: () => marcarEscaleraPresentada(esc.asignado_id),
+        texto: `${hola} Carlos ha añadido algo nuevo a la rutina de ${nombrePerro}: una escalera para ${conducta}. `
              + `La idea es partirlo en ${esc.total} pasos pequeños y subirlos de uno en uno. `
              + `Verás solo el paso en el que estáis: lo practicáis ${cuantas} y, cuando ${nombrePerro} lo lleve tranquilo, tocáis «Paso superado». `
              + `Si un día cuesta, se vuelve un paso y no pasa nada: retroceder es parte del método. Sin prisa, que lo importante es que cada paso quede bien asentado.`,
         ctaLabel: '',
         ctaAccion: null,
-    };
-    marcarEscaleraPresentada(esc.asignado_id);
-    abrirBurbujaJaime();
+    });
 }
 
 // ──────────────────────────────────────────────────────────
@@ -2200,7 +2264,7 @@ function mostrarNovedadEscalera(esc, perro) {
 // ejercicio, el último el día anterior.
 //
 // Un aviso que le reclama entreno al tutor solo se sostiene si sigue en
-// clases y si de verdad va atrasada. Si falla una, Jaime no dice nada: no hay
+// clases y si de verdad va atrasada. Si falla una, India no dice nada: no hay
 // ningún mensaje que valga más que la relación con el cliente.
 // ──────────────────────────────────────────────────────────
 
@@ -2281,6 +2345,7 @@ async function cargarAvisoJaime() {
     const fab = document.getElementById('jaime-fab');
     if (!fab) return;
     setupJaimeFabArrastrable(); // arrastre + persistencia (idempotente)
+    pintarMenuGrabacion();
 
     // Bind del FAB (toggle) y del ✕ — idempotente (onclick reasignado). Si el
     // click viene de soltar un arrastre, se ignora (no togglea la burbuja).
@@ -2288,55 +2353,53 @@ async function cargarAvisoJaime() {
         if (_jfabSupressClick) { _jfabSupressClick = false; return; }
         const b = document.getElementById('jaime-burbuja');
         if (!b) return;
-        if (b.hasAttribute('hidden')) abrirBurbujaJaime();
+        if (b.hasAttribute('hidden')) indiaAbre();
         else cerrarBurbujaJaime();
     };
     const cerrarEl = document.getElementById('jaime-burbuja__cerrar');
-    if (cerrarEl) cerrarEl.onclick = () => {
-        try { localStorage.setItem(JAIME_AVISO_OCULTO_KEY, formatearFechaLocal(new Date())); } catch (_e) {}
-        // Cerrar la burbuja también da por vista la bienvenida (no vuelve a salir).
-        marcarBienvenidaJaimeVista();
-        cerrarBurbujaJaime();
-    };
+    if (cerrarEl) cerrarEl.onclick = cerrarBurbujaJaime;
 
     const perro = state.perros.find((p) => p.id === state.perroSeleccionadoId);
+    if (_jaimePerroAviso !== (perro?.id || null)) {
+        // Otro perro: lo que hubiera era del anterior.
+        _jaimePerroAviso = perro?.id || null;
+        _jaimePendiente = _jaimeRespaldo = _jaimeAvisoActual = null;
+        indiaPintaMarca();
+        cerrarBurbujaJaime();
+    }
+    // Esto corre en cada repintado de la rutina: si la están leyendo, no se toca.
+    if (!document.getElementById('jaime-burbuja')?.hasAttribute('hidden')) return;
+    const yo = ++_jaimeTurno;
+    if (!perro) { indiaCierraTurno(); return; }
 
-    // Bienvenida de Jaime (primera vez): prioridad sobre el aviso normal.
-    if (perro && state.usuarioCliente && !jaimeBienvenidaVista()) {
+    // Bienvenida de India (primera vez): prioridad sobre el aviso normal.
+    if (state.usuarioCliente && !jaimeBienvenidaVista()) {
         mostrarBienvenidaJaime(perro);
         return;
     }
     // Fuera de la bienvenida, el botón "Ver el tutorial" nunca se muestra.
     document.getElementById('jaime-burbuja__tutorial')?.setAttribute('hidden', '');
 
-    // Permiso de grabación pendiente (solo el titular decide): prioridad sobre
-    // el aviso normal. La X del diálogo pospone (vuelve a salir la próxima vez).
-    if (state.cliente?.grabacion_estado === 'solicitado' && esPrincipal()) {
-        mostrarAvisoGrabacion();
-        return;
-    }
-
-    // Novedad del registro con la huella: una sola vez, solo a quien ya venía
-    // usando la app con la versión anterior.
-    if (state.usuarioCliente && !novedadRegistroVista()) {
-        mostrarNovedadRegistro();
-        return;
-    }
-
-    // Escalera nueva: Charly la monta en el admin y Jaime se la presenta al
-    // tutor la primera vez que abre la app.
+    // Se ofrecen por orden y gana el primero que pueda marcar; los urgentes
+    // pasan por delante. Ninguno corta el paso a los siguientes.
+    // · Permiso de grabación pedido desde el panel (solo el titular decide).
+    if (grabacionPendiente()) mostrarAvisoGrabacion();
+    // · Cumpleaños o aniversario de llegada (js/cumple.js): es de hoy.
+    window.PdliCumple?.aviso();
+    // · Novedad del registro con la huella: solo a quien venía de antes.
+    if (state.usuarioCliente && !novedadRegistroVista()) mostrarNovedadRegistro();
+    // · Escalera nueva: Charly la monta en el admin y India la presenta.
     const escNueva = escaleraSinPresentar();
-    if (escNueva && perro) {
-        mostrarNovedadEscalera(escNueva, perro);
-        return;
-    }
+    if (escNueva) mostrarNovedadEscalera(escNueva, perro);
 
-    // Aniversario de su llegada a casa. Una vez al año, el dia que toca, y
-    // solo si el tutor nos dio la fecha de adopcion (17/09/2026).
-    if (perro && mostrarAniversarioSiToca(perro)) return;
+    await ofrecerAvisoDeLaBase(perro, yo);
+    if (yo !== _jaimeTurno) return;   // hubo otro repintado mientras tanto
+    window.PdliCumple?.ficha();
+    indiaCierraTurno();
+}
 
-    if (!perro) { _jaimeAvisoActual = null; cerrarBurbujaJaime(); return; }
-
+// Lo que calcula la base (get_avisos_jaime): plazo del pack y aviso del día.
+async function ofrecerAvisoDeLaBase(perro, yo) {
     let data = null;
     // Estado del pack. Sirve para dos cosas: decidir si el aviso salta (va a la
     // RPC) y decir CUÁNTAS clases quedan por reservar. Antes el texto decía
@@ -2356,28 +2419,22 @@ async function cargarAvisoJaime() {
         data = d;
     } catch (e) {
         console.error('[jaime] no se pudo cargar el aviso:', e);
-        _jaimeAvisoActual = null; cerrarBurbujaJaime(); return;
+        return;
     }
+    if (yo !== _jaimeTurno) return;
     // El aviso del plazo del pack viaja aparte, en data.pack: puede haberlo
     // aunque no haya aviso normal.
     const avisoPack = construirAvisoPack(data && data.pack);
-    if (avisoPack) {
-        _jaimeAvisoActual = avisoPack;
-        abrirBurbujaJaime();
-        return;
-    }
-    if (!data || !data.tipo) { _jaimeAvisoActual = null; cerrarBurbujaJaime(); return; }
+    if (avisoPack) indiaOfrece(avisoPack);
+    if (!data || !data.tipo) return;
 
     // Las reglas de silencio (ver arriba). Se aplican aquí, después de la RPC y
     // antes de redactar nada: si el aviso no se sostiene, no se redacta.
     if (jaimeAvisoReclama(data)) {
-        if (jaimeYaNoEstaEnClases()) {
-            _jaimeAvisoActual = null; cerrarBurbujaJaime(); return;
-        }
+        if (jaimeYaNoEstaEnClases()) return;
         if (data.tipo === 'flojo'
-            && !jaimeVaRealmenteAtrasado(data.faltan, await jaimeTopeDiario(data.ejercicio_asignado_id))) {
-            _jaimeAvisoActual = null; cerrarBurbujaJaime(); return;
-        }
+            && !jaimeVaRealmenteAtrasado(data.faltan, await jaimeTopeDiario(data.ejercicio_asignado_id))) return;
+        if (yo !== _jaimeTurno) return;
     }
 
     const nombre = data.perro || perro.nombre || 'tu perro';
@@ -2561,8 +2618,8 @@ async function cargarAvisoJaime() {
                     }, 300);
                 };
             } else if (data.cta_accion === 'chat') {
-                // Comunicado que invita a hablar con Jaime: el botón abre su chat.
-                ctaLabel = data.cta_label || 'Preguntarle a Jaime';
+                // Comunicado que invita a hablar con India: el botón abre su chat.
+                ctaLabel = data.cta_label || 'Preguntarle a India';
                 ctaAccion = () => { cerrarBurbujaJaime(); abrirChatJaime(); };
             } else if (data.cta_url) {
                 ctaLabel = data.cta_label || 'Ver más';
@@ -2573,102 +2630,49 @@ async function cargarAvisoJaime() {
             }
             break;
         default:
-            _jaimeAvisoActual = null; cerrarBurbujaJaime(); return;
+            return;
     }
 
-    _jaimeAvisoActual = { texto, ctaLabel, ctaAccion };
-    pintarBurbujaJaime();
-
-    // Apertura automática.
-    // · Felicitaciones (racha/regreso/semana_redonda): auto-abren UNA VEZ POR
-    //   SEMANA por tipo (flag semanal en localStorage). Si ya saltaron esta
-    //   semana, no vuelven a saltar solas (siguen visibles tocando la carita).
-    // · cita_salud (recordatorio de salud): auto-abre UNA VEZ AL DÍA (flag
-    //   diario propio en localStorage).
-    // · al_dia: nunca auto-abre.
-    // · flojo/tarea_floja: UNA VEZ POR SEMANA y por ejercicio. Antes el gate
-    //   era diario y global, así que la tutora lo cerraba y al día siguiente
-    //   volvía a salir sola: eso es insistir, no acompañar (21/09/2026).
-    // · Resto (informe/mensaje): gate diario descartadoHoy, como antes.
-    const TIPOS_FELICITACION = ['racha', 'regreso', 'semana_redonda'];
-    if (data.tipo === 'checkin' || data.tipo === 'sin_entrenar' || data.tipo === 'agendar_clase') {
-        // Check-in "¿va todo bien?": reaparece cada 3 días (no machaca a diario).
-        const KEY = 'jaime_checkin_visto';
-        const hoyIso = formatearFechaLocal(new Date());
-        const ultimo = localStorage.getItem(KEY);
-        let diasDesde = Infinity;
-        if (ultimo) {
-            diasDesde = Math.floor((new Date(hoyIso) - new Date(ultimo)) / 86400000);
-        }
-        if (diasDesde >= 3) {
-            localStorage.setItem(KEY, hoyIso);
-            abrirBurbujaJaime();
-        } else {
-            cerrarBurbujaJaime();
-        }
-    } else if (data.tipo === 'tarea_pendiente') {
-        // Se ofrece UNA vez por tarea. Si no la hacen, ya está: insistir con
-        // algo que lleva meses parado no lo desatasca, solo molesta.
-        const clavePend = 'jaime_tarea_pend_' + (data.ejercicio_asignado_id || '');
-        if (!localStorage.getItem(clavePend)) {
-            localStorage.setItem(clavePend, '1');
-            abrirBurbujaJaime();
-        } else {
-            cerrarBurbujaJaime();
-        }
-    } else if (data.tipo === 'flojo' || data.tipo === 'tarea_floja') {
-        const claveFlojo = 'jaime_flojo_' + (data.ejercicio_asignado_id || data.tipo)
-            + '_' + inicioSemanaLocalFecha();
-        if (!localStorage.getItem(claveFlojo)) {
-            localStorage.setItem(claveFlojo, '1');
-            abrirBurbujaJaime();
-        } else {
-            cerrarBurbujaJaime();
-        }
-    } else if (TIPOS_FELICITACION.includes(data.tipo)) {
-        const claveFelic = 'jaime_felic_' + data.tipo + '_' + inicioSemanaLocalFecha();
-        if (!localStorage.getItem(claveFelic)) {
-            localStorage.setItem(claveFelic, '1');
-            abrirBurbujaJaime();
-        } else {
-            cerrarBurbujaJaime();
-        }
-    } else if (data.tipo === 'cita_salud') {
-        // Recordatorio de salud: auto-abre sola UNA VEZ AL DÍA (gate diario propio).
-        const claveCita = 'jaime_cita_salud_' + formatearFechaLocal(new Date());
-        if (!localStorage.getItem(claveCita)) {
-            localStorage.setItem(claveCita, '1');
-            abrirBurbujaJaime();
-        } else {
-            cerrarBurbujaJaime();
-        }
-    } else if (data.tipo === 'comunicado' && data.una_vez) {
-        // Comunicado de una sola vez: se abre y se registra como visto en la base
-        // (por usuario, no por móvil). La RPC ya no lo devuelve la próxima vez.
-        abrirBurbujaJaime();
-        marcarComunicadoVisto(data.id);
-    } else {
-        const descartadoHoy = (localStorage.getItem(JAIME_AVISO_OCULTO_KEY) === formatearFechaLocal(new Date()));
-        if (data.tipo !== 'al_dia' && !descartadoHoy) {
-            abrirBurbujaJaime();
-        } else {
-            cerrarBurbujaJaime();
-        }
+    // Cuándo vuelve a marcar cada uno (ver las reglas arriba, en indiaOfrece).
+    const hoy = formatearFechaLocal(new Date()), semana = inicioSemanaLocalFecha();
+    const idItem = data.ejercicio_asignado_id || '';
+    const REGLA = {
+        informe:         { id: `informe_${semana}` },
+        mensaje:         { id: `mensaje_${data.n || 1}`, cada: 7 },
+        flojo:           { id: `flojo_${idItem}_${semana}` },
+        tarea_floja:     { id: `flojo_${idItem}_${semana}` },
+        tarea_pendiente: { id: `pendiente_${idItem}` },
+        cita_salud:      { id: `salud_${perro.id}_${hoy}_${data.titulo || ''}`, urgente: true },
+        comunicado:      { id: `comunicado_${data.id}`, alVer: data.una_vez ? () => marcarComunicadoVisto(data.id) : null },
+        al_dia:          { soloSiToca: true },
+    };
+    // Las felicitaciones, una vez por semana. El "¿va todo bien?", cada 15 días
+    // o cuando cambian las clases que quedan.
+    const porReservar = _packJaime?.por_reservar ?? 0;
+    const regla = REGLA[data.tipo] || (['racha', 'regreso', 'semana_redonda'].includes(data.tipo)
+        ? { id: `${data.tipo}_${perro.id}_${semana}`, alegre: true }
+        : { id: `checkin_${perro.id}_${data.sin_agendar || data.tipo === 'agendar_clase' ? porReservar : 0}_${data.silencio ? 1 : 0}`, cada: 15 });
+    // Mensajes ya leídos: el próximo que llegue vuelve a marcar.
+    if (data.tipo !== 'mensaje') {
+        const v = indiaMemo().v;
+        Object.keys(v).filter((k) => k.startsWith('mensaje_')).forEach((k) => { delete v[k]; });
+        indiaGuarda();
     }
+    indiaOfrece({ ...regla, texto, ctaLabel, ctaAccion });
 }
 
 // ───────────────────────────────────────────────────────────
-// Jaime Fase 2 — chat conversacional con IA (edge function asistente-cliente).
+// India Fase 2 — chat conversacional con IA (edge function asistente-cliente).
 // Historial en memoria de sesión (no se persiste). Aditivo sobre la Fase 1.
 // ───────────────────────────────────────────────────────────
 let _jaimeChatHist = [];   // [{ role:'user'|'assistant', content:string }]
 const JAIME_CHAT_ERROR = 'Uy, ahora mismo no puedo responder. Prueba de nuevo en un momento, o escríbele a tu adiestrador desde Mensajes.';
 
-// Estados de la carita de Jaime (solo front: swap del src de la imagen).
+// Estados de la carita de India (solo front: swap del src de la imagen).
 const JAIME_CARAS = {
-    normal: 'img/jaime.png',
-    durmiendo: 'img/jaime-durmiendo.png',
-    pensando: 'img/jaime-pensando.png',
+    normal: 'img/india-cara.webp',
+    durmiendo: 'img/india-cara-duerme.webp',
+    pensando: 'img/india-cara.webp',
 };
 let _jaimeEstado = 'normal';
 let _jaimeInactivTimer = null;
@@ -2692,6 +2696,7 @@ function _jaimeProtegerImg(img) {
 function setJaimeCara(estado) {
     if (!JAIME_CARAS[estado]) estado = 'normal';
     _jaimeEstado = estado;
+    window.PdliIndia?.estado(estado);
     const src = JAIME_CARAS[estado];
     const fabImg = document.querySelector('#jaime-fab img');
     _jaimeProtegerImg(fabImg);
@@ -2702,7 +2707,7 @@ function setJaimeCara(estado) {
     if (chat && !chat.hasAttribute('hidden')) {
         const cabImg = chat.querySelector('.jaime-chat__cara');
         _jaimeProtegerImg(cabImg);
-        if (cabImg && cabImg.getAttribute('src') !== src) cabImg.setAttribute('src', src);
+        if (cabImg && cabImg.tagName === 'IMG' && cabImg.getAttribute('src') !== src) cabImg.setAttribute('src', src);
     }
 }
 
@@ -2728,12 +2733,11 @@ function bindJaimeInactividad() {
 
 function bindJaimeChat() {
     const abrirBtn = document.getElementById('jaime-burbuja__chat');
-    if (abrirBtn) abrirBtn.onclick = () => { marcarBienvenidaJaimeVista(); cerrarBurbujaJaime(); abrirChatJaime(); };
+    if (abrirBtn) abrirBtn.onclick = () => { cerrarBurbujaJaime(); abrirChatJaime(); };
 
     // "Ver el tutorial" (solo visible en la bienvenida): lanza el tour.
     const tutBtn = document.getElementById('jaime-burbuja__tutorial');
     if (tutBtn) tutBtn.onclick = () => {
-        marcarBienvenidaJaimeVista();
         cerrarBurbujaJaime();
         try { window.PdliTour?.abrir(); } catch (_e) { console.error('[jaime] no se pudo abrir el tour:', _e); }
     };
@@ -2756,8 +2760,26 @@ function bindJaimeChat() {
         });
     }
 
+    // Tocar fuera de la burbuja la cierra.
+    document.addEventListener('pointerdown', (e) => {
+        const b = document.getElementById('jaime-burbuja');
+        if (b && !b.hasAttribute('hidden') && !e.target.closest?.('#jaime-burbuja, #jaime-fab')) cerrarBurbujaJaime();
+    });
+    // Con el teclado abierto, el chat ocupa solo lo que queda a la vista.
+    ['resize', 'scroll'].forEach((ev) => window.visualViewport?.addEventListener(ev, ajustarChatJaime));
+
     // Timer de inactividad de la carita (durmiendo). Una sola vez.
     bindJaimeInactividad();
+}
+
+function ajustarChatJaime() {
+    const panel = document.getElementById('jaime-chat'), vv = window.visualViewport;
+    if (!panel || !vv || panel.hasAttribute('hidden') || vv.scale > 1.05) return;
+    const antes = panel.offsetHeight;
+    panel.style.top = vv.offsetTop + 'px';
+    panel.style.height = vv.height + 'px';
+    const cont = document.getElementById('jaime-chat__msgs');
+    if (cont && panel.offsetHeight < antes) cont.scrollTop = cont.scrollHeight;
 }
 
 function abrirChatJaime() {
@@ -2773,7 +2795,10 @@ function abrirChatJaime() {
     if (_jaimeChatHist.length === 0) {
         cargarHistorialJaime();
     }
-    document.getElementById('jaime-chat__input')?.focus();
+    // Sin abrir el teclado: tapaba media conversación nada más entrar.
+    ajustarChatJaime();
+    const cont = document.getElementById('jaime-chat__msgs');
+    if (cont) cont.scrollTop = cont.scrollHeight;
 }
 
 // Siembra el saludo/aviso como primer mensaje (comportamiento original).
@@ -2837,7 +2862,7 @@ async function cargarHistorialJaime() {
         if (perro) {
             const { data, error } = await supabase
                 .from('mensajes_jaime')
-                .select('rol, contenido')
+                .select('rol, contenido, created_at')
                 .eq('perro_id', perro.id)
                 .order('created_at', { ascending: false })
                 .limit(20);
@@ -2852,8 +2877,9 @@ async function cargarHistorialJaime() {
             filas.reverse();
             filas.forEach((f) => {
                 const role = (f.rol === 'user') ? 'user' : 'assistant';
-                _jaimeChatHist.push({ role, content: f.contenido });
-                pintarMsgJaime(role, f.contenido);
+                const texto = role === 'assistant' ? conNombreDeIndia(f.contenido) : f.contenido;
+                _jaimeChatHist.push({ role, content: texto });
+                pintarMsgJaime(role, texto, f.created_at);
             });
         } else {
             // Sin historial guardado → saludo/aviso como hoy.
@@ -2876,7 +2902,7 @@ function cerrarChatJaime() {
 }
 
 // ───────────────────────────────────────────────────────────
-// Jaime habla (TTS). Voz masculina en español elegida por dispositivo
+// India habla (TTS). Voz masculina en español elegida por dispositivo
 // (Jorge/Pablo/Raúl/Google…), tono joven. Reusa la Web Speech API,
 // igual que el tutorial. Si el navegador no soporta TTS, no pasa nada.
 // ───────────────────────────────────────────────────────────
@@ -2894,6 +2920,9 @@ if ('speechSynthesis' in window) {
     _elegirVozJaime();
     window.speechSynthesis.addEventListener('voiceschanged', _elegirVozJaime);
 }
+// Los mensajes guardados de antes (y el asistente, hasta que se actualice en el
+// servidor) se presentan como Jaime: se muestra el nombre de ahora.
+function conNombreDeIndia(t) { return String(t || '').replace(/\b(soy|llamo) Jaime\b/gi, '$1 India'); }
 function hablarJaime(texto, btn) {
     if (!('speechSynthesis' in window) || !texto) return;
     try {
@@ -2921,34 +2950,42 @@ function botonSpeakJaime(texto) {
     const b = document.createElement('button');
     b.type = 'button';
     b.className = 'jaime-speak';
-    b.setAttribute('aria-label', 'Escuchar a Jaime');
+    b.setAttribute('aria-label', 'Escuchar a India');
     b.innerHTML = _JAIME_SPEAK_SVG;
     b.addEventListener('click', (e) => { e.stopPropagation(); hablarJaime(texto, b); });
     return b;
 }
 
-function pintarMsgJaime(role, texto) {
+// Un mensaje con la misma forma que los de la pestaña Mensajes (.msj): globo,
+// hora abajo y separador al cambiar de día.
+function pintarMsgJaime(role, texto, cuando) {
     const cont = document.getElementById('jaime-chat__msgs');
     if (!cont) return;
     const esJaime = (role !== 'user');
-    const fila = document.createElement('div');
-    fila.className = 'jaime-chat__fila jaime-chat__fila--' + (esJaime ? 'jaime' : 'user');
-    if (esJaime) {
-        const cara = document.createElement('img');
-        cara.className = 'jaime-chat__msgcara';
-        cara.src = 'img/jaime.png';
-        cara.alt = 'Jaime';
-        fila.appendChild(cara);
+    const momento = cuando ? new Date(cuando) : new Date();
+    const dia = formatearFechaRelativa(momento);
+    if ([...cont.querySelectorAll('.jaime-chat__dia')].pop()?.textContent !== dia) {
+        const sep = document.createElement('span');
+        sep.className = 'jaime-chat__dia';
+        sep.textContent = dia;
+        cont.appendChild(sep);
     }
-    const burb = document.createElement('div');
-    burb.className = 'jaime-chat__burb';
-    burb.textContent = texto;   // textContent: sin inyección de HTML
-    // Botón de escuchar en los mensajes de Jaime.
+    const fila = document.createElement('div');
+    fila.className = 'msj ' + (esJaime ? 'msj--eq jaime-chat__fila--jaime' : 'msj--yo jaime-chat__fila--user');
+    const p = document.createElement('p');
+    p.textContent = texto;   // textContent: sin inyección de HTML
+    fila.appendChild(p);
+    const pie = document.createElement('div');
+    pie.className = 'jaime-chat__pie';
+    // Botón de escuchar en los mensajes de India.
     if (esJaime) {
         const sp = botonSpeakJaime(texto);
-        if (sp) burb.appendChild(sp);
+        if (sp) pie.appendChild(sp);
     }
-    fila.appendChild(burb);
+    const hora = document.createElement('small');
+    hora.textContent = formatearHora(momento);
+    pie.appendChild(hora);
+    fila.appendChild(pie);
     cont.appendChild(fila);
     cont.scrollTop = cont.scrollHeight;
 }
@@ -2958,9 +2995,9 @@ function mostrarEscribiendoJaime() {
     if (!cont || document.getElementById('jaime-chat__typing')) return;
     const fila = document.createElement('div');
     fila.id = 'jaime-chat__typing';
-    fila.className = 'jaime-chat__fila jaime-chat__fila--jaime';
-    fila.innerHTML = '<img class="jaime-chat__msgcara" src="img/jaime.png" alt="Jaime">'
-        + '<div class="jaime-chat__burb jaime-chat__burb--typing"><span></span><span></span><span></span></div>';
+    fila.className = 'msj msj--eq jaime-chat__burb--typing';
+    fila.setAttribute('aria-label', 'India está escribiendo');
+    fila.innerHTML = '<span></span><span></span><span></span>';
     cont.appendChild(fila);
     cont.scrollTop = cont.scrollHeight;
 }
@@ -2985,6 +3022,7 @@ async function enviarChatJaime() {
     input.value = '';
     input.style.height = 'auto';
 
+    const escribiendo = document.activeElement === input;
     if (enviarBtn) enviarBtn.disabled = true;
     mostrarEscribiendoJaime();
     setJaimeCara('pensando');
@@ -2997,11 +3035,12 @@ async function enviarChatJaime() {
         });
         if (error) throw error;
         if (data && data.ok && data.reply) {
-            _jaimeChatHist.push({ role: 'assistant', content: data.reply });
-            pintarMsgJaime('assistant', data.reply);
-            // Jaime lee su respuesta en voz alta (hay gesto previo del usuario,
+            const respuesta = conNombreDeIndia(data.reply);
+            _jaimeChatHist.push({ role: 'assistant', content: respuesta });
+            pintarMsgJaime('assistant', respuesta);
+            // India lee su respuesta en voz alta (hay gesto previo del usuario,
             // así que el autoplay está permitido). Si no soporta TTS, no hace nada.
-            hablarJaime(data.reply);
+            hablarJaime(respuesta);
         } else {
             // Error de la función: mensaje neutro (NO se agrega al historial).
             pintarMsgJaime('assistant', JAIME_CHAT_ERROR);
@@ -3013,7 +3052,7 @@ async function enviarChatJaime() {
         quitarEscribiendoJaime();
         setJaimeCara('normal');
         if (enviarBtn) enviarBtn.disabled = false;
-        input.focus();
+        if (escribiendo) input.focus();
     }
 }
 
@@ -3030,17 +3069,36 @@ function evaluarProgresoEjercicio(row) {
     };
     if (!row) return out;
 
-    const estado = estadoChipFrecuencia(row.min_semanal, row.max_diario, row.count_7d);
+    // De lunes a domingo, lo mismo que los círculos de la rutina.
+    const van = Number(row.count_semana ?? 0);
+    const estado = estadoChipFrecuencia(row.min_semanal, row.max_diario, van);
     if (estado === 'sin') return out;
 
     out.tieneTarget = true;
     out.estado = estado;
-    out.chipTexto = textoChipFrecuencia(row.min_semanal, row.max_diario, row.count_7d);
+    out.chipTexto = textoChipFrecuencia(row.min_semanal, row.max_diario, van);
     // Útil para el cartel post-guardar cuando el cliente reporta y pasa
     // el tope diario.
     out.superoTopeDiario = (row.max_diario != null && row.max_diario > 0
                             && Number(row.count_dia ?? 0) > row.max_diario);
     return out;
+}
+
+// Registros de unos ejercicios, de mil en mil: la base no devuelve más por
+// consulta y, sin esto, a partir de mil se perderían los demás sin avisar.
+async function traerRegistros(ids, desdeIso) {
+    const todos = [];
+    if (!ids.length) return todos;
+    for (let i = 0; ; i += 1000) {
+        let q = supabase.from('registros_ejercicio')
+            .select('id, ejercicio_asignado_id, registrado_en, datos_registro')
+            .in('ejercicio_asignado_id', ids);
+        if (desdeIso) q = q.gte('registrado_en', desdeIso);
+        const { data, error } = await q.order('registrado_en', { ascending: true }).order('id', { ascending: true }).range(i, i + 999);
+        if (error) throw error;
+        todos.push(...(data || []));
+        if (!data || data.length < 1000) return todos;
+    }
 }
 
 async function cargarProgresoPerro(perroId) {
@@ -3058,15 +3116,16 @@ async function cargarProgresoPerro(perroId) {
         throw error;
     }
     _progresoCache.clear();
+    _progresoDia = formatearFechaLocal(new Date());
     (data || []).forEach((row) => _progresoCache.set(row.ejercicio_asignado_id, row));
     return data || [];
 }
 
 // Historial semanal por ejercicio, 100% frontend. Lee los registros que el
 // RLS ya le permite al cliente (sus propios ejercicios_asignados + registros)
-// y los agrupa en ventanas de 7 días ancladas a asignado_en (la "primera
-// clase"). El color de cada semana sale de estadoChipFrecuencia, igual que el
-// chip — misma metodología, sin inventar nada ni tocar la base.
+// y los agrupa en semanas de lunes a domingo, las mismas que los círculos y
+// la racha; la primera es la semana en que se puso el ejercicio. El color de
+// cada semana sale de estadoChipFrecuencia, igual que el chip — misma metodología, sin inventar nada ni tocar la base.
 async function cargarHistorialSemanal(perroId) {
     _historialCache.clear();
     if (!perroId) return;
@@ -3081,11 +3140,7 @@ async function cargarHistorialSemanal(perroId) {
 
     const ids = asignados.map((a) => a.id);
 
-    const { data: registros, error: errR } = await supabase
-        .from('registros_ejercicio')
-        .select('ejercicio_asignado_id, registrado_en')
-        .in('ejercicio_asignado_id', ids);
-    if (errR) throw errR;
+    const registros = (await traerRegistros(ids)).filter(esEntreno);
 
     // Agrupo los timestamps de registro por ejercicio asignado.
     const tsPorAsignado = new Map();
@@ -3097,18 +3152,19 @@ async function cargarHistorialSemanal(perroId) {
     });
 
     const SEMANA_MS = 7 * 24 * 60 * 60 * 1000;
-    const ahora = Date.now();
+    const estaSemana = lunesDe();
+    // Redondeo entre lunes y lunes: el cambio de hora mueve una hora.
+    const semanasEntre = (a, b) => Math.round((b - a) / SEMANA_MS);
 
     asignados.forEach((a) => {
         const inicio = new Date(a.asignado_en).getTime();
         if (!Number.isFinite(inicio)) return;
-        _asignadoDesde.set(a.id, inicio);
-        const totalSemanas = Math.max(1, Math.ceil((ahora - inicio) / SEMANA_MS));
+        const primera = lunesDe(inicio);
+        const totalSemanas = Math.max(1, semanasEntre(primera, estaSemana) + 1);
         const counts = new Array(totalSemanas).fill(0);
 
         (tsPorAsignado.get(a.id) || []).forEach((t) => {
-            if (t < inicio) return;
-            const idx = Math.floor((t - inicio) / SEMANA_MS);
+            const idx = semanasEntre(primera, lunesDe(t));
             if (idx >= 0 && idx < totalSemanas) counts[idx] += 1;
         });
 
@@ -3120,10 +3176,14 @@ async function cargarHistorialSemanal(perroId) {
             // Altura 0 si no hizo nada; si hizo algo, mínimo 14% para que se vea.
             const pct = count === 0 ? 0
                       : Math.max(14, Math.min(100, Math.round((count / referencia) * 100)));
+            const estado = estadoChipFrecuencia(a.min_semanal, a.max_diario, count);
+            // Una semana sin terminar, o la que empezó con el ejercicio ya
+            // entrado el martes o más tarde, no se pinta de rojo.
+            const incompleta = idx === totalSemanas - 1 || (idx === 0 && lunesDe(inicio) + 86400000 <= inicio);
             return {
                 idx,
                 count,
-                estado: estadoChipFrecuencia(a.min_semanal, a.max_diario, count),
+                estado: estado === 'debajo' && incompleta ? 'sin' : estado,
                 actual: (idx === totalSemanas - 1),
                 pct,
             };
@@ -3225,6 +3285,7 @@ function showTab(name) {
     const prev = state.currentTab;
     state.currentTab = name;
     recordarTab(name);
+    if (name !== 'mensajes') { const v = document.getElementById('msj-volver'), ta = document.getElementById('mensaje-textarea'); if (v && !v.hidden) { v.hidden = true; if (ta && ta.value === v.dataset.t) { ta.value = ''; ta.style.height = 'auto'; validarComposerMensaje(); } } }
 
     // Si el usuario sale de Reservar sin completar una modificación,
     // descartamos el estado de modificación.
@@ -3358,7 +3419,9 @@ function abrirLaIsla() {
         toast(`La próxima evaluación de ${perro.nombre || 'tu perro'} estará disponible el ${textoFechaEvaluacion(disp)}.`, 'info', 4000);
         return;
     }
-    const url = new URL('https://perrosdelaisla.github.io/isla/');
+    // Directo al dominio propio: pasando por github.io, en Android lo abría la
+    // app de Paseos instalada (se queda con todas las direcciones de ese dominio).
+    const url = new URL('https://bienestar.perrosdelaisla.es/');
     url.searchParams.set('perro_id', perro.id);
     url.searchParams.set('cliente_id', state.cliente.id);
     url.searchParams.set('origen', 'cliente_activo');
@@ -4465,7 +4528,7 @@ async function renderRutinaPerroSeleccionado() {
 
     const perro = state.perros.find((p) => p.id === state.perroSeleccionadoId);
 
-    // Aviso del día de Jaime: independiente de la rutina y no bloquea el
+    // Aviso del día de India: independiente de la rutina y no bloquea el
     // render. Se ocupa solo de mostrarse/ocultarse (incl. cuando no hay perro).
     cargarAvisoJaime();
 
@@ -4530,6 +4593,7 @@ async function renderRutinaPerroSeleccionado() {
     const pack = calcularEstadoPack(state.cliente, state.citas);
     if (pack.pack_actual != null) {
         saldoPack.textContent = pack.pack_actual;
+        window.PdliPack?.pinta(pack);
         const _kR = document.getElementById('perro-saldo-realizadas');
         const _kV = document.getElementById('perro-saldo-reservar');
         if (_kR) _kR.textContent = pack.realizadas_del_pack ?? 0;
@@ -4569,26 +4633,18 @@ async function renderRutinaPerroSeleccionado() {
         }
 
         // Un año de registros: con esto la pestaña de stats calcula los tres
-        // periodos (7 días / mes / año) sin volver a consultar. Aditivo: si
+        // periodos (semana / mes / año) sin volver a consultar. Aditivo: si
         // falla, los gráficos salen en su estado vacío.
         _regsAnio = [];
-        _asignadoDesde.clear();
-        filas.forEach((f) => {
-            const t = new Date(f.asignado_en).getTime();
-            if (Number.isFinite(t)) _asignadoDesde.set(f.id, t);
-        });
+        _asignadosTodos = [];
         try {
-            const ids = filas.map((f) => f.id);
-            if (ids.length > 0) {
-                const desde = new Date(Date.now() - 365 * 86400000).toISOString();
-                const { data: regs, error: errRegs } = await supabase
-                    .from('registros_ejercicio')
-                    .select('ejercicio_asignado_id, registrado_en')
-                    .in('ejercicio_asignado_id', ids)
-                    .gte('registrado_en', desde);
-                if (errRegs) throw errRegs;
-                _regsAnio = regs || [];
-            }
+            // También los ejercicios ya retirados: ese día se entrenó igual.
+            const { data: todos, error: errTodos } = await supabase
+                .from('ejercicios_asignados').select('id, progresa_de, asignado_en, min_semanal, activo').eq('perro_id', perro.id);
+            if (errTodos) throw errTodos;
+            _asignadosTodos = todos || [];
+            const desde = new Date(Date.now() - 366 * 86400000).toISOString();
+            _regsAnio = (await traerRegistros((todos || []).map((a) => a.id), desde)).filter(esEntreno);
         } catch (e) {
             console.error('[stats] no se pudieron cargar los registros del año:', e);
         }
@@ -4646,12 +4702,8 @@ async function renderRutinaPerroSeleccionado() {
         } else {
             if (myToken !== _renderRutinaToken) return;
             loading.setAttribute('hidden', '');
-            // Agrupación por protocolo ("la llave"): solo en Ejercicios y solo
-            // si el adiestrador asignó algún grupo. Si no, lista plana (idéntica
-            // a como era antes — cero cambio visual).
-            const agrupado = (state.rutinaCategoriaActiva === 'ejercicio')
-                ? renderGruposEjercicios(cadenasFiltradas)
-                : null;
+            // Una carpeta por protocolo, con su pestaña de color.
+            const agrupado = renderCarpetas(cadenasFiltradas);
             if (agrupado) {
                 lista.classList.add('rutina-lista--agrupada');
                 lista.innerHTML = agrupado;
@@ -4667,6 +4719,7 @@ async function renderRutinaPerroSeleccionado() {
 
         renderTiraUso();
         renderAnilloSemana();
+        window.PdliEntreno?.tarjeta();
         // Si el usuario está mirando "Mi progreso", refrescar también su vista.
         if (state.rutinaModo === 'progreso') {
             renderAnilloProgreso();
@@ -4705,75 +4758,36 @@ function renderSelloFase(slug) {
     return `<span class="rutina-fase" style="--fase-color:${f.color}"><span class="rutina-fase__dots">${dots}</span>${escapeHTML(f.label)}</span>`;
 }
 
-// Colores de la llave por posición del grupo (principal siempre rojo; los
-// complementarios rotan; "sin grupo" gris). Con transparencia para la barra.
-const _GRUPO_COLORES = ['#D91B1D', '#4E7A9E', '#6B7A3A', '#D97962', '#E8B62D', '#8E6BA8'];
-function _grupoColor(idx, esSinGrupo) {
-    if (esSinGrupo) return '#8A867E';
-    return _GRUPO_COLORES[idx % _GRUPO_COLORES.length];
-}
-
-// Agrupa las cadenas de ejercicios por grupo_protocolo del vigente y las pinta
-// con la llave. Orden de grupos: protocolo principal, complementarios (en su
-// orden), cualquier slug suelto, y "Sin grupo" al final. Devuelve null si NINGÚN
-// ejercicio tiene grupo (para que el caller haga la lista plana de siempre).
-function renderGruposEjercicios(cadenas) {
-    const conGrupo = cadenas.some((c) => c.vigente.grupo_protocolo);
-    if (!conGrupo) return null;
-
+// Pestaña de la carpeta: el protocolo del ejercicio. Sin protocolo asignado,
+// dice de qué tipo es (así ninguna carpeta queda sin nombre).
+const _TAB_CATEGORIA = { ejercicio: 'General', cambio_rutina: 'Cambio de rutina', tarea: 'Tarea', herramienta: 'Herramienta' };
+function _ordenProtocolos() {
     const perro = state.perros.find((p) => p.id === state.perroSeleccionadoId);
     const orden = [];
-    if (perro?.protocolo_principal) orden.push(perro.protocolo_principal);
-    (perro?.protocolos_complementarios || []).forEach((s) => {
-        if (s && !orden.includes(s)) orden.push(s);
+    [perro?.protocolo_principal, ...(perro?.protocolos_complementarios || []), ...(state.rutinaFilas || []).map((f) => f.grupo_protocolo)]
+        .forEach((s) => { if (s && !orden.includes(s)) orden.push(s); });
+    return orden;
+}
+const _TAB_COLORES = ['#D91B1D', '#1F4FA8', '#6B7A3A', '#8E6BA8', '#A8552E'];
+function pestanaDe(fila) {
+    const g = fila.grupo_protocolo;
+    if (g) return { nombre: PROTOCOLOS_LABEL[g] || g, color: _TAB_COLORES[_ordenProtocolos().indexOf(g) % _TAB_COLORES.length] };
+    return { nombre: _TAB_CATEGORIA[fila.ejercicios?.categoria] || 'General', color: '#6F6A60' };
+}
+function renderCarpetas(cadenas) {
+    const orden = _ordenProtocolos();
+    const pos = (c) => { const i = orden.indexOf(c.vigente.grupo_protocolo); return i < 0 ? 99 : i; };
+    // Una carpeta por protocolo, con todos sus ejercicios dentro.
+    const carpetas = new Map();
+    [...cadenas].sort((a, b) => pos(a) - pos(b)).forEach((c) => {
+        const t = pestanaDe(c.vigente);
+        if (!carpetas.has(t.nombre)) carpetas.set(t.nombre, { ...t, slug: c.vigente.grupo_protocolo, cadenas: [] });
+        carpetas.get(t.nombre).cadenas.push(c);
     });
-    // Slugs presentes en los ejercicios pero no en la ficha del perro (defensivo).
-    cadenas.forEach((c) => {
-        const g = c.vigente.grupo_protocolo;
-        if (g && !orden.includes(g)) orden.push(g);
-    });
-
-    // Reparte cada cadena en su grupo (o en "sin grupo").
-    const buckets = new Map();
-    orden.forEach((s) => buckets.set(s, []));
-    const sinGrupo = [];
-    cadenas.forEach((c) => {
-        const g = c.vigente.grupo_protocolo;
-        if (g && buckets.has(g)) buckets.get(g).push(c);
-        else sinGrupo.push(c);
-    });
-
-    let html = '';
-    let idx = 0;
-    const pintarGrupo = (nombre, lista, color, slug) => {
-        if (lista.length === 0) return '';
-        const cards = lista.map((c) => renderRutinaCard(c, 'article')).join('');
-        const nom = escapeHTML(nombre);
-        const sello = slug ? renderSelloFase(slug) : '';
-        return `
-            <li class="rutina-grupo">
-                <div class="rutina-grupo__llave" style="--grupo-color:${color}">
-                    <span class="rutina-grupo__bar"></span>
-                    <span class="rutina-grupo__lbl">${nom}</span>
-                    <span class="rutina-grupo__bar"></span>
-                </div>
-                <div class="rutina-grupo__body">
-                    <div class="rutina-grupo__head">
-                        <span class="rutina-grupo__nom">${nom}</span>
-                        <span class="rutina-grupo__cuenta">${lista.length}</span>
-                    </div>
-                    ${sello}
-                    ${cards}
-                </div>
-            </li>`;
-    };
-    orden.forEach((slug) => {
-        const nombre = PROTOCOLOS_LABEL[slug] || slug;
-        html += pintarGrupo(nombre, buckets.get(slug) || [], _grupoColor(idx, false), slug);
-        if ((buckets.get(slug) || []).length > 0) idx += 1;
-    });
-    html += pintarGrupo('Otros ejercicios', sinGrupo, _grupoColor(0, true), null);
-    return html;
+    return [...carpetas.values()].map((k) => `<li class="crp" style="--tab:${k.color}">
+        <span class="crp__tab">${escapeHTML(k.nombre)}</span>
+        <div class="crp__c">${k.slug ? renderSelloFase(k.slug) : ''}${k.cadenas.map((c) => renderRutinaCard(c, 'article')).join('')}</div>
+    </li>`).join('');
 }
 
 function renderRutinaCard(cadena, tag = 'li') {
@@ -5048,7 +5062,9 @@ function rutinaCardHTML(row, { tag, superado }) {
     const sinObjetivo = (superado || esHerramienta || esLista || esMontaje || !seEntrena);
     const chip = (sinObjetivo || esTarea || conHuella) ? '' : renderChipProgreso(row.id);
     const objetivo = sinObjetivo ? '' : renderObjetivoBajoNombre(row.id);
-    const huella = conHuella ? huellaBtnHTML(row.id, categoria) : '';
+    const enEmpezar = conHuella && categoria !== 'cambio_rutina';
+    const huella = conHuella && !enEmpezar ? huellaBtnHTML(row.id, categoria) : '';
+    const hoyHecho = conHuella ? hechoHoyHTML(prog) : '';
     const dots = conHuella ? renderDotsSemana(row.id) : '';
     const check = (!superado && (esLista || esMontaje)) ? checkHechoHTML(row.id, hecho, esLista) : '';
     const tengo = (!superado && esHerramienta) ? tengoBotonesHTML(row.id, prog?.estado_cliente) : '';
@@ -5062,6 +5078,7 @@ function rutinaCardHTML(row, { tag, superado }) {
                 <div class="rutina-card__nombre-wrap">
                     <h3 class="rutina-card__nombre">${nombre}</h3>
                     ${objetivo}
+                    ${hoyHecho}
                 </div>
                 ${chevron}${huella}${check}
             </div>
@@ -5358,7 +5375,7 @@ async function registrarUso(asignadoId, btn) {
         setTimeout(() => {
             if (btn) { btn.classList.remove('uso--ok'); btn.textContent = textoOriginal; }
             _usoEnCurso.delete(asignadoId);
-        }, 1800);
+        }, _HUELLA_PAUSA_MS);
     }
 }
 
@@ -5499,6 +5516,11 @@ function _ejercicioCumplido(row) {
               && Number(row.count_semana ?? 0) >= row.min_semanal);
 }
 
+// "Hecho hoy" (y cuántas veces, si es más de una). Charly, 26/12.
+function hechoHoyHTML(prog) {
+    const n = Number(prog?.count_dia) || 0;
+    return `<span class="hoy-ok"${n ? '' : ' hidden'}><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg><b>Hecho hoy${n > 1 ? ` · ${n} veces` : ''}</b></span>`;
+}
 function huellaBtnHTML(asignadoId, categoria) {
     const done = _ejercicioCumplido(_progresoCache.get(asignadoId));
     const cat = categoria || 'ejercicio';
@@ -5540,6 +5562,7 @@ function actualizarCardProgreso(asignadoId) {
     const nuevo = renderDotsSemana(asignadoId);
     if (dotsEl && nuevo) dotsEl.outerHTML = nuevo;
     else if (!dotsEl && nuevo) card.insertAdjacentHTML('beforeend', nuevo);
+    { const ok = card.querySelector('.hoy-ok'); if (ok) ok.outerHTML = hechoHoyHTML(_progresoCache.get(asignadoId)); }
     const btn = card.querySelector('.huella-btn');
     if (btn) btn.classList.toggle('huella-btn--done', _ejercicioCumplido(_progresoCache.get(asignadoId)));
 }
@@ -5635,7 +5658,6 @@ async function registrarEntrenoRapido(btn) {
         _rapidoRegistroId = data.id;
         _rapidoAsignadoId = asignadoId;
 
-        const estadoAntes = evaluarProgresoEjercicio(_progresoCache.get(asignadoId));
         // Si la semana YA estaba hecha antes de este toque, el cartel lo dice:
         // no es lo mismo cumplir que sumar de mas.
         const cumplidoAntes = _ejercicioCumplido(_progresoCache.get(asignadoId));
@@ -5647,12 +5669,13 @@ async function registrarEntrenoRapido(btn) {
 
         // El podio cambia con cada entreno nuevo: se tira la cache.
         _podioCache.clear();
-        _regsAnio.push({ ejercicio_asignado_id: asignadoId,
+        _regsAnio.push({ id: data.id, ejercicio_asignado_id: asignadoId,
                          registrado_en: new Date().toISOString() });
         actualizarCardProgreso(asignadoId);
         if (_escaleraCache.has(asignadoId)) { refrescarEscalera(asignadoId); }
         renderAnilloSemana();
-        const logroSemana = (estadoAntes.estado === 'debajo' && estadoDespues.estado === 'en_zona');
+        // La semana va de lunes a domingo, igual que los puntos de la tarjeta.
+        const logroSemana = !cumplidoAntes && _ejercicioCumplido(row);
         if (logroSemana) {
             marcarPulsoLogro(asignadoId);
         }
@@ -5715,9 +5738,8 @@ async function deshacerEntrenoRapido(registroId, asignadoId) {
             .delete()
             .eq('id', registroId);
         if (error) throw error;
-        for (let i = _regsAnio.length - 1; i >= 0; i--) {
-            if (_regsAnio[i].ejercicio_asignado_id === asignadoId) { _regsAnio.splice(i, 1); break; }
-        }
+        _podioCache.clear();
+        _regsAnio = _regsAnio.filter((r) => r.id !== registroId);
         try { await cargarProgresoPerro(state.perroSeleccionadoId); } catch (e) { /* no bloquea */ }
         actualizarCardProgreso(asignadoId);
         renderAnilloSemana();
@@ -5844,7 +5866,7 @@ function bindRapidoSheet() {
 // circunferencia, así que el stroke-dasharray ES el porcentaje. Sin
 // librería de gráficos: no pesa nada y hereda el tema solo.
 //
-// Periodos: 7 días / 30 días / 365 días. Todo se calcula en el front
+// Periodos: esta semana (lunes a domingo) / 4 semanas / 52 semanas. Todo se calcula en el front
 // desde _regsAnio (un año de registros, ya cargado con la rutina), así
 // que cambiar de periodo no dispara ninguna consulta.
 // ───────────────────────────────────────────────────────────
@@ -5852,12 +5874,12 @@ function bindRapidoSheet() {
 let _statsPeriodo = '7d';
 let _semanaCompleta = false;
 let _regsAnio = [];               // registros_ejercicio del último año del perro seleccionado
+let _asignadosTodos = [];   // todos los ejercicios del perro, también los retirados
 let _condCache = null;            // { segs:[{id,nombre}], regs:[{seguimiento_id,fecha,color}] }
 let _bienCache = null;            // evaluaciones del test de bienestar, la más nueva primero
-const _asignadoDesde = new Map(); // asignadoId → ms de asignado_en
 
-const _ST_DIAS   = { '7d': 7, mes: 30, ano: 365 };
-const _ST_TITULO = { '7d': 'ÚLTIMOS 7 DÍAS', mes: 'ÚLTIMOS 30 DÍAS', ano: 'ÚLTIMO AÑO' };
+const _ST_DIAS   = { '7d': 7, mes: 28, ano: 364 };
+const _ST_TITULO = { '7d': 'ESTA SEMANA', mes: 'ÚLTIMAS 4 SEMANAS', ano: 'ÚLTIMO AÑO' };
 
 const _ST_CAT = {
     ejercicio:     { lb: 'Ejercicios',        tk: '--st-1' },
@@ -5875,8 +5897,29 @@ function stColor(token, fallback) {
     return v || fallback || '#6B7A3A';
 }
 
+// Días de calendario, hoy incluido: así cuadra con las barras de días y con
+// lo que cuenta cualquiera a mano.
+function inicioUltimosDias(n) {
+    const h = new Date();
+    return new Date(h.getFullYear(), h.getMonth(), h.getDate() - (n - 1)).getTime();
+}
 function stDesdeMs() {
-    return Date.now() - (_ST_DIAS[_statsPeriodo] || 7) * 86400000;
+    return _statsPeriodo === '7d' ? lunesDe() : inicioUltimosDias(_ST_DIAS[_statsPeriodo] || 7);
+}
+
+// Lo que cuenta para las estadísticas: la rutina activa con su mínimo. Los
+// retirados van detrás, solo por si son el paso anterior de uno activo.
+function asignadosParaContar() {
+    const activos = (state.rutinaFilas || []).map((f) => ({
+        id: f.id, nombre: f.ejercicios?.nombre, categoria: f.ejercicios?.categoria || 'ejercicio',
+        min_semanal: _progresoCache.get(f.id)?.min_semanal, asignado_en: f.asignado_en, progresa_de: f.progresa_de,
+    }));
+    return activos.concat(_asignadosTodos.filter((a) => a.activo === false));
+}
+// La rutina de hoy: sin los pasos que ya tienen uno siguiente.
+function rutinaVigente() {
+    const sup = pasosSuperados(state.rutinaFilas);
+    return (state.rutinaFilas || []).filter((f) => !sup.has(f.id));
 }
 
 // segs = [{ v, color }]. Devuelve el SVG del donut (sin el número del centro).
@@ -5980,7 +6023,7 @@ function stRutina(perro) {
     const tile   = document.getElementById('st-t-rutina');
     if (!cuerpo) return;
 
-    const filas = state.rutinaFilas || [];
+    const filas = rutinaVigente();
     const cuenta = {};
     filas.forEach((f) => {
         const cat = f.ejercicios?.categoria || 'ejercicio';
@@ -5996,7 +6039,7 @@ function stRutina(perro) {
     }
 
     const nombre = perro?.nombre || 'tu perro';
-    const conObjetivo = [..._progresoCache.values()].filter((r) => r.min_semanal != null && r.min_semanal > 0).length;
+    const conObjetivo = filas.filter((f) => _progresoCache.get(f.id)?.min_semanal > 0).length;
     if (sub) {
         sub.textContent = conObjetivo > 0
             ? `${total} cosas activas en la rutina de ${nombre}. ${conObjetivo} con objetivo semanal.`
@@ -6011,34 +6054,18 @@ function stRutina(perro) {
 }
 
 // ── 2 · cuánto entrenáis ───────────────────────────────────
-// Objetivo del periodo = mínimo semanal × (días del periodo / 7), pero
-// contando solo desde el día en que se asignó el ejercicio: si lleva
-// dos semanas puesto, no se le puede pedir un año de entrenos.
+// En la semana, lo mismo que los círculos: lo hecho desde el lunes sobre el
+// mínimo entero. En el mes y el año, lo explica calcularCumplimiento().
 function stEntreno() {
     const cuerpo = document.getElementById('st-entreno-cuerpo');
     const sub    = document.getElementById('st-entreno-sub');
     const tile   = document.getElementById('st-t-cumple');
     if (!cuerpo) return;
 
-    const dias  = _ST_DIAS[_statsPeriodo] || 7;
-    const desde = stDesdeMs();
-    const ahora = Date.now();
-
-    const filas = [..._progresoCache.values()]
-        .filter((r) => r.min_semanal != null && r.min_semanal > 0)
-        .map((r) => {
-            const id = r.ejercicio_asignado_id;
-            const inicio = _asignadoDesde.get(id);
-            const ventana = Number.isFinite(inicio)
-                ? Math.max(0, Math.min(dias, (ahora - inicio) / 86400000))
-                : dias;
-            const objetivo = Math.max(1, Math.round((r.min_semanal * ventana) / 7));
-            const hecho = _regsAnio.reduce((a, x) => (
-                x.ejercicio_asignado_id === id && new Date(x.registrado_en).getTime() >= desde ? a + 1 : a
-            ), 0);
-            return { nombre: r.nombre || 'Ejercicio', hecho, objetivo };
-        })
-        .sort((a, b) => (a.hecho / a.objetivo) - (b.hecho / b.objetivo));
+    const esSemana = _statsPeriodo === '7d';
+    const { filas, hecho, pedido, extra, pct } = calcularCumplimiento(asignadosParaContar(), _regsAnio,
+        esSemana ? { semana: true } : { desdeMs: stDesdeMs(), dias: _ST_DIAS[_statsPeriodo] });
+    filas.sort((a, b) => (a.hecho / a.objetivo) - (b.hecho / b.objetivo));
 
     if (filas.length === 0) {
         if (tile) tile.textContent = '—';
@@ -6048,16 +6075,23 @@ function stEntreno() {
         return;
     }
 
-    const hecho  = filas.reduce((a, f) => a + f.hecho, 0);
-    const pedido = filas.reduce((a, f) => a + f.objetivo, 0);
-    const pct    = pedido > 0 ? Math.round((hecho * 100) / pedido) : 0;
     if (tile) tile.textContent = `${pct}%`;
-    if (_statsPeriodo === '7d') _semanaCompleta = (pct >= 100);
+    if (esSemana) _semanaCompleta = (pct >= 100);
     if (sub) {
-        const cuando = _statsPeriodo === 'ano'
-            ? 'Desde que le asignamos cada ejercicio'
-            : `En los últimos ${dias} días`;
-        sub.textContent = `${cuando} se hicieron ${hecho} de las ${pedido} veces pedidas.`;
+        const ej = (n) => (n === 1 ? 'ejercicio' : 'ejercicios');
+        if (esSemana) {
+            const quedan = 7 - (new Date().getDay() + 6) % 7;   // contando hoy
+            const reciente = pct < 100 && rutinaVigente().some((f) =>
+                _progresoCache.get(f.id)?.min_semanal > 0 && new Date(f.asignado_en).getTime() >= lunesDe() + 86400000);
+            sub.textContent = `Esta semana lleváis ${hecho} de ${pedido} ${ej(pedido)}.`
+                + (extra ? ` Y ${extra} más de lo pedido.` : '')
+                + (pct >= 100 ? '' : quedan === 1 ? ' Queda hoy.' : ` Quedan ${quedan} días, contando hoy.`)
+                + (reciente ? ' Hay ejercicios puestos a mitad de semana: es normal no llegar a todo.' : '');
+        } else {
+            sub.textContent = (_statsPeriodo === 'ano' ? 'En el último año' : 'En las últimas 4 semanas')
+                + ` hicisteis ${hecho} de los ${pedido} ${ej(pedido)} que tocaban.`
+                + ' Cada uno cuenta desde que se puso.';
+        }
     }
 
     const verde = stColor('--st-verde');
@@ -6066,7 +6100,8 @@ function stEntreno() {
 
     const objHTML = `<div class="st-obj">${filas.map((f) => {
         const w = Math.min(100, (f.hecho * 100) / f.objetivo);
-        const cl = w >= 100 ? 'ok' : (w >= 60 ? 'medio' : 'bajo');
+        // Con la semana en curso no hay rojo: todavía están a tiempo.
+        const cl = w >= 100 ? 'ok' : (w >= 60 || esSemana ? 'medio' : 'bajo');
         const col = cl === 'ok' ? verde : (cl === 'medio' ? ambar : rojo);
         return `<div class="st-o"><span class="st-o__nm">${escapeHTML(f.nombre)}</span>
             <span class="st-o__ct st-o__ct--${cl}">${f.hecho}/${f.objetivo}</span>
@@ -6083,32 +6118,32 @@ function stEntreno() {
 // por mes en el año. Es el contexto que le falta al porcentaje.
 function stConstancia() {
     const ahora = new Date();
-    const hoy0 = new Date(ahora.getFullYear(), ahora.getMonth(), ahora.getDate()).getTime();
+    // Días por su fecha, no restando 24 horas: con el cambio de hora se perdían.
+    const hace = (n) => new Date(ahora.getFullYear(), ahora.getMonth(), ahora.getDate() - n);
     const diasConEntreno = new Set();
     _regsAnio.forEach((r) => {
         const t = new Date(r.registrado_en);
-        if (!Number.isFinite(t.getTime())) return;
-        diasConEntreno.add(new Date(t.getFullYear(), t.getMonth(), t.getDate()).getTime());
+        if (Number.isFinite(t.getTime())) diasConEntreno.add(formatearFechaLocal(t));
     });
+    const hubo = (d) => diasConEntreno.has(formatearFechaLocal(d));
+    const hoySem = (ahora.getDay() + 6) % 7;   // 0 = lunes
 
     let titulo = '';
     const barras = [];
     if (_statsPeriodo === '7d') {
-        titulo = 'Días con entreno, últimos 7 días';
-        for (let i = 6; i >= 0; i--) {
-            const d = new Date(hoy0 - i * 86400000);
-            barras.push({ x: String(d.getDate()), v: diasConEntreno.has(d.getTime()) ? 1 : 0 });
-        }
+        titulo = 'Días con entreno esta semana';
+        ['L', 'M', 'X', 'J', 'V', 'S', 'D'].forEach((x, i) => {
+            const n = hoySem - i;   // negativo: ese día no ha llegado
+            barras.push({ x, v: n < 0 ? null : (hubo(hace(n)) ? 1 : 0) });
+        });
         return stBarras(titulo, barras, 1);
     }
     if (_statsPeriodo === 'mes') {
         titulo = 'Días con entreno, últimas 8 semanas';
         for (let s = 7; s >= 0; s--) {
-            const fin = hoy0 - s * 7 * 86400000;
-            const ini = fin - 6 * 86400000;
             let n = 0;
-            diasConEntreno.forEach((t) => { if (t >= ini && t <= fin) n++; });
-            barras.push({ x: String(new Date(ini).getDate()), v: n });
+            for (let k = 0; k < 7; k++) if (hubo(hace(s * 7 + hoySem - k))) n++;
+            barras.push({ x: String(hace(s * 7 + hoySem).getDate()), v: n });   // el lunes de cada semana
         }
         return stBarras(titulo, barras, 7);
     }
@@ -6116,11 +6151,8 @@ function stConstancia() {
     const MES = ['ene', 'feb', 'mar', 'abr', 'may', 'jun', 'jul', 'ago', 'sep', 'oct', 'nov', 'dic'];
     for (let i = 11; i >= 0; i--) {
         const d = new Date(ahora.getFullYear(), ahora.getMonth() - i, 1);
-        let n = 0;
-        diasConEntreno.forEach((t) => {
-            const x = new Date(t);
-            if (x.getFullYear() === d.getFullYear() && x.getMonth() === d.getMonth()) n++;
-        });
+        const mes = formatearFechaLocal(d).slice(0, 7);
+        const n = [...diasConEntreno].filter((f) => f.startsWith(mes)).length;
         barras.push({ x: MES[d.getMonth()], v: n });
     }
     return stBarras(titulo, barras, 31);
@@ -6131,7 +6163,7 @@ function stBarras(titulo, barras, max) {
     const tope = Math.max(max, ...barras.map((b) => b.v)) || 1;
     return `<div class="st-sem"><span class="st-sem__t">${escapeHTML(titulo)}</span>
         <div class="st-sem__bb" style="grid-template-columns:${cols}">${barras.map((b) => `
-            <div class="st-b"><em>${b.v}</em><i style="height:${((b.v * 100) / tope).toFixed(1)}%;background:${b.v > 0 ? 'var(--st-1)' : 'var(--st-pista)'}"></i></div>`).join('')}</div>
+            <div class="st-b"><em>${b.v ?? ''}</em><i style="height:${((b.v * 100) / tope).toFixed(1)}%;background:${b.v > 0 ? 'var(--st-1)' : 'var(--st-pista)'}"></i></div>`).join('')}</div>
         <div class="st-sem__xx" style="grid-template-columns:${cols}">${barras.map((b) => `<span>${escapeHTML(b.x)}</span>`).join('')}</div>
     </div>`;
 }
@@ -6657,8 +6689,9 @@ function renderListaProgreso() {
     const empty = document.getElementById('progreso-empty');
     if (!lista || !empty) return;
 
-    const items = [..._progresoCache.values()].filter((r) =>
-        r.min_semanal != null || r.max_diario != null);
+    const vigentes = new Set(rutinaVigente().map((f) => f.id));
+    const items = [..._progresoCache.values()].filter((r) => vigentes.has(r.ejercicio_asignado_id)
+        && (r.min_semanal != null || r.max_diario != null));
 
     if (items.length === 0) {
         lista.hidden = true;
@@ -6725,7 +6758,7 @@ function renderHistorialSemanal(asignadoId) {
     const d = pts.map((p, i) => `${i ? 'L' : 'M'}${p.x.toFixed(1)} ${p.y.toFixed(1)}`).join(' ');
     const area = `${d} L${W} ${baseY} L0 ${baseY} Z`;
     const dots = pts.map((p) => {
-        const est = COLOR_CHIP_FRECUENCIA[p.s.estado] || 'sin';
+        const est = p.s.estado === 'debajo' ? 'rojo' : (COLOR_CHIP_FRECUENCIA[p.s.estado] || 'sin');
         const now = p.s.actual;
         const veces = p.s.count === 1 ? 'vez' : 'veces';
         const titulo = `Semana ${p.s.idx + 1}: ${p.s.count} ${veces}${now ? ' (en curso)' : ''}`;
@@ -6798,7 +6831,7 @@ function renderProgresoItem(row) {
 // el anillo cerró al 100%. Es estado del logro de la semana — aplica en
 // ambas sub-vistas (Rutina / Mi progreso) para no parpadear al cambiar.
 function aplicarAmbientalAnillo() {
-    // "Semana cerrada" = en los últimos 7 días se cumplió el objetivo entero.
+    // "Semana cerrada" = desde el lunes se cumplió el objetivo entero.
     // Lo calcula stEntreno(); aquí solo se refleja en el fondo del tab.
     const tab = document.getElementById('tab-rutina');
     if (!tab) return;
@@ -7490,7 +7523,7 @@ async function confirmarReserva() {
 // el deber entre clases no depende de que ya hayan reservado.
 //
 // Todo se calcula en el front con lo que ya está cargado al arrancar
-// (_regsAnio, _progresoCache, _asignadoDesde, state.rutinaFilas). Lo
+// (_regsAnio, _progresoCache, state.rutinaFilas). Lo
 // único que puede faltar son las conductas, que solo las carga la
 // pestaña de progreso: se piden una vez y se repinta la tira.
 // ───────────────────────────────────────────────────────────
@@ -7518,31 +7551,8 @@ function rcDatos(desdeMs) {
     // con mínimo semanal (hay cambios de rutina y tareas con frecuencia), y
     // entonces el "de N" hablaba de más cosas que el número de ejercicios de
     // al lado. Ahora los dos números hablan de lo mismo.
-    const idsEjercicio = new Set(
-        (state.rutinaFilas || [])
-            .filter((f) => (f.ejercicios?.categoria || 'ejercicio') === 'ejercicio')
-            .map((f) => f.id)
-    );
-
-    let hecho = 0;
-    let pedido = 0;
-    [..._progresoCache.values()]
-        .filter((r) => r.min_semanal != null && r.min_semanal > 0)
-        .filter((r) => idsEjercicio.has(r.ejercicio_asignado_id))
-        .forEach((r) => {
-            const id = r.ejercicio_asignado_id;
-            const inicio = _asignadoDesde.get(id);
-            const ventana = Number.isFinite(inicio)
-                ? Math.max(0, Math.min(dias, (ahora - inicio) / 86400000))
-                : dias;
-            pedido += Math.max(1, Math.round((r.min_semanal * ventana) / 7));
-            hecho += _regsAnio.reduce((a, x) => (
-                x.ejercicio_asignado_id === id && new Date(x.registrado_en).getTime() >= desdeMs ? a + 1 : a
-            ), 0);
-        });
-
-    const ejercicios = (state.rutinaFilas || [])
-        .filter((f) => (f.ejercicios?.categoria || 'ejercicio') === 'ejercicio').length;
+    const { hecho, pedido, extra, pct } = calcularCumplimiento(asignadosParaContar(), _regsAnio, { desdeMs, ahoraMs: ahora, cuenta: (a) => a.categoria === 'ejercicio' });
+    const ejercicios = rutinaVigente().filter((f) => (f.ejercicios?.categoria || 'ejercicio') === 'ejercicio').length;
 
     const cond = { hay: false, verde: 0, amarillo: 0, rojo: 0, total: 0 };
     if (_condCache && _condCache.segs.length > 0) {
@@ -7557,7 +7567,7 @@ function rcDatos(desdeMs) {
         });
     }
 
-    return { dias: Math.round(dias), hecho, pedido, ejercicios, cond };
+    return { dias: Math.round(dias), hecho, pedido, extra, pct, ejercicios, cond };
 }
 
 function rcFechaCorta(cita) {
@@ -7581,17 +7591,17 @@ function rcTiraHTML(ahora) {
     const items = [];
 
     // Verde al llegar al objetivo, rojo por debajo de la mitad, ámbar en medio.
-    const pct = d.pedido > 0 ? Math.min(100, Math.round((d.hecho * 100) / d.pedido)) : null;
-    const nivel = pct == null ? '' : (pct >= 100 ? 'ok' : (pct < 50 ? 'flojo' : 'medio'));
+    const pct = d.pct;
+    const nivel = pct == null ? '' : (pct >= 100 ? 'ok' : (pct < 50 && d.dias >= 7 ? 'flojo' : 'medio'));
 
     if (d.pedido > 0) {
-        items.push(`<span class="rc__it"><b class="rc__n--${nivel}">${d.hecho}</b><small>de ${d.pedido} entrenos</small></span>`);
+        items.push(`<span class="rc__it"><b class="rc__n--${nivel}">${d.hecho}</b><small>de ${d.pedido} ejercicios</small></span>`);
     } else if (d.hecho > 0) {
-        items.push(`<span class="rc__it"><b>${d.hecho}</b><small>entrenos</small></span>`);
+        items.push(`<span class="rc__it"><b>${d.hecho}</b><small>${d.hecho === 1 ? 'ejercicio hecho' : 'ejercicios hechos'}</small></span>`);
     }
 
     if (d.ejercicios > 0) {
-        items.push(`<span class="rc__it"><b>${d.ejercicios}</b><small>${d.ejercicios === 1 ? 'ejercicio' : 'ejercicios'}</small></span>`);
+        items.push(`<span class="rc__it"><b>${d.ejercicios}</b><small>en la rutina</small></span>`);
     }
 
     if (d.cond.hay) {
@@ -7778,6 +7788,7 @@ function renderCitaHistorial(cita) {
     const bloqueResumen = resumen
         ? `<div class="cita-resumen">
                <p class="cita-resumen__titulo">Resumen de la clase</p>
+               <button type="button" class="cita-oir" data-oir-resumen>${_JAIME_SPEAK_SVG}<span>Escuchar</span></button>
                <p class="cita-resumen__texto">${escapeHTML(resumen)}</p>
                ${cita.resumen_creado_en
                    ? `<p class="cita-resumen__fecha">Publicado el ${escapeHTML(formatearFechaPublicacion(cita.resumen_creado_en))}</p>`
@@ -8239,7 +8250,7 @@ async function abrirModalFichaProtocolo() {
         if (error) throw error;
         if (!data) {
             tituloEl.textContent = (PROTOCOLOS_LABEL[perro.protocolo_principal] || 'Tu plan de trabajo');
-            pintarParrafosFicha('modal-ficha-trabajo', 'Pronto vas a encontrar acá más información sobre este trabajo.');
+            pintarParrafosFicha('modal-ficha-trabajo', 'Pronto encontrarás aquí más información sobre este trabajo.');
             return;
         }
         tituloEl.textContent = data.titulo || 'Tu plan de trabajo';
@@ -8250,7 +8261,7 @@ async function abrirModalFichaProtocolo() {
     } catch (e) {
         console.error('[ficha protocolo]', e);
         tituloEl.textContent = (PROTOCOLOS_LABEL[perro.protocolo_principal] || 'Tu plan de trabajo');
-        pintarParrafosFicha('modal-ficha-trabajo', 'No se pudo cargar la información ahora. Probá de nuevo en un rato.');
+        pintarParrafosFicha('modal-ficha-trabajo', 'No se pudo cargar la información ahora. Prueba de nuevo dentro de un rato.');
     }
 }
 
@@ -8967,6 +8978,15 @@ function bindBackNavigation() {
         if (cierreUiPendiente) {
             cierreUiPendiente = false;
             history.pushState({ pdli: 'anchor' }, '');
+            return;
+        }
+
+        // Prioridad 0: el chat de India ocupa la pantalla → cerrarlo (salvo que
+        // haya un modal encima).
+        const chatIndia = document.getElementById('jaime-chat');
+        if (chatIndia && !chatIndia.hasAttribute('hidden') && !document.querySelector('.modal-pdli:not([hidden])')) {
+            history.pushState({ pdli: 'anchor' }, '');
+            cerrarChatJaime();
             return;
         }
 
@@ -10055,16 +10075,12 @@ async function renderFeedMensajes() {
         <div class="feed-entries">
             ${items.map((m) => {
                 const esAdmin = !!m.autor_admin;
-                const etiqueta = esAdmin
-                    ? '<span class="feed-entry__from">El adiestrador</span>'
-                    : (m.leido_por_admin ? '<span class="feed-entry__seen">Visto</span>' : '');
+                const visto = esAdmin ? '' : (m.leido_por_admin ? ' · Visto' : ' · Enviado');
                 return `
-                <div class="feed-entry${esAdmin ? ' feed-entry--admin' : ''}">
-                    <div class="feed-entry__head">
-                        <span class="feed-entry__time">${formatearHora(m.created_at)}</span>
-                        ${etiqueta}
-                    </div>
-                    <div class="feed-entry__body">${escapeHTML(m.contenido)}</div>
+                <div class="msj ${esAdmin ? 'msj--eq' : 'msj--yo'}">
+                    ${esAdmin ? '<b class="msj__de">El equipo</b>' : '<span class="visually-hidden">Tú: </span>'}
+                    <p>${escapeHTML(m.contenido)}</p>
+                    <small>${formatearHora(m.created_at)}${visto}</small>
                 </div>
                 `;
             }).join('')}
@@ -10127,8 +10143,9 @@ async function enviarMensaje() {
                 contenido,
             });
         if (error) throw error;
-        ta.value = '';
+        ta.value = ''; ta.style.height = 'auto'; ta.scrollTop = 0;
         if (status) { status.textContent = ''; }
+        { const v = document.getElementById('msj-volver'); if (v && !v.hidden) { v.textContent = 'Mensaje enviado. Volver a la rutina'; v.classList.add('ok'); } }
         await renderFeedMensajes();
         validarComposerMensaje();
     } catch (e) {
@@ -10154,10 +10171,11 @@ function bindComposerMensaje() {
         ta.addEventListener('input', () => {
             validarComposerMensaje();
             ta.style.height = 'auto';
-            ta.style.height = Math.min(ta.scrollHeight, 96) + 'px';
+            ta.style.height = Math.min(ta.scrollHeight, 150) + 'px';
         });
     }
     if (btn) btn.addEventListener('click', enviarMensaje);
+    document.getElementById('msj-volver')?.addEventListener('click', () => showTab('rutina'));
 }
 
 // Aviso "tranquilidad baja": banner no bloqueante que invita a escribirle al
@@ -10296,7 +10314,7 @@ function revCifra(n, campo) {
     const v = Number(n);
     if (campo === 'objetivo_seg') return fmtSegHumano(v);
     if (campo === 'objetivo_distancia') return v + (v === 1 ? ' paso' : ' pasos');
-    if (campo === 'min_semanal') return v + (v === 1 ? ' día a la semana' : ' días a la semana');
+    if (campo === 'min_semanal') return v + (v === 1 ? ' vez por semana' : ' veces por semana');
     if (campo === 'reps_sugeridas_min') return v + (v === 1 ? ' repetición' : ' repeticiones');
     return String(v);
 }
@@ -10305,14 +10323,14 @@ function revCifra(n, campo) {
 // conseguido ni lo contrario, solo lo que hubo. Decisión de Charly, 19/09/2026.
 function revLineaCifras(r) {
     const obj = revCifra(r.objetivo_anterior, r.campo);
-    // Los días a la semana no se "alcanzan", se hacen: "llegasteis a 0 días a
-    // la semana" no lo diría nadie.
-    const esDias = (r.campo === 'min_semanal');
+    // Las veces por semana no se "alcanzan", se hacen: "llegasteis a 0 veces
+    // por semana" no lo diría nadie.
+    const esVeces = (r.campo === 'min_semanal');
     const n = (r.alcanzado == null) ? null : Number(r.alcanzado);
-    const alc = esDias
-        ? (n == null ? '' : `${n} ${n === 1 ? 'día' : 'días'}`)
+    const alc = esVeces
+        ? (n == null ? '' : `${n} ${n === 1 ? 'vez' : 'veces'}`)
         : revCifra(r.alcanzado, r.campo);
-    const verbo = esDias ? 'lo hicisteis' : 'llegasteis a';
+    const verbo = esVeces ? 'lo hicisteis' : 'llegasteis a';
     if (obj && alc) return `objetivo ${obj}, ${verbo} ${alc}`;
     if (obj) return `objetivo ${obj}`;
     if (alc) return `${verbo} ${alc}`;
@@ -11210,7 +11228,7 @@ async function guardarReporteEjercicio() {
     const datos_registro = { v: 2 };
 
     if (trq == null) {
-        showErr('Marcá cómo lo pasó tu perro.');
+        showErr('Marca cómo lo pasó tu perro.');
         return;
     }
 
@@ -11224,6 +11242,7 @@ async function guardarReporteEjercicio() {
     if (btn) btn.disabled = true;
     const asignadoId = _ejercicioModalActualId;
     const esEdicion = (_editandoRegistroId != null);
+    let sumado = false; // el reporte se añadió al entreno que ya estaba marcado hoy
 
     // Video del entreno (opcional). Solo en reporte NUEVO: al editar no se toca
     // el video. Se sube ANTES del insert para persistir el path; si la subida
@@ -11237,8 +11256,8 @@ async function guardarReporteEjercicio() {
             // No bloquear: el video es opcional. Aceptar = guardar sin video;
             // Cancelar = volver (el cliente puede reintentar el guardado).
             const guardarSinVideo = window.confirm(
-                'No pudimos subir el video. ¿Querés guardar el entreno sin el video? '
-                + '(Cancelá para volver e intentar de nuevo.)');
+                'No hemos podido subir el vídeo. ¿Quieres guardar el entreno sin el vídeo? '
+                + '(Cancela para volver e intentarlo de nuevo.)');
             if (!guardarSinVideo) { if (btn) btn.disabled = false; return; }
             videoPath = null;
         }
@@ -11268,15 +11287,31 @@ async function guardarReporteEjercicio() {
                 insertPayload.video_path = videoPath;
                 insertPayload.video_subido_en = new Date().toISOString();
             }
-            const { error } = await supabase
+            const hoy0 = new Date(); hoy0.setHours(0, 0, 0, 0);
+            const { data: deHoy, error: errHoy } = await supabase
                 .from('registros_ejercicio')
-                .insert(insertPayload);
-            if (error) throw error;
+                .select('id, nota, video_path, datos_registro')
+                .eq('ejercicio_asignado_id', asignadoId)
+                .gte('registrado_en', hoy0.toISOString())
+                .order('registrado_en', { ascending: false });
+            if (errHoy) throw errHoy;
+            const marcado = (deHoy || []).find((r) => r.datos_registro?.tipo !== 'uso' && !r.nota && !r.video_path);
+            if (marcado) {
+                const cambios = { tranquilidad: trq, nota };
+                if (videoPath) { cambios.video_path = videoPath; cambios.video_subido_en = new Date().toISOString(); }
+                const { error } = await supabase.from('registros_ejercicio').update(cambios).eq('id', marcado.id);
+                if (error) throw error;
+                sumado = true;
+            } else {
+                const { error } = await supabase
+                    .from('registros_ejercicio')
+                    .insert(insertPayload);
+                if (error) throw error;
+            }
         }
 
-        // Comparación de estados para detectar el "pulso de logro": pasamos
-        // de 'debajo' (no llegabamos al mínimo) a 'en_zona' (justo cumplido).
-        const estadoAntes = evaluarProgresoEjercicio(_progresoCache.get(asignadoId));
+        // "Pulso de logro": con este entreno se completa la semana.
+        const cumplidoAntes = _ejercicioCumplido(_progresoCache.get(asignadoId));
         try {
             await cargarProgresoPerro(perroId);
         } catch (e) {
@@ -11284,8 +11319,7 @@ async function guardarReporteEjercicio() {
             console.error('[reporte] no se pudo refrescar progreso:', e);
         }
         const estadoDespues = evaluarProgresoEjercicio(_progresoCache.get(asignadoId));
-        const justoCumplido = (estadoAntes.estado === 'debajo'
-                              && estadoDespues.estado === 'en_zona');
+        const justoCumplido = !cumplidoAntes && _ejercicioCumplido(_progresoCache.get(asignadoId));
         // Cartel informativo si con este registro el cliente superó el tope
         // diario del ejercicio. NO bloquea el guardado, sólo avisa.
         const superoTopeDiario = estadoDespues.superoTopeDiario;
@@ -11312,7 +11346,9 @@ async function guardarReporteEjercicio() {
             ?.textContent?.trim() || '';
 
         cerrarModal('modal-reporte-ejercicio');
-        if (superoTopeDiario) {
+        if (sumado) {
+            toast('Añadido a vuestro entreno de hoy');
+        } else if (superoTopeDiario) {
             // Cartel informativo, sin tono reprochador. 5s para que se lea.
             toast('Ya superaste el máximo diario de este ejercicio.', 'info', 5000);
         } else {
@@ -11372,7 +11408,7 @@ async function marcarTareaHecha() {
         }
     } catch (e) {
         console.error('[tarea-hecha] error:', e);
-        toast('No pudimos guardarlo. Probá de nuevo.', 'error');
+        toast('No hemos podido guardarlo. Prueba de nuevo.', 'error');
     } finally {
         if (btn) btn.disabled = false;
     }
@@ -12176,3 +12212,30 @@ function bindSeguimiento() {
         }
     });
 }
+
+// Puente para el entrenamiento guiado (js/entreno.js).
+window.PdliApp = {
+    state, progreso: _progresoCache, huella: HUELLA_SVG, pestana: pestanaDe, fmtSeg: fmtSegHumano, toast,
+    practicaHoy: obtenerOCrearPracticaHoy,
+    recarga: async () => { _podioCache.clear(); await cargarProgresoPerro(state.perroSeleccionadoId); },
+    escribeEquipo: (t) => {
+        const ta = document.getElementById('mensaje-textarea'), v = document.getElementById('msj-volver');
+        showTab('mensajes');
+        v.dataset.t = t; v.classList.remove('ok'); v.textContent = 'Volver a la rutina'; v.hidden = false;
+        if (!ta.value.trim()) ta.value = t; // si ya tenía algo escrito, no se pisa
+        ta.dispatchEvent(new Event('input')); ta.style.height = 'auto'; ta.style.height = Math.min(ta.scrollHeight, 170) + 'px'; ta.scrollTop = ta.scrollHeight; ta.focus({ preventScroll: true }); ta.setSelectionRange(ta.value.length, ta.value.length);
+    },
+    repinta: renderRutinaPerroSeleccionado, irA: showTab, chat: abrirChatJaime, estadoPack: () => calcularEstadoPack(state.cliente, state.citas), editarPerro: abrirModalEditarPerro, cierraAviso: cerrarBurbujaJaime, ofreceAviso: indiaOfrece, avisoIndia: (texto, ctaLabel, ctaAccion) => { _jaimeAvisoActual = { texto, ctaLabel, ctaAccion, unBoton: true }; abrirBurbujaJaime(); },
+};
+
+document.addEventListener('click', (e) => {
+    const b = e.target.closest('[data-oir-resumen]'); if (!b) return; const on = b.classList.contains('on'), s = window.speechSynthesis;
+    document.querySelectorAll('.cita-oir.on').forEach((x) => { x.classList.remove('on'); x.lastChild.textContent = 'Escuchar'; }); s?.cancel(); if (on) return;
+    if (!s) return toast('Este dispositivo no puede leer en voz alta', 'error');
+    const u = new SpeechSynthesisUtterance(b.parentElement.querySelector('.cita-resumen__texto').textContent); u.lang = 'es-ES'; if (_jaimeVoz) u.voice = _jaimeVoz;
+    u.onend = u.onerror = () => { b.classList.remove('on'); b.lastChild.textContent = 'Escuchar'; }; b.classList.add('on'); b.lastChild.textContent = 'Parar'; s.speak(u);
+});
+
+document.getElementById('sub-i')?.addEventListener('click', (e) => { const x = document.getElementById('sub-info'); x.hidden = !x.hidden; e.currentTarget.setAttribute('aria-expanded', !x.hidden); });
+// Al elegir una pestaña, la explicación se recoge para que se vea la lista.
+document.querySelector('.rutina-subtabs')?.addEventListener('click', (e) => { if (e.target.closest('.rutina-subtab')) { document.getElementById('sub-info').hidden = true; document.getElementById('sub-i').setAttribute('aria-expanded', 'false'); } });

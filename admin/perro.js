@@ -16,8 +16,7 @@ import {
     estadoChipFrecuencia,
     COLOR_CHIP_FRECUENCIA,
     textoChipFrecuencia,
-    warningMinSupeaTope,
-} from '../js/frecuencia.js?v=1';
+    warningMinSupeaTope, esEntreno, pasosSuperados, calcularCumplimiento } from '../js/frecuencia.js?v=4';
 
 const SCREENS = {
     loading: document.getElementById('screen-loading'),
@@ -253,16 +252,17 @@ async function cargarResumenInicio(perro) {
         // 2. Rutina activa y conductas en seguimiento.
         const [asigRes, segRes] = await Promise.all([
             supabase.from('ejercicios_asignados')
-                .select('id, min_semanal, asignado_en, ejercicios (categoria)')
-                .eq('perro_id', perro.id)
-                .eq('activo', true),
+                .select('id, min_semanal, asignado_en, progresa_de, activo, ejercicios (categoria)')
+                .eq('perro_id', perro.id),
             supabase.from('seguimientos_conducta')
                 .select('id')
                 .eq('perro_id', perro.id)
                 .eq('activo', true),
         ]);
         if (asigRes.error) throw asigRes.error;
-        const asignados = asigRes.data || [];
+        // También los retirados: pueden ser el paso anterior de uno activo.
+        const todosAsig = asigRes.data || [];
+        const asignados = todosAsig.filter((a) => a.activo);
         // 30/11/2026 — Solo categoría "ejercicio": hay cambios de rutina y
         // tareas con frecuencia, y si entraban aquí el "de N" hablaba de más
         // cosas que el número de ejercicios de al lado.
@@ -275,8 +275,8 @@ async function cargarResumenInicio(perro) {
         const [regsRes, condRes] = await Promise.all([
             conObjetivo.length
                 ? supabase.from('registros_ejercicio')
-                    .select('ejercicio_asignado_id')
-                    .in('ejercicio_asignado_id', conObjetivo.map((a) => a.id))
+                    .select('ejercicio_asignado_id, registrado_en, datos_registro')
+                    .in('ejercicio_asignado_id', todosAsig.map((a) => a.id))
                     .gte('registrado_en', new Date(desdeMs).toISOString())
                 : Promise.resolve({ data: [] }),
             segIds.length
@@ -289,18 +289,11 @@ async function cargarResumenInicio(perro) {
 
         // Objetivo del tramo, ejercicio a ejercicio: si uno se asignó hace
         // tres días no se le puede pedir el tramo entero.
-        let pedido = 0;
-        conObjetivo.forEach((a) => {
-            const inicio = a.asignado_en ? new Date(a.asignado_en).getTime() : NaN;
-            const ventana = Number.isFinite(inicio)
-                ? Math.max(0, Math.min(dias, (ahora - inicio) / 86400000))
-                : dias;
-            pedido += Math.max(1, Math.round((a.min_semanal * ventana) / 7));
-        });
-        const hecho = (regsRes.data || []).length;
-
-        const ejercicios = asignados
-            .filter((a) => (a.ejercicios?.categoria || 'ejercicio') === 'ejercicio').length;
+        // Mismo cálculo que ve el cliente en su app (js/frecuencia.js).
+        const esEj = (a) => (a.ejercicios?.categoria || 'ejercicio') === 'ejercicio';
+        const { hecho, pedido, pct } = calcularCumplimiento(todosAsig, regsRes.data || [], { desdeMs, ahoraMs: ahora, cuenta: esEj });
+        const superados = pasosSuperados(asignados);
+        const ejercicios = asignados.filter((a) => esEj(a) && !superados.has(a.id)).length;
 
         const cond = { verde: 0, amarillo: 0, rojo: 0, total: 0 };
         (condRes.data || []).forEach((r) => {
@@ -310,17 +303,16 @@ async function cargarResumenInicio(perro) {
         });
 
         // ── pintar ──
-        const pct = pedido > 0 ? Math.min(100, Math.round((hecho * 100) / pedido)) : null;
-        const nivel = pct == null ? '' : (pct >= 100 ? 'ok' : (pct < 50 ? 'flojo' : 'medio'));
+        const nivel = pct == null ? '' : (pct >= 100 ? 'ok' : (pct < 50 && dias >= 7 ? 'flojo' : 'medio'));
 
         const items = [];
         if (pedido > 0) {
-            items.push(`<span class="rini__it"><b class="rini--${nivel}">${hecho}</b><small>de ${pedido} entrenos</small></span>`);
+            items.push(`<span class="rini__it"><b class="rini--${nivel}">${hecho}</b><small>de ${pedido} ejercicios</small></span>`);
         } else if (hecho > 0) {
-            items.push(`<span class="rini__it"><b>${hecho}</b><small>entrenos</small></span>`);
+            items.push(`<span class="rini__it"><b>${hecho}</b><small>ejercicios hechos</small></span>`);
         }
         if (ejercicios > 0) {
-            items.push(`<span class="rini__it"><b>${ejercicios}</b><small>${ejercicios === 1 ? 'ejercicio' : 'ejercicios'}</small></span>`);
+            items.push(`<span class="rini__it"><b>${ejercicios}</b><small>en la rutina</small></span>`);
         }
         if (segIds.length > 0) {
             const dots = cond.total > 0
@@ -3117,7 +3109,10 @@ function renderHistoricoDia(practica) {
     const fecha = fmtFechaDia(practica.iniciada_en);
     const horaIni = fmtHora(practica.iniciada_en);
     const count = registros.length;
-    const countLabel = count === 1 ? '1 ejercicio' : `${count} ejercicios`;
+    const nUsos = registros.filter((r) => !esEntreno(r)).length;
+    const nEnt = count - nUsos;
+    const countLabel = [nEnt || !nUsos ? `${nEnt} ${nEnt === 1 ? 'entreno' : 'entrenos'}` : '',
+        nUsos ? `${nUsos} ${nUsos === 1 ? 'uso' : 'usos'}` : ''].filter(Boolean).join(' · ');
 
     const cerradaHtml = practica.cerrada_en
         ? `<p class="hist-dia__cerrada">Cerrada · ${escapeHTML(fmtHora(practica.cerrada_en))}</p>`
@@ -3170,7 +3165,7 @@ function renderHistoricoRegistro(reg) {
         <li class="hist-registro">
             <div class="hist-registro__cab">
                 <span class="hist-registro__hora">${escapeHTML(fmtHora(reg.registrado_en))}</span>
-                <span class="hist-registro__nombre">${escapeHTML(nombre)}</span>
+                <span class="hist-registro__nombre">${escapeHTML(nombre)}${esEntreno(reg) ? '' : ' · uso'}</span>
                 ${tqHtml}
             </div>
             ${datosHtml}
@@ -3253,7 +3248,7 @@ async function cargarProgresoAdmin() {
     contenido.setAttribute('hidden', '');
 
     try {
-        const [progResp, rachaResp] = await Promise.all([
+        const [progResp, rachaResp, asigResp] = await Promise.all([
             supabase.rpc('get_progreso_perro', {
                 p_perro_id: state.perroId,
                 p_inicio_semana: inicioSemanaLocalIsoAdmin(),
@@ -3263,13 +3258,20 @@ async function cargarProgresoAdmin() {
                 p_perro_id: state.perroId,
                 p_inicio_semana_actual: inicioSemanaLocalIsoAdmin(),
             }),
+            supabase.from('ejercicios_asignados')
+                .select('id, asignado_en, progresa_de')
+                .eq('perro_id', state.perroId).eq('activo', true),
         ]);
         if (progResp.error) throw progResp.error;
         if (rachaResp.error) throw rachaResp.error;
+        if (asigResp.error) throw asigResp.error;
 
-        const filas = (progResp.data || []).filter(
-            (r) => r.min_semanal != null || r.max_diario != null,
-        );
+        // Igual que la app del cliente: de lunes a domingo y sin los pasos que
+        // ya tienen uno siguiente.
+        const superados = pasosSuperados(asigResp.data);
+
+        const filas = (progResp.data || [])
+            .filter((r) => !superados.has(r.ejercicio_asignado_id) && (r.min_semanal != null || r.max_diario != null));
 
         if (filas.length === 0) {
             loading.setAttribute('hidden', '');
@@ -3291,8 +3293,8 @@ async function cargarProgresoAdmin() {
 
         // Orden: incumplidos → racha desc → nombre asc.
         filas.sort((a, b) => {
-            const ea = estadoChipFrecuencia(a.min_semanal, a.max_diario, a.count_7d);
-            const eb = estadoChipFrecuencia(b.min_semanal, b.max_diario, b.count_7d);
+            const ea = estadoChipFrecuencia(a.min_semanal, a.max_diario, a.count_semana);
+            const eb = estadoChipFrecuencia(b.min_semanal, b.max_diario, b.count_semana);
             const cumpleA = ea === 'en_zona' ? 1 : 0;
             const cumpleB = eb === 'en_zona' ? 1 : 0;
             if (cumpleA !== cumpleB) return cumpleA - cumpleB;
@@ -3321,9 +3323,9 @@ async function cargarProgresoAdmin() {
 function renderProgresoAdminItem(row, rachaMap) {
     // Chip principal: paridad visual con el cliente. Color por
     // estadoChipFrecuencia (rojo/verde/azul/sin). Texto del helper.
-    const estado = estadoChipFrecuencia(row.min_semanal, row.max_diario, row.count_7d);
+    const estado = estadoChipFrecuencia(row.min_semanal, row.max_diario, row.count_semana);
     const color  = COLOR_CHIP_FRECUENCIA[estado];
-    const texto  = textoChipFrecuencia(row.min_semanal, row.max_diario, row.count_7d);
+    const texto  = textoChipFrecuencia(row.min_semanal, row.max_diario, row.count_semana);
     const chipPrincipal = (texto && estado !== 'sin')
         ? `<span class="prog-admin-chip prog-admin-chip--${color}">${escapeHTML(texto)}</span>`
         : '';

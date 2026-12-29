@@ -69,19 +69,11 @@ window.PDLI_TUTORIAL_PASOS = [
         posicion: 'auto',
     },
     {
-        id: 'registro-huella',
+        id: 'registro-empezar',
         tab: 'rutina',
-        selector: '.huella-btn',
-        titulo: 'Registra cada práctica',
-        texto: 'Cuando practiquéis un ejercicio, toca su huella. Un toque equivale a una práctica de ese ejercicio, no a cada repetición. Verás un cartel que te confirma que ha quedado guardado y se encenderá uno de los puntitos de debajo, que son tu objetivo de la semana para ese ejercicio.',
-        posicion: 'auto',
-    },
-    {
-        id: 'registro-pausa',
-        tab: 'rutina',
-        selector: '.huella-btn',
-        titulo: 'Con calma',
-        texto: 'Después de cada toque la huella se rellena durante unos segundos y no se puede volver a tocar. Así registramos lo que de verdad habéis practicado y tu adiestrador ve el trabajo real.',
+        selector: '#eg-entrada',
+        titulo: 'Marca lo que entrenáis',
+        texto: 'Toca Empezar y ve marcando cada ejercicio cuando lo hayáis hecho. Si ya habéis entrenado, elige «Ya hemos entrenado» y márcalos todos de una vez. Los puntitos de cada ejercicio son vuestro objetivo de la semana.',
         posicion: 'auto',
     },
     {
@@ -97,7 +89,7 @@ window.PDLI_TUTORIAL_PASOS = [
         tab: 'rutina',
         selector: '[data-cat="tarea"]',
         titulo: 'Tareas y herramientas',
-        texto: 'En Tareas hay de tres clases: listas que escribes tú, cosas que preparas en casa y se marcan con un ✓, y prácticas que se registran con la huella. En Herramientas solo tienes que decirnos si ya la tienes, y puedes mandarnos una foto para confirmar que es la correcta.',
+        texto: 'En Tareas hay de tres clases: listas que escribes tú, cosas que preparas en casa y se marcan con un ✓, y otras que se usan cuando tu perro lo necesita. En Herramientas solo tienes que decirnos si ya la tienes, y puedes mandarnos una foto para confirmar que es la correcta.',
         posicion: 'auto',
     },
     {

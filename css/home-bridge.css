@@ -222,17 +222,11 @@
 .jaime-speak:active{ transform:scale(.9); }
 .jaime-speak--playing{ background:#E8B62D; animation:jaime-speak-pulse 1s infinite; }
 @keyframes jaime-speak-pulse{ 0%,100%{transform:scale(1)} 50%{transform:scale(1.12)} }
-/* En el chat: el altavoz va dentro de la burbuja de Jaime, abajo a la derecha */
-.jaime-chat__fila--jaime .jaime-chat__burb{ position:relative; padding-bottom:16px; }
-.jaime-chat__fila--jaime .jaime-chat__burb .jaime-speak{
-    position:absolute; right:-10px; bottom:-10px; width:28px; height:28px;
-    border:2px solid var(--c-surface, #211E16);
-}
-/* En la burbuja de aviso: el altavoz va en una franja superior, a la izquierda
-   del botón cerrar. Cuando está visible, el texto baja una fila para no quedar
-   tapado (si no hay voz disponible el botón queda hidden y no sobra hueco). */
-.jaime-burbuja__speak{ position:absolute; top:9px; right:40px; }
-.jaime-burbuja__speak:not([hidden]) ~ .jaime-burbuja__texto{ margin-top:24px; }
+/* El altavoz va SIEMPRE en su propia línea, nunca flotando sobre el texto
+   (Charly, 27/12: tapaba parte del cartel). En el chat, debajo del mensaje; en
+   la burbuja de aviso, en una franja arriba, a la izquierda del botón cerrar. */
+.jaime-chat__fila--jaime .jaime-chat__burb .jaime-speak{ display:grid; margin:6px 0 0 auto; }
+.jaime-burbuja__speak{ align-self:flex-end; margin:-4px 28px 0 0; }
 @media (prefers-reduced-motion: reduce){ .jaime-speak--playing{ animation:none; } }
 
 /* ════════════════════════════════════════════════════════════
