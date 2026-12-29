@@ -16,8 +16,7 @@ import {
     estadoChipFrecuencia,
     COLOR_CHIP_FRECUENCIA,
     textoChipFrecuencia,
-    warningMinSupeaTope,
-} from '../js/frecuencia.js?v=1';
+    warningMinSupeaTope, esEntreno, pasosSuperados, calcularCumplimiento } from '../js/frecuencia.js?v=2';
 
 const SCREENS = {
     loading: document.getElementById('screen-loading'),
@@ -253,7 +252,7 @@ async function cargarResumenInicio(perro) {
         // 2. Rutina activa y conductas en seguimiento.
         const [asigRes, segRes] = await Promise.all([
             supabase.from('ejercicios_asignados')
-                .select('id, min_semanal, asignado_en, ejercicios (categoria)')
+                .select('id, min_semanal, asignado_en, progresa_de, ejercicios (categoria)')
                 .eq('perro_id', perro.id)
                 .eq('activo', true),
             supabase.from('seguimientos_conducta')
@@ -275,7 +274,7 @@ async function cargarResumenInicio(perro) {
         const [regsRes, condRes] = await Promise.all([
             conObjetivo.length
                 ? supabase.from('registros_ejercicio')
-                    .select('ejercicio_asignado_id')
+                    .select('ejercicio_asignado_id, registrado_en, datos_registro')
                     .in('ejercicio_asignado_id', conObjetivo.map((a) => a.id))
                     .gte('registrado_en', new Date(desdeMs).toISOString())
                 : Promise.resolve({ data: [] }),
@@ -289,18 +288,11 @@ async function cargarResumenInicio(perro) {
 
         // Objetivo del tramo, ejercicio a ejercicio: si uno se asignó hace
         // tres días no se le puede pedir el tramo entero.
-        let pedido = 0;
-        conObjetivo.forEach((a) => {
-            const inicio = a.asignado_en ? new Date(a.asignado_en).getTime() : NaN;
-            const ventana = Number.isFinite(inicio)
-                ? Math.max(0, Math.min(dias, (ahora - inicio) / 86400000))
-                : dias;
-            pedido += Math.max(1, Math.round((a.min_semanal * ventana) / 7));
-        });
-        const hecho = (regsRes.data || []).length;
-
-        const ejercicios = asignados
-            .filter((a) => (a.ejercicios?.categoria || 'ejercicio') === 'ejercicio').length;
+        // Mismo cálculo que ve el cliente en su app (js/frecuencia.js).
+        const esEj = (a) => (a.ejercicios?.categoria || 'ejercicio') === 'ejercicio';
+        const { hecho, pedido, pct } = calcularCumplimiento(asignados, regsRes.data || [], desdeMs, ahora, esEj);
+        const superados = pasosSuperados(asignados);
+        const ejercicios = asignados.filter((a) => esEj(a) && !superados.has(a.id)).length;
 
         const cond = { verde: 0, amarillo: 0, rojo: 0, total: 0 };
         (condRes.data || []).forEach((r) => {
@@ -310,7 +302,6 @@ async function cargarResumenInicio(perro) {
         });
 
         // ── pintar ──
-        const pct = pedido > 0 ? Math.min(100, Math.round((hecho * 100) / pedido)) : null;
         const nivel = pct == null ? '' : (pct >= 100 ? 'ok' : (pct < 50 ? 'flojo' : 'medio'));
 
         const items = [];
@@ -3117,7 +3108,10 @@ function renderHistoricoDia(practica) {
     const fecha = fmtFechaDia(practica.iniciada_en);
     const horaIni = fmtHora(practica.iniciada_en);
     const count = registros.length;
-    const countLabel = count === 1 ? '1 ejercicio' : `${count} ejercicios`;
+    const nUsos = registros.filter((r) => !esEntreno(r)).length;
+    const nEnt = count - nUsos;
+    const countLabel = [nEnt || !nUsos ? `${nEnt} ${nEnt === 1 ? 'entreno' : 'entrenos'}` : '',
+        nUsos ? `${nUsos} ${nUsos === 1 ? 'uso' : 'usos'}` : ''].filter(Boolean).join(' · ');
 
     const cerradaHtml = practica.cerrada_en
         ? `<p class="hist-dia__cerrada">Cerrada · ${escapeHTML(fmtHora(practica.cerrada_en))}</p>`
@@ -3170,7 +3164,7 @@ function renderHistoricoRegistro(reg) {
         <li class="hist-registro">
             <div class="hist-registro__cab">
                 <span class="hist-registro__hora">${escapeHTML(fmtHora(reg.registrado_en))}</span>
-                <span class="hist-registro__nombre">${escapeHTML(nombre)}</span>
+                <span class="hist-registro__nombre">${escapeHTML(nombre)}${esEntreno(reg) ? '' : ' · uso'}</span>
                 ${tqHtml}
             </div>
             ${datosHtml}
@@ -3253,7 +3247,9 @@ async function cargarProgresoAdmin() {
     contenido.setAttribute('hidden', '');
 
     try {
-        const [progResp, rachaResp] = await Promise.all([
+        const h = new Date();
+        const desde7 = new Date(h.getFullYear(), h.getMonth(), h.getDate() - 6).toISOString();
+        const [progResp, rachaResp, asigResp, regsResp] = await Promise.all([
             supabase.rpc('get_progreso_perro', {
                 p_perro_id: state.perroId,
                 p_inicio_semana: inicioSemanaLocalIsoAdmin(),
@@ -3263,13 +3259,29 @@ async function cargarProgresoAdmin() {
                 p_perro_id: state.perroId,
                 p_inicio_semana_actual: inicioSemanaLocalIsoAdmin(),
             }),
+            supabase.from('ejercicios_asignados')
+                .select('id, asignado_en, progresa_de')
+                .eq('perro_id', state.perroId).eq('activo', true),
+            supabase.from('registros_ejercicio')
+                .select('ejercicio_asignado_id, datos_registro, practicas_rutina!inner(perro_id)')
+                .eq('practicas_rutina.perro_id', state.perroId)
+                .gte('registrado_en', desde7),
         ]);
         if (progResp.error) throw progResp.error;
         if (rachaResp.error) throw rachaResp.error;
+        if (asigResp.error) throw asigResp.error;
+        if (regsResp.error) throw regsResp.error;
 
-        const filas = (progResp.data || []).filter(
-            (r) => r.min_semanal != null || r.max_diario != null,
-        );
+        // Igual que la app del cliente: últimos siete días de calendario, sin
+        // los usos y sin los pasos que ya tienen uno siguiente.
+        const superados = pasosSuperados(asigResp.data);
+        const en7 = new Map();
+        (regsResp.data || []).filter(esEntreno).forEach((r) =>
+            en7.set(r.ejercicio_asignado_id, (en7.get(r.ejercicio_asignado_id) || 0) + 1));
+
+        const filas = (progResp.data || [])
+            .filter((r) => !superados.has(r.ejercicio_asignado_id) && (r.min_semanal != null || r.max_diario != null))
+            .map((r) => ({ ...r, count_7d: en7.get(r.ejercicio_asignado_id) || 0 }));
 
         if (filas.length === 0) {
             loading.setAttribute('hidden', '');
