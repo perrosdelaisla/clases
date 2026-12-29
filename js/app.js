@@ -1198,6 +1198,7 @@ function cerrarMenuAvatar() {
 function ejecutarItemAvatar(id) {
     if (id === 'familia-btn') abrirModalFamilia();
     else if (id === 'logout-btn') cerrarSesion();
+    else if (id === 'privacidad-btn') { cerrarMenuAvatar(); window.PdliPrivacidad?.abre(); }
     // Tema y "editar mis datos" ahora viven dentro del menú del avatar
     // (hero despejado). Se manejan acá para no duplicar con bindings directos.
     else if (id === 'theme-toggle') {
@@ -1555,7 +1556,7 @@ function formatearFechaLocal(d) {
 }
 
 // ───────────────────────────────────────────────────────────
-// Asistente Jaime (Fase 1, sin IA). Botón flotante + burbuja con UN aviso
+// Asistente India (Fase 1, sin IA). Botón flotante + burbuja con UN aviso
 // calculado por la RPC get_avisos_jaime. El botón vive siempre en la app;
 // la burbuja se abre sola con el aviso (salvo 'al_dia' o descartado hoy) y se
 // puede abrir/cerrar tocando el botón. Aditivo: si no hay aviso, error o no
@@ -1605,12 +1606,12 @@ function primerNombreTutor() {
 }
 
 // Burbuja de bienvenida (primera vez). Auto-abierta, con prioridad sobre el
-// aviso normal. Botones: "Hablar con Jaime" (existente) y "Ver el tutorial".
+// aviso normal. Botones: "Hablar con India" (existente) y "Ver el tutorial".
 function mostrarBienvenidaJaime(perro) {
     const nom = primerNombreTutor();
     const nombrePerro = perro?.nombre || 'tu perro';
     const saludo = nom ? `¡Hola, ${nom}!` : '¡Hola!';
-    const texto = `${saludo} Soy Jaime, el asistente de Perros de la Isla. Estoy aquí para ayudarte con la app y con la rutina de ${nombrePerro}: pregúntame lo que necesites, como registrar una clase o ver el progreso. ¿Te enseño cómo funciona la app?`;
+    const texto = `${saludo} Soy India, la asistente de Perros de la Isla. Estoy aquí para ayudarte con la app y con la rutina de ${nombrePerro}: pregúntame lo que necesites, como registrar una clase o ver el progreso. ¿Te enseño cómo funciona la app?`;
     // En bienvenida no usamos el CTA normal; mostramos chat + "Ver el tutorial".
     _jaimeAvisoActual = { texto, ctaLabel: '', ctaAccion: null };
     document.getElementById('jaime-burbuja__tutorial')?.removeAttribute('hidden');
@@ -1627,6 +1628,8 @@ function pintarBurbujaJaime() {
     const a = _jaimeAvisoActual;
     const texto = a ? a.texto : 'Por hoy no hay novedades. ¡Seguimos!';
     if (textoEl) textoEl.textContent = texto;
+    const chatEl = document.getElementById('jaime-burbuja__chat');
+    if (chatEl) chatEl.style.display = a?.unBoton ? 'none' : '';
     // Botón de escuchar la burbuja (si el navegador soporta TTS).
     const speakEl = document.getElementById('jaime-burbuja__speak');
     if (speakEl) {
@@ -1679,7 +1682,7 @@ function cerrarBurbujaJaime() {
     document.getElementById('jaime-burbuja')?.setAttribute('hidden', '');
 }
 
-// Deep-link desde un aviso de Jaime: lleva a Rutina, activa el subtab de la
+// Deep-link desde un aviso de India: lleva a Rutina, activa el subtab de la
 // categoría y abre la card puntual del item (por su ejercicio_asignado_id).
 // Si no se encuentra la card, se queda en Rutina (comportamiento neutro).
 function irAItemRutina(asignadoId, categoria) {
@@ -1714,7 +1717,7 @@ function irAItemRutina(asignadoId, categoria) {
     }));
 }
 
-// ─────────────────── FAB de Jaime: arrastrable + persistencia ───────────────────
+// ─────────────────── FAB de India: arrastrable + persistencia ───────────────────
 // Calca el patrón probado del admin (admin/jaime.js): TAP corto (<250ms, sin
 // desplazarse) → togglea la burbuja como siempre; mantener ~250ms o mover >8px
 // → arrastre (el FAB sigue al dedo por transform, sin reflow). Al soltar, snap
@@ -1765,8 +1768,8 @@ function jfabSafeAreas() {
 // invadir safe-areas ni la barra de tabs inferior del cliente (.bottom-nav).
 function jfabBounds() {
     const fab = _jfabGet();
-    const w = (fab && fab.offsetWidth) || 64;
-    const h = (fab && fab.offsetHeight) || 64;
+    const w = (fab && fab.offsetWidth) || 92;
+    const h = (fab && fab.offsetHeight) || 80;
     const vw = window.innerWidth, vh = window.innerHeight;
     const sa = jfabSafeAreas();
     let bottomReserve = 0;
@@ -1959,6 +1962,8 @@ function setupJaimeFabArrastrable() {
         clearTimeout(resizeTimer);
         resizeTimer = setTimeout(jfabReclamp, 120);
     });
+    // El FAB se coloca antes de que la pantalla sea visible: al aparecer se ajusta.
+    if (window.ResizeObserver) new ResizeObserver(() => { if (fab.offsetWidth && !_jfabArrastrando) { jfabReclamp(); anclarBurbujaAlFab(); } }).observe(fab);
 }
 
 // Re-clamp en resize/rotación. Si el FAB nunca se movió, no tocamos nada (su
@@ -1979,7 +1984,7 @@ function jfabReclamp() {
 
 // ─────────────── Permiso de grabación de la clase (RGPD) ───────────────
 // El admin (Charly) lo pide desde la ficha del cliente (grabacion_estado =
-// 'solicitado'). Jaime se lo muestra al TITULAR con un aviso cuyo CTA abre el
+// 'solicitado'). India se lo muestra al TITULAR con un aviso cuyo CTA abre el
 // diálogo. El estado real lo fija el propio cliente vía RPC segura.
 function mostrarAvisoGrabacion() {
     _jaimeAvisoActual = {
@@ -2041,7 +2046,7 @@ function bindGrabacionCliente() {
 //   vencido      · se pasó y le quedaban clases
 //
 // Las dos primeras se enseñan UNA vez (marca por dispositivo): son
-// informativas y taparían el resto de avisos de Jaime si salieran a diario.
+// informativas y taparían el resto de avisos de India si salieran a diario.
 // Las dos últimas salen siempre, hasta que se resuelvan.
 // ───────────────────────────────────────────────────────────
 
@@ -2102,7 +2107,7 @@ function construirAvisoPack(pack) {
 
 
 // Presentación de una escalera nueva. NO es automática: solo cuando Charly
-// marca "que Jaime se lo cuente" al montarla, que es para cuando la asigna
+// marca "que India se lo cuente" al montarla, que es para cuando la asigna
 // fuera de clase. Lo normal es que la explique él en la sesión (03/09/2026).
 const JAIME_ESCALERA_KEY = 'pdli_escalera_presentada_';
 function escaleraPresentada(id) {
@@ -2132,37 +2137,6 @@ function presentarEscaleraSiToca(perro) {
     if (esc) mostrarNovedadEscalera(esc, perro);
 }
 
-/* ───────── Aniversario de la llegada a casa (17/09/2026) ─────────
-   Charly: la fecha de adopcion no es solo un dato para el admin. El dia que se
-   cumplen años de su llegada, Jaime lo felicita. Una vez por perro y por año;
-   la marca vive en el movil del tutor, no en la base. */
-function aniversarioVisto(perroId, anio) {
-    try { return localStorage.getItem(`pdli_aniv_${perroId}_${anio}`) === '1'; }
-    catch (_e) { return false; }
-}
-function marcarAniversarioVisto(perroId, anio) {
-    try { localStorage.setItem(`pdli_aniv_${perroId}_${anio}`, '1'); } catch (_e) { /* modo privado */ }
-}
-
-function mostrarAniversarioSiToca(perro) {
-    const anios = aniversarioAdopcionHoy(perro);
-    if (!anios) return false;
-    const anioActual = new Date().getFullYear();
-    if (aniversarioVisto(perro.id, anioActual)) return false;
-
-    const nombre = perro.nombre || 'tu perro';
-    const cuanto = anios === 1 ? 'un año' : `${anios} años`;
-    _jaimeAvisoActual = {
-        texto: `Hoy hace ${cuanto} que ${nombre} llegó a casa. Felicidades a los dos: `
-             + 'todo lo que habéis construido desde entonces empezó ese día.',
-        ctaLabel: '',
-        ctaAccion: null,
-    };
-    marcarAniversarioVisto(perro.id, anioActual);
-    abrirBurbujaJaime();
-    return true;
-}
-
 function mostrarNovedadEscalera(esc, perro) {
     const nom = primerNombreTutor();
     const hola = nom ? `¡Hola, ${nom}!` : '¡Hola!';
@@ -2172,7 +2146,7 @@ function mostrarNovedadEscalera(esc, perro) {
     const cuantas = (min != null && max != null) ? `de ${min} a ${max} veces al día`
                   : (min != null ? `${min} o más veces al día` : 'unas cuantas veces al día');
     _jaimeAvisoActual = {
-        texto: `${hola} Charly ha añadido algo nuevo a la rutina de ${nombrePerro}: una escalera para ${conducta}. `
+        texto: `${hola} Carlos ha añadido algo nuevo a la rutina de ${nombrePerro}: una escalera para ${conducta}. `
              + `La idea es partirlo en ${esc.total} pasos pequeños y subirlos de uno en uno. `
              + `Verás solo el paso en el que estáis: lo practicáis ${cuantas} y, cuando ${nombrePerro} lo lleve tranquilo, tocáis «Paso superado». `
              + `Si un día cuesta, se vuelve un paso y no pasa nada: retroceder es parte del método. Sin prisa, que lo importante es que cada paso quede bien asentado.`,
@@ -2200,7 +2174,7 @@ function mostrarNovedadEscalera(esc, perro) {
 // ejercicio, el último el día anterior.
 //
 // Un aviso que le reclama entreno al tutor solo se sostiene si sigue en
-// clases y si de verdad va atrasada. Si falla una, Jaime no dice nada: no hay
+// clases y si de verdad va atrasada. Si falla una, India no dice nada: no hay
 // ningún mensaje que valga más que la relación con el cliente.
 // ──────────────────────────────────────────────────────────
 
@@ -2301,7 +2275,7 @@ async function cargarAvisoJaime() {
 
     const perro = state.perros.find((p) => p.id === state.perroSeleccionadoId);
 
-    // Bienvenida de Jaime (primera vez): prioridad sobre el aviso normal.
+    // Bienvenida de India (primera vez): prioridad sobre el aviso normal.
     if (perro && state.usuarioCliente && !jaimeBienvenidaVista()) {
         mostrarBienvenidaJaime(perro);
         return;
@@ -2316,6 +2290,9 @@ async function cargarAvisoJaime() {
         return;
     }
 
+    // Cumpleaños o aniversario de llegada (js/cumple.js): es de hoy, va primero.
+    if (perro && window.PdliCumple?.aviso()) return;
+
     // Novedad del registro con la huella: una sola vez, solo a quien ya venía
     // usando la app con la versión anterior.
     if (state.usuarioCliente && !novedadRegistroVista()) {
@@ -2323,7 +2300,7 @@ async function cargarAvisoJaime() {
         return;
     }
 
-    // Escalera nueva: Charly la monta en el admin y Jaime se la presenta al
+    // Escalera nueva: Charly la monta en el admin y India se la presenta al
     // tutor la primera vez que abre la app.
     const escNueva = escaleraSinPresentar();
     if (escNueva && perro) {
@@ -2331,9 +2308,7 @@ async function cargarAvisoJaime() {
         return;
     }
 
-    // Aniversario de su llegada a casa. Una vez al año, el dia que toca, y
-    // solo si el tutor nos dio la fecha de adopcion (17/09/2026).
-    if (perro && mostrarAniversarioSiToca(perro)) return;
+    if (perro && window.PdliCumple?.ficha()) return;
 
     if (!perro) { _jaimeAvisoActual = null; cerrarBurbujaJaime(); return; }
 
@@ -2561,8 +2536,8 @@ async function cargarAvisoJaime() {
                     }, 300);
                 };
             } else if (data.cta_accion === 'chat') {
-                // Comunicado que invita a hablar con Jaime: el botón abre su chat.
-                ctaLabel = data.cta_label || 'Preguntarle a Jaime';
+                // Comunicado que invita a hablar con India: el botón abre su chat.
+                ctaLabel = data.cta_label || 'Preguntarle a India';
                 ctaAccion = () => { cerrarBurbujaJaime(); abrirChatJaime(); };
             } else if (data.cta_url) {
                 ctaLabel = data.cta_label || 'Ver más';
@@ -2658,17 +2633,17 @@ async function cargarAvisoJaime() {
 }
 
 // ───────────────────────────────────────────────────────────
-// Jaime Fase 2 — chat conversacional con IA (edge function asistente-cliente).
+// India Fase 2 — chat conversacional con IA (edge function asistente-cliente).
 // Historial en memoria de sesión (no se persiste). Aditivo sobre la Fase 1.
 // ───────────────────────────────────────────────────────────
 let _jaimeChatHist = [];   // [{ role:'user'|'assistant', content:string }]
 const JAIME_CHAT_ERROR = 'Uy, ahora mismo no puedo responder. Prueba de nuevo en un momento, o escríbele a tu adiestrador desde Mensajes.';
 
-// Estados de la carita de Jaime (solo front: swap del src de la imagen).
+// Estados de la carita de India (solo front: swap del src de la imagen).
 const JAIME_CARAS = {
-    normal: 'img/jaime.png',
-    durmiendo: 'img/jaime-durmiendo.png',
-    pensando: 'img/jaime-pensando.png',
+    normal: 'img/india-cara.webp',
+    durmiendo: 'img/india-cara-duerme.webp',
+    pensando: 'img/india-cara.webp',
 };
 let _jaimeEstado = 'normal';
 let _jaimeInactivTimer = null;
@@ -2692,6 +2667,7 @@ function _jaimeProtegerImg(img) {
 function setJaimeCara(estado) {
     if (!JAIME_CARAS[estado]) estado = 'normal';
     _jaimeEstado = estado;
+    window.PdliIndia?.estado(estado);
     const src = JAIME_CARAS[estado];
     const fabImg = document.querySelector('#jaime-fab img');
     _jaimeProtegerImg(fabImg);
@@ -2702,7 +2678,7 @@ function setJaimeCara(estado) {
     if (chat && !chat.hasAttribute('hidden')) {
         const cabImg = chat.querySelector('.jaime-chat__cara');
         _jaimeProtegerImg(cabImg);
-        if (cabImg && cabImg.getAttribute('src') !== src) cabImg.setAttribute('src', src);
+        if (cabImg && cabImg.tagName === 'IMG' && cabImg.getAttribute('src') !== src) cabImg.setAttribute('src', src);
     }
 }
 
@@ -2852,8 +2828,9 @@ async function cargarHistorialJaime() {
             filas.reverse();
             filas.forEach((f) => {
                 const role = (f.rol === 'user') ? 'user' : 'assistant';
-                _jaimeChatHist.push({ role, content: f.contenido });
-                pintarMsgJaime(role, f.contenido);
+                const texto = role === 'assistant' ? conNombreDeIndia(f.contenido) : f.contenido;
+                _jaimeChatHist.push({ role, content: texto });
+                pintarMsgJaime(role, texto);
             });
         } else {
             // Sin historial guardado → saludo/aviso como hoy.
@@ -2876,7 +2853,7 @@ function cerrarChatJaime() {
 }
 
 // ───────────────────────────────────────────────────────────
-// Jaime habla (TTS). Voz masculina en español elegida por dispositivo
+// India habla (TTS). Voz masculina en español elegida por dispositivo
 // (Jorge/Pablo/Raúl/Google…), tono joven. Reusa la Web Speech API,
 // igual que el tutorial. Si el navegador no soporta TTS, no pasa nada.
 // ───────────────────────────────────────────────────────────
@@ -2894,6 +2871,9 @@ if ('speechSynthesis' in window) {
     _elegirVozJaime();
     window.speechSynthesis.addEventListener('voiceschanged', _elegirVozJaime);
 }
+// Los mensajes guardados de antes (y el asistente, hasta que se actualice en el
+// servidor) se presentan como Jaime: se muestra el nombre de ahora.
+function conNombreDeIndia(t) { return String(t || '').replace(/\b(soy|llamo) Jaime\b/gi, '$1 India'); }
 function hablarJaime(texto, btn) {
     if (!('speechSynthesis' in window) || !texto) return;
     try {
@@ -2921,7 +2901,7 @@ function botonSpeakJaime(texto) {
     const b = document.createElement('button');
     b.type = 'button';
     b.className = 'jaime-speak';
-    b.setAttribute('aria-label', 'Escuchar a Jaime');
+    b.setAttribute('aria-label', 'Escuchar a India');
     b.innerHTML = _JAIME_SPEAK_SVG;
     b.addEventListener('click', (e) => { e.stopPropagation(); hablarJaime(texto, b); });
     return b;
@@ -2936,14 +2916,14 @@ function pintarMsgJaime(role, texto) {
     if (esJaime) {
         const cara = document.createElement('img');
         cara.className = 'jaime-chat__msgcara';
-        cara.src = 'img/jaime.png';
-        cara.alt = 'Jaime';
+        cara.src = 'img/india-cara.webp';
+        cara.alt = 'India';
         fila.appendChild(cara);
     }
     const burb = document.createElement('div');
     burb.className = 'jaime-chat__burb';
     burb.textContent = texto;   // textContent: sin inyección de HTML
-    // Botón de escuchar en los mensajes de Jaime.
+    // Botón de escuchar en los mensajes de India.
     if (esJaime) {
         const sp = botonSpeakJaime(texto);
         if (sp) burb.appendChild(sp);
@@ -2959,7 +2939,7 @@ function mostrarEscribiendoJaime() {
     const fila = document.createElement('div');
     fila.id = 'jaime-chat__typing';
     fila.className = 'jaime-chat__fila jaime-chat__fila--jaime';
-    fila.innerHTML = '<img class="jaime-chat__msgcara" src="img/jaime.png" alt="Jaime">'
+    fila.innerHTML = '<img class="jaime-chat__msgcara" src="img/india-cara.webp" alt="India">'
         + '<div class="jaime-chat__burb jaime-chat__burb--typing"><span></span><span></span><span></span></div>';
     cont.appendChild(fila);
     cont.scrollTop = cont.scrollHeight;
@@ -2997,11 +2977,12 @@ async function enviarChatJaime() {
         });
         if (error) throw error;
         if (data && data.ok && data.reply) {
-            _jaimeChatHist.push({ role: 'assistant', content: data.reply });
-            pintarMsgJaime('assistant', data.reply);
-            // Jaime lee su respuesta en voz alta (hay gesto previo del usuario,
+            const respuesta = conNombreDeIndia(data.reply);
+            _jaimeChatHist.push({ role: 'assistant', content: respuesta });
+            pintarMsgJaime('assistant', respuesta);
+            // India lee su respuesta en voz alta (hay gesto previo del usuario,
             // así que el autoplay está permitido). Si no soporta TTS, no hace nada.
-            hablarJaime(data.reply);
+            hablarJaime(respuesta);
         } else {
             // Error de la función: mensaje neutro (NO se agrega al historial).
             pintarMsgJaime('assistant', JAIME_CHAT_ERROR);
@@ -3225,6 +3206,7 @@ function showTab(name) {
     const prev = state.currentTab;
     state.currentTab = name;
     recordarTab(name);
+    if (name !== 'mensajes') { const v = document.getElementById('msj-volver'), ta = document.getElementById('mensaje-textarea'); if (v && !v.hidden) { v.hidden = true; if (ta && ta.value === v.dataset.t) { ta.value = ''; ta.style.height = 'auto'; validarComposerMensaje(); } } }
 
     // Si el usuario sale de Reservar sin completar una modificación,
     // descartamos el estado de modificación.
@@ -4465,7 +4447,7 @@ async function renderRutinaPerroSeleccionado() {
 
     const perro = state.perros.find((p) => p.id === state.perroSeleccionadoId);
 
-    // Aviso del día de Jaime: independiente de la rutina y no bloquea el
+    // Aviso del día de India: independiente de la rutina y no bloquea el
     // render. Se ocupa solo de mostrarse/ocultarse (incl. cuando no hay perro).
     cargarAvisoJaime();
 
@@ -4530,6 +4512,7 @@ async function renderRutinaPerroSeleccionado() {
     const pack = calcularEstadoPack(state.cliente, state.citas);
     if (pack.pack_actual != null) {
         saldoPack.textContent = pack.pack_actual;
+        window.PdliPack?.pinta(pack);
         const _kR = document.getElementById('perro-saldo-realizadas');
         const _kV = document.getElementById('perro-saldo-reservar');
         if (_kR) _kR.textContent = pack.realizadas_del_pack ?? 0;
@@ -4667,6 +4650,7 @@ async function renderRutinaPerroSeleccionado() {
 
         renderTiraUso();
         renderAnilloSemana();
+        window.PdliEntreno?.tarjeta();
         // Si el usuario está mirando "Mi progreso", refrescar también su vista.
         if (state.rutinaModo === 'progreso') {
             renderAnilloProgreso();
@@ -4717,6 +4701,22 @@ function _grupoColor(idx, esSinGrupo) {
 // con la llave. Orden de grupos: protocolo principal, complementarios (en su
 // orden), cualquier slug suelto, y "Sin grupo" al final. Devuelve null si NINGÚN
 // ejercicio tiene grupo (para que el caller haga la lista plana de siempre).
+// Pestaña de la carpeta: el protocolo del ejercicio. Sin protocolo asignado,
+// dice de qué tipo es (así ninguna carpeta queda sin nombre).
+const _TAB_CATEGORIA = { ejercicio: 'General', cambio_rutina: 'Cambio de rutina', tarea: 'Tarea', herramienta: 'Herramienta' };
+function _ordenProtocolos() {
+    const perro = state.perros.find((p) => p.id === state.perroSeleccionadoId);
+    const orden = [];
+    [perro?.protocolo_principal, ...(perro?.protocolos_complementarios || []), ...(state.rutinaFilas || []).map((f) => f.grupo_protocolo)]
+        .forEach((s) => { if (s && !orden.includes(s)) orden.push(s); });
+    return orden;
+}
+const _TAB_COLORES = ['#D91B1D', '#1F4FA8', '#6B7A3A', '#8E6BA8', '#A8552E'];
+function pestanaDe(fila) {
+    const g = fila.grupo_protocolo;
+    if (g) return { nombre: PROTOCOLOS_LABEL[g] || g, color: _TAB_COLORES[_ordenProtocolos().indexOf(g) % _TAB_COLORES.length] };
+    return { nombre: _TAB_CATEGORIA[fila.ejercicios?.categoria] || 'General', color: '#6F6A60' };
+}
 function renderGruposEjercicios(cadenas) {
     const conGrupo = cadenas.some((c) => c.vigente.grupo_protocolo);
     if (!conGrupo) return null;
@@ -5048,7 +5048,9 @@ function rutinaCardHTML(row, { tag, superado }) {
     const sinObjetivo = (superado || esHerramienta || esLista || esMontaje || !seEntrena);
     const chip = (sinObjetivo || esTarea || conHuella) ? '' : renderChipProgreso(row.id);
     const objetivo = sinObjetivo ? '' : renderObjetivoBajoNombre(row.id);
-    const huella = conHuella ? huellaBtnHTML(row.id, categoria) : '';
+    const enEmpezar = conHuella && categoria !== 'cambio_rutina';
+    const huella = conHuella && !enEmpezar ? huellaBtnHTML(row.id, categoria) : '';
+    const hoyHecho = conHuella ? hechoHoyHTML(prog) : '';
     const dots = conHuella ? renderDotsSemana(row.id) : '';
     const check = (!superado && (esLista || esMontaje)) ? checkHechoHTML(row.id, hecho, esLista) : '';
     const tengo = (!superado && esHerramienta) ? tengoBotonesHTML(row.id, prog?.estado_cliente) : '';
@@ -5062,6 +5064,7 @@ function rutinaCardHTML(row, { tag, superado }) {
                 <div class="rutina-card__nombre-wrap">
                     <h3 class="rutina-card__nombre">${nombre}</h3>
                     ${objetivo}
+                    ${hoyHecho}
                 </div>
                 ${chevron}${huella}${check}
             </div>
@@ -5358,7 +5361,7 @@ async function registrarUso(asignadoId, btn) {
         setTimeout(() => {
             if (btn) { btn.classList.remove('uso--ok'); btn.textContent = textoOriginal; }
             _usoEnCurso.delete(asignadoId);
-        }, 1800);
+        }, _HUELLA_PAUSA_MS);
     }
 }
 
@@ -5499,6 +5502,11 @@ function _ejercicioCumplido(row) {
               && Number(row.count_semana ?? 0) >= row.min_semanal);
 }
 
+// "Hecho hoy" (y cuántas veces, si es más de una). Charly, 26/12.
+function hechoHoyHTML(prog) {
+    const n = Number(prog?.count_dia) || 0;
+    return `<span class="hoy-ok"${n ? '' : ' hidden'}><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg><b>Hecho hoy${n > 1 ? ` · ${n} veces` : ''}</b></span>`;
+}
 function huellaBtnHTML(asignadoId, categoria) {
     const done = _ejercicioCumplido(_progresoCache.get(asignadoId));
     const cat = categoria || 'ejercicio';
@@ -5540,6 +5548,7 @@ function actualizarCardProgreso(asignadoId) {
     const nuevo = renderDotsSemana(asignadoId);
     if (dotsEl && nuevo) dotsEl.outerHTML = nuevo;
     else if (!dotsEl && nuevo) card.insertAdjacentHTML('beforeend', nuevo);
+    { const ok = card.querySelector('.hoy-ok'); if (ok) ok.outerHTML = hechoHoyHTML(_progresoCache.get(asignadoId)); }
     const btn = card.querySelector('.huella-btn');
     if (btn) btn.classList.toggle('huella-btn--done', _ejercicioCumplido(_progresoCache.get(asignadoId)));
 }
@@ -7778,6 +7787,7 @@ function renderCitaHistorial(cita) {
     const bloqueResumen = resumen
         ? `<div class="cita-resumen">
                <p class="cita-resumen__titulo">Resumen de la clase</p>
+               <button type="button" class="cita-oir" data-oir-resumen>${_JAIME_SPEAK_SVG}<span>Escuchar</span></button>
                <p class="cita-resumen__texto">${escapeHTML(resumen)}</p>
                ${cita.resumen_creado_en
                    ? `<p class="cita-resumen__fecha">Publicado el ${escapeHTML(formatearFechaPublicacion(cita.resumen_creado_en))}</p>`
@@ -8239,7 +8249,7 @@ async function abrirModalFichaProtocolo() {
         if (error) throw error;
         if (!data) {
             tituloEl.textContent = (PROTOCOLOS_LABEL[perro.protocolo_principal] || 'Tu plan de trabajo');
-            pintarParrafosFicha('modal-ficha-trabajo', 'Pronto vas a encontrar acá más información sobre este trabajo.');
+            pintarParrafosFicha('modal-ficha-trabajo', 'Pronto encontrarás aquí más información sobre este trabajo.');
             return;
         }
         tituloEl.textContent = data.titulo || 'Tu plan de trabajo';
@@ -8250,7 +8260,7 @@ async function abrirModalFichaProtocolo() {
     } catch (e) {
         console.error('[ficha protocolo]', e);
         tituloEl.textContent = (PROTOCOLOS_LABEL[perro.protocolo_principal] || 'Tu plan de trabajo');
-        pintarParrafosFicha('modal-ficha-trabajo', 'No se pudo cargar la información ahora. Probá de nuevo en un rato.');
+        pintarParrafosFicha('modal-ficha-trabajo', 'No se pudo cargar la información ahora. Prueba de nuevo dentro de un rato.');
     }
 }
 
@@ -10055,16 +10065,12 @@ async function renderFeedMensajes() {
         <div class="feed-entries">
             ${items.map((m) => {
                 const esAdmin = !!m.autor_admin;
-                const etiqueta = esAdmin
-                    ? '<span class="feed-entry__from">El adiestrador</span>'
-                    : (m.leido_por_admin ? '<span class="feed-entry__seen">Visto</span>' : '');
+                const visto = esAdmin ? '' : (m.leido_por_admin ? ' · Visto' : ' · Enviado');
                 return `
-                <div class="feed-entry${esAdmin ? ' feed-entry--admin' : ''}">
-                    <div class="feed-entry__head">
-                        <span class="feed-entry__time">${formatearHora(m.created_at)}</span>
-                        ${etiqueta}
-                    </div>
-                    <div class="feed-entry__body">${escapeHTML(m.contenido)}</div>
+                <div class="msj ${esAdmin ? 'msj--eq' : 'msj--yo'}">
+                    ${esAdmin ? '<b class="msj__de">El equipo</b>' : '<span class="visually-hidden">Tú: </span>'}
+                    <p>${escapeHTML(m.contenido)}</p>
+                    <small>${formatearHora(m.created_at)}${visto}</small>
                 </div>
                 `;
             }).join('')}
@@ -10127,8 +10133,9 @@ async function enviarMensaje() {
                 contenido,
             });
         if (error) throw error;
-        ta.value = '';
+        ta.value = ''; ta.style.height = 'auto'; ta.scrollTop = 0;
         if (status) { status.textContent = ''; }
+        { const v = document.getElementById('msj-volver'); if (v && !v.hidden) { v.textContent = 'Mensaje enviado. Volver a la rutina'; v.classList.add('ok'); } }
         await renderFeedMensajes();
         validarComposerMensaje();
     } catch (e) {
@@ -10154,10 +10161,11 @@ function bindComposerMensaje() {
         ta.addEventListener('input', () => {
             validarComposerMensaje();
             ta.style.height = 'auto';
-            ta.style.height = Math.min(ta.scrollHeight, 96) + 'px';
+            ta.style.height = Math.min(ta.scrollHeight, 150) + 'px';
         });
     }
     if (btn) btn.addEventListener('click', enviarMensaje);
+    document.getElementById('msj-volver')?.addEventListener('click', () => showTab('rutina'));
 }
 
 // Aviso "tranquilidad baja": banner no bloqueante que invita a escribirle al
@@ -11210,7 +11218,7 @@ async function guardarReporteEjercicio() {
     const datos_registro = { v: 2 };
 
     if (trq == null) {
-        showErr('Marcá cómo lo pasó tu perro.');
+        showErr('Marca cómo lo pasó tu perro.');
         return;
     }
 
@@ -11224,6 +11232,7 @@ async function guardarReporteEjercicio() {
     if (btn) btn.disabled = true;
     const asignadoId = _ejercicioModalActualId;
     const esEdicion = (_editandoRegistroId != null);
+    let sumado = false; // el reporte se añadió al entreno que ya estaba marcado hoy
 
     // Video del entreno (opcional). Solo en reporte NUEVO: al editar no se toca
     // el video. Se sube ANTES del insert para persistir el path; si la subida
@@ -11237,8 +11246,8 @@ async function guardarReporteEjercicio() {
             // No bloquear: el video es opcional. Aceptar = guardar sin video;
             // Cancelar = volver (el cliente puede reintentar el guardado).
             const guardarSinVideo = window.confirm(
-                'No pudimos subir el video. ¿Querés guardar el entreno sin el video? '
-                + '(Cancelá para volver e intentar de nuevo.)');
+                'No hemos podido subir el vídeo. ¿Quieres guardar el entreno sin el vídeo? '
+                + '(Cancela para volver e intentarlo de nuevo.)');
             if (!guardarSinVideo) { if (btn) btn.disabled = false; return; }
             videoPath = null;
         }
@@ -11268,10 +11277,27 @@ async function guardarReporteEjercicio() {
                 insertPayload.video_path = videoPath;
                 insertPayload.video_subido_en = new Date().toISOString();
             }
-            const { error } = await supabase
+            const hoy0 = new Date(); hoy0.setHours(0, 0, 0, 0);
+            const { data: deHoy, error: errHoy } = await supabase
                 .from('registros_ejercicio')
-                .insert(insertPayload);
-            if (error) throw error;
+                .select('id, nota, video_path, datos_registro')
+                .eq('ejercicio_asignado_id', asignadoId)
+                .gte('registrado_en', hoy0.toISOString())
+                .order('registrado_en', { ascending: false });
+            if (errHoy) throw errHoy;
+            const marcado = (deHoy || []).find((r) => r.datos_registro?.tipo !== 'uso' && !r.nota && !r.video_path);
+            if (marcado) {
+                const cambios = { tranquilidad: trq, nota };
+                if (videoPath) { cambios.video_path = videoPath; cambios.video_subido_en = new Date().toISOString(); }
+                const { error } = await supabase.from('registros_ejercicio').update(cambios).eq('id', marcado.id);
+                if (error) throw error;
+                sumado = true;
+            } else {
+                const { error } = await supabase
+                    .from('registros_ejercicio')
+                    .insert(insertPayload);
+                if (error) throw error;
+            }
         }
 
         // Comparación de estados para detectar el "pulso de logro": pasamos
@@ -11312,7 +11338,9 @@ async function guardarReporteEjercicio() {
             ?.textContent?.trim() || '';
 
         cerrarModal('modal-reporte-ejercicio');
-        if (superoTopeDiario) {
+        if (sumado) {
+            toast('Añadido a vuestro entreno de hoy');
+        } else if (superoTopeDiario) {
             // Cartel informativo, sin tono reprochador. 5s para que se lea.
             toast('Ya superaste el máximo diario de este ejercicio.', 'info', 5000);
         } else {
@@ -11372,7 +11400,7 @@ async function marcarTareaHecha() {
         }
     } catch (e) {
         console.error('[tarea-hecha] error:', e);
-        toast('No pudimos guardarlo. Probá de nuevo.', 'error');
+        toast('No hemos podido guardarlo. Prueba de nuevo.', 'error');
     } finally {
         if (btn) btn.disabled = false;
     }
@@ -12176,3 +12204,30 @@ function bindSeguimiento() {
         }
     });
 }
+
+// Puente para el entrenamiento guiado (js/entreno.js).
+window.PdliApp = {
+    state, progreso: _progresoCache, huella: HUELLA_SVG, pestana: pestanaDe, fmtSeg: fmtSegHumano, toast,
+    practicaHoy: obtenerOCrearPracticaHoy,
+    recarga: async () => { _podioCache.clear(); await cargarProgresoPerro(state.perroSeleccionadoId); },
+    escribeEquipo: (t) => {
+        const ta = document.getElementById('mensaje-textarea'), v = document.getElementById('msj-volver');
+        showTab('mensajes');
+        v.dataset.t = t; v.classList.remove('ok'); v.textContent = 'Volver a la rutina'; v.hidden = false;
+        if (!ta.value.trim()) ta.value = t; // si ya tenía algo escrito, no se pisa
+        ta.dispatchEvent(new Event('input')); ta.style.height = 'auto'; ta.style.height = Math.min(ta.scrollHeight, 170) + 'px'; ta.scrollTop = ta.scrollHeight; ta.focus({ preventScroll: true }); ta.setSelectionRange(ta.value.length, ta.value.length);
+    },
+    repinta: renderRutinaPerroSeleccionado, irA: showTab, chat: abrirChatJaime, estadoPack: () => calcularEstadoPack(state.cliente, state.citas), editarPerro: abrirModalEditarPerro, cierraAviso: cerrarBurbujaJaime, avisoIndia: (texto, ctaLabel, ctaAccion) => { _jaimeAvisoActual = { texto, ctaLabel, ctaAccion, unBoton: true }; abrirBurbujaJaime(); },
+};
+
+document.addEventListener('click', (e) => {
+    const b = e.target.closest('[data-oir-resumen]'); if (!b) return; const on = b.classList.contains('on'), s = window.speechSynthesis;
+    document.querySelectorAll('.cita-oir.on').forEach((x) => { x.classList.remove('on'); x.lastChild.textContent = 'Escuchar'; }); s?.cancel(); if (on) return;
+    if (!s) return toast('Este dispositivo no puede leer en voz alta', 'error');
+    const u = new SpeechSynthesisUtterance(b.parentElement.querySelector('.cita-resumen__texto').textContent); u.lang = 'es-ES'; if (_jaimeVoz) u.voice = _jaimeVoz;
+    u.onend = u.onerror = () => { b.classList.remove('on'); b.lastChild.textContent = 'Escuchar'; }; b.classList.add('on'); b.lastChild.textContent = 'Parar'; s.speak(u);
+});
+
+document.getElementById('sub-i')?.addEventListener('click', (e) => { const x = document.getElementById('sub-info'); x.hidden = !x.hidden; e.currentTarget.setAttribute('aria-expanded', !x.hidden); });
+// Al elegir una pestaña, la explicación se recoge para que se vea la lista.
+document.querySelector('.rutina-subtabs')?.addEventListener('click', (e) => { if (e.target.closest('.rutina-subtab')) { document.getElementById('sub-info').hidden = true; document.getElementById('sub-i').setAttribute('aria-expanded', 'false'); } });
