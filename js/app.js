@@ -1562,15 +1562,83 @@ function formatearFechaLocal(d) {
 }
 
 // ───────────────────────────────────────────────────────────
-// Asistente India (Fase 1, sin IA). Botón flotante + burbuja con UN aviso
-// calculado por la RPC get_avisos_jaime. El botón vive siempre en la app;
-// la burbuja se abre sola con el aviso (salvo 'al_dia' o descartado hoy) y se
-// puede abrir/cerrar tocando el botón. Aditivo: si no hay aviso, error o no
-// hay perro, la burbuja no se abre sola.
+// Asistente India (Fase 1, sin IA). Botón flotante + burbuja con UN aviso.
+// India está callada (Charly, 29/12/2026: «está todo el tiempo con algún
+// mensaje»): si tiene algo que decir se le pone una marca en la cara, y la
+// burbuja se abre solo al tocarla. La única que se abre sola es la bienvenida,
+// una vez en la vida.
 // ───────────────────────────────────────────────────────────
-const JAIME_AVISO_OCULTO_KEY = 'jaime_aviso_oculto';
 const JAIME_BIENVENIDA_KEY = 'jaime_bienvenida_vista';
 let _jaimeAvisoActual = null;   // { texto, ctaLabel, ctaAccion } o null
+
+// ── La marca en la cara de India ──
+//   · Como mucho un aviso al día. Los `urgente` (el plazo del pack que se
+//     acaba, una cita de salud, un cumpleaños) no esperan a mañana.
+//   · Lo que ya se abrió no vuelve a marcar hasta pasados `cada` días (sin
+//     `cada`, nunca). Tocando a India se puede releer mientras siga vigente.
+//   · Un aviso cuenta como visto al ABRIRLO, no al ponerse la marca. Si en tres
+//     días distintos no lo abren, se da por visto para que no tape a los demás.
+const INDIA_AVISOS_KEY = 'pdli_india_avisos';
+let _jaimePendiente = null;     // el que está detrás de la marca
+let _jaimeRespaldo = null;      // lo que cuenta si la tocan sin marca
+let _jaimeTurno = 0;
+let _jaimePerroAviso = null;
+let _indiaMemo = null;
+function indiaMemo() {
+    if (_indiaMemo) return _indiaMemo;
+    try { _indiaMemo = JSON.parse(localStorage.getItem(INDIA_AVISOS_KEY)); } catch (_e) { /* modo privado */ }
+    if (!_indiaMemo || typeof _indiaMemo !== 'object') _indiaMemo = {};
+    _indiaMemo.v = _indiaMemo.v || {};   // id → último día que se abrió
+    _indiaMemo.m = _indiaMemo.m || {};   // id → días que estuvo marcado sin abrir
+    return _indiaMemo;
+}
+function indiaGuarda() {
+    try { localStorage.setItem(INDIA_AVISOS_KEY, JSON.stringify(indiaMemo())); } catch (_e) { /* vale para esta sesión */ }
+}
+function indiaPintaMarca() {
+    const n = document.getElementById('jaime-fab-marca');
+    if (n) n.hidden = !_jaimePendiente;
+    document.getElementById('jaime-fab')?.setAttribute('aria-label', _jaimePendiente ? 'India tiene un aviso para ti' : 'Abrir asistente India');
+}
+// aviso: { id, texto, ctaLabel, ctaAccion, unBoton, cada, urgente, soloSiToca, alVer }
+function indiaOfrece(aviso) {
+    if (!_jaimeRespaldo || _jaimeRespaldo.turno !== _jaimeTurno) _jaimeRespaldo = { ...aviso, turno: _jaimeTurno };
+    if (aviso.soloSiToca) return false;
+    const m = indiaMemo(), hoy = formatearFechaLocal(new Date());
+    const visto = m.v[aviso.id];
+    if (visto && Math.round((Date.parse(hoy) - Date.parse(visto)) / 86400000) < (aviso.cada || Infinity)) return false;
+    const marcado = m.m[aviso.id] || [];
+    if (marcado.length >= 3 && !marcado.includes(hoy)) {
+        m.v[aviso.id] = marcado[marcado.length - 1]; delete m.m[aviso.id]; indiaGuarda();
+        return false;
+    }
+    if (!aviso.urgente && (m.dia === hoy || _jaimePendiente?.turno === _jaimeTurno)) return false;
+    if (_jaimePendiente?.turno === _jaimeTurno && _jaimePendiente.urgente) return false;
+    if (!marcado.includes(hoy)) { m.m[aviso.id] = [...marcado, hoy]; indiaGuarda(); }
+    _jaimePendiente = { ...aviso, turno: _jaimeTurno };
+    indiaPintaMarca();
+    return true;
+}
+// Fin de una vuelta de avisos: si nadie puso marca en ella, se quita la vieja.
+function indiaCierraTurno() {
+    if (_jaimePendiente && _jaimePendiente.turno !== _jaimeTurno) _jaimePendiente = null;
+    if (_jaimeRespaldo && _jaimeRespaldo.turno !== _jaimeTurno) _jaimeRespaldo = null;
+    indiaPintaMarca();
+}
+function indiaAbre() {
+    const p = _jaimePendiente;
+    _jaimeAvisoActual = p || _jaimeRespaldo;
+    if (p) {
+        const m = indiaMemo();
+        m.dia = formatearFechaLocal(new Date());
+        m.v[p.id] = m.dia; delete m.m[p.id];
+        indiaGuarda();
+        _jaimePendiente = null;
+        indiaPintaMarca();
+        p.alVer?.();
+    }
+    abrirBurbujaJaime();
+}
 
 function jaimeBienvenidaVista() {
     try { return localStorage.getItem(JAIME_BIENVENIDA_KEY) === '1'; } catch (_e) { return false; }
@@ -1591,18 +1659,15 @@ function novedadRegistroVista() {
 function marcarNovedadRegistroVista() {
     try { localStorage.setItem(JAIME_NOVEDAD_KEY, '1'); } catch (_e) {}
 }
-// Burbuja de novedad. Se marca como vista al mostrarla (igual que la
-// bienvenida) para que no vuelva a saltar en cada carga.
 function mostrarNovedadRegistro() {
     const nom = primerNombreTutor();
     const hola = nom ? `¡Hola, ${nom}!` : '¡Hola!';
-    _jaimeAvisoActual = {
+    indiaOfrece({
+        id: 'novedad_registro', alVer: marcarNovedadRegistroVista,
         texto: `${hola} Hemos cambiado cómo se registra la rutina. Los cambios de rutina ya se marcan con la huella, igual que los ejercicios. Las herramientas se contestan desde la propia tarjeta y puedes mandarnos una foto. Y lo que no se entrena sino que se usa cuando tu perro lo necesita, lo tienes arriba del todo para anotarlo de un toque.`,
         ctaLabel: 'Ver cómo funciona',
         ctaAccion: () => { cerrarBurbujaJaime(); window.PdliTour?.abrir?.(0); },
-    };
-    marcarNovedadRegistroVista();
-    abrirBurbujaJaime();
+    });
 }
 // Primer nombre del tutor (la primera palabra de usuarioCliente.nombre).
 function primerNombreTutor() {
@@ -1625,6 +1690,10 @@ function mostrarBienvenidaJaime(perro) {
     // nueva), y las escaleras que tenga se las explica Charly en la clase.
     marcarNovedadRegistroVista();
     _escaleraCache.forEach((esc, id) => marcarEscaleraPresentada(id));
+    // Se abre sola esta única vez, y es el aviso de hoy.
+    marcarBienvenidaJaimeVista();
+    indiaMemo().dia = formatearFechaLocal(new Date());
+    indiaGuarda();
     abrirBurbujaJaime();
 }
 
@@ -1649,7 +1718,8 @@ function pintarBurbujaJaime() {
     if (ctaEl) {
         if (a && a.ctaLabel && a.ctaAccion) {
             ctaEl.textContent = a.ctaLabel;
-            ctaEl.onclick = a.ctaAccion;
+            // La burbuja se cierra: si no, tapa justo la pantalla a la que lleva.
+            ctaEl.onclick = () => { cerrarBurbujaJaime(); a.ctaAccion(); };
             ctaEl.hidden = false;
         } else {
             ctaEl.onclick = null;
@@ -1993,12 +2063,12 @@ function jfabReclamp() {
 // 'solicitado'). India se lo muestra al TITULAR con un aviso cuyo CTA abre el
 // diálogo. El estado real lo fija el propio cliente vía RPC segura.
 function mostrarAvisoGrabacion() {
-    _jaimeAvisoActual = {
+    indiaOfrece({
+        id: 'grabacion', cada: 3,   // hace falta antes de la clase: se recuerda mientras siga pendiente
         texto: 'Antes de tu próxima clase necesitamos tu permiso para grabar la clase y prepararte el resumen.',
         ctaLabel: 'Ver permiso',
         ctaAccion: abrirModalGrabacion,
-    };
-    abrirBurbujaJaime();
+    });
 }
 
 function abrirModalGrabacion() {
@@ -2020,7 +2090,7 @@ async function responderGrabacion(nuevo) {
         if (state.cliente) state.cliente.grabacion_estado = nuevo;
         cerrarModal('modal-grabacion');
         cerrarBurbujaJaime();
-        _jaimeAvisoActual = null;
+        cargarAvisoJaime();
         if (nuevo === 'concedido') segToast('¡Gracias! Ya podemos preparar tu resumen después de la clase.');
     } catch (e) {
         console.error('[grabacion] no se pudo guardar el permiso:', e);
@@ -2052,8 +2122,8 @@ function bindGrabacionCliente() {
 //   vencido      · se pasó y le quedaban clases
 //
 // Las dos primeras se enseñan UNA vez (marca por dispositivo): son
-// informativas y taparían el resto de avisos de India si salieran a diario.
-// Las dos últimas salen siempre, hasta que se resuelvan.
+// informativas. «urgente» marca a los 10, a los 3 y el último día; «vencido»,
+// una vez al mes. El plazo está siempre a la vista bajo «por reservar».
 // ───────────────────────────────────────────────────────────
 
 const _PACK_ETAPAS_UNA_VEZ = ['inicio', 'recordatorio'];
@@ -2078,11 +2148,12 @@ function construirAvisoPack(pack) {
 
     if (_PACK_ETAPAS_UNA_VEZ.includes(etapa)) {
         if (_packAvisoVisto(etapa, pack.caduca_en)) return null;
-        _marcarPackAvisoVisto(etapa, pack.caduca_en);
     }
+    const clave = `pack_${etapa}_${pack.caduca_en || 'sf'}`;
 
     if (etapa === 'inicio') {
         return {
+            id: clave, alVer: () => _marcarPackAvisoVisto(etapa, pack.caduca_en),
             texto: `Un apunte para que lo tengas en cuenta: las clases del pack se pueden usar hasta ${meses} meses después de la última que hagas. Mientras vengas cada tanto no tienes que preocuparte, el plazo se renueva con cada clase. Ahora mismo te ${n === 1 ? 'queda' : 'quedan'} ${clases}, hasta el ${fecha}.`,
             ctaLabel: 'Reservar clase',
             ctaAccion: () => showTab('reservar'),
@@ -2090,6 +2161,7 @@ function construirAvisoPack(pack) {
     }
     if (etapa === 'recordatorio') {
         return {
+            id: clave, alVer: () => _marcarPackAvisoVisto(etapa, pack.caduca_en),
             texto: `Hace un par de meses que no nos vemos. Te ${n === 1 ? 'queda' : 'quedan'} ${clases} del pack y el plazo termina el ${fecha}. ¿Buscamos hueco?`,
             ctaLabel: 'Reservar clase',
             ctaAccion: () => showTab('reservar'),
@@ -2098,6 +2170,7 @@ function construirAvisoPack(pack) {
     if (etapa === 'urgente') {
         const cuando = dias <= 0 ? 'hoy mismo' : dias === 1 ? 'mañana' : `en ${dias} días`;
         return {
+            id: `${clave}_${dias <= 1 ? 1 : dias <= 3 ? 3 : 10}`, urgente: true,
             texto: `Atención: te ${n === 1 ? 'queda' : 'quedan'} ${clases} del pack y el plazo termina ${cuando}, el ${fecha}. Después ya no podrás reservarlas.`,
             ctaLabel: 'Reservar ahora',
             ctaAccion: () => showTab('reservar'),
@@ -2105,6 +2178,7 @@ function construirAvisoPack(pack) {
     }
     // vencido
     return {
+        id: clave, cada: 30,
         texto: `Te ${n === 1 ? 'quedaba' : 'quedaban'} ${clases} y el plazo terminó el ${fecha}, así que ya no puedes reservar desde la app. Escríbenos y lo vemos: casi siempre hay una solución.`,
         ctaLabel: 'Escribir al adiestrador',
         ctaAccion: () => showTab('mensajes'),
@@ -2131,14 +2205,11 @@ function escaleraSinPresentar() {
     return null;
 }
 // cargarAvisoJaime() corre ANTES de que las escaleras estén cargadas, así que
-// la presentación se dispara aquí, cuando ya sabemos que existen. Respeta las
-// mismas prioridades: bienvenida, permiso de grabación y novedad del registro
-// van primero.
+// la presentación se dispara aquí, cuando ya sabemos que existen. Si ya hay
+// otro aviso marcado, indiaOfrece() la deja para otro día.
 function presentarEscaleraSiToca(perro) {
     if (!perro || !state.usuarioCliente) return;
     if (!jaimeBienvenidaVista()) return;
-    if (state.cliente?.grabacion_estado === 'solicitado' && esPrincipal()) return;
-    if (!novedadRegistroVista()) return;
     const esc = escaleraSinPresentar();
     if (esc) mostrarNovedadEscalera(esc, perro);
 }
@@ -2151,16 +2222,15 @@ function mostrarNovedadEscalera(esc, perro) {
     const min = esc.reps_min, max = esc.reps_max;
     const cuantas = (min != null && max != null) ? `de ${min} a ${max} veces al día`
                   : (min != null ? `${min} o más veces al día` : 'unas cuantas veces al día');
-    _jaimeAvisoActual = {
+    indiaOfrece({
+        id: `escalera_${esc.asignado_id}`, alVer: () => marcarEscaleraPresentada(esc.asignado_id),
         texto: `${hola} Carlos ha añadido algo nuevo a la rutina de ${nombrePerro}: una escalera para ${conducta}. `
              + `La idea es partirlo en ${esc.total} pasos pequeños y subirlos de uno en uno. `
              + `Verás solo el paso en el que estáis: lo practicáis ${cuantas} y, cuando ${nombrePerro} lo lleve tranquilo, tocáis «Paso superado». `
              + `Si un día cuesta, se vuelve un paso y no pasa nada: retroceder es parte del método. Sin prisa, que lo importante es que cada paso quede bien asentado.`,
         ctaLabel: '',
         ctaAccion: null,
-    };
-    marcarEscaleraPresentada(esc.asignado_id);
-    abrirBurbujaJaime();
+    });
 }
 
 // ──────────────────────────────────────────────────────────
@@ -2268,56 +2338,53 @@ async function cargarAvisoJaime() {
         if (_jfabSupressClick) { _jfabSupressClick = false; return; }
         const b = document.getElementById('jaime-burbuja');
         if (!b) return;
-        if (b.hasAttribute('hidden')) abrirBurbujaJaime();
+        if (b.hasAttribute('hidden')) indiaAbre();
         else cerrarBurbujaJaime();
     };
     const cerrarEl = document.getElementById('jaime-burbuja__cerrar');
-    if (cerrarEl) cerrarEl.onclick = () => {
-        try { localStorage.setItem(JAIME_AVISO_OCULTO_KEY, formatearFechaLocal(new Date())); } catch (_e) {}
-        // Cerrar la burbuja también da por vista la bienvenida (no vuelve a salir).
-        marcarBienvenidaJaimeVista();
-        cerrarBurbujaJaime();
-    };
+    if (cerrarEl) cerrarEl.onclick = cerrarBurbujaJaime;
 
     const perro = state.perros.find((p) => p.id === state.perroSeleccionadoId);
+    if (_jaimePerroAviso !== (perro?.id || null)) {
+        // Otro perro: lo que hubiera era del anterior.
+        _jaimePerroAviso = perro?.id || null;
+        _jaimePendiente = _jaimeRespaldo = _jaimeAvisoActual = null;
+        indiaPintaMarca();
+        cerrarBurbujaJaime();
+    }
+    // Esto corre en cada repintado de la rutina: si la están leyendo, no se toca.
+    if (!document.getElementById('jaime-burbuja')?.hasAttribute('hidden')) return;
+    const yo = ++_jaimeTurno;
+    if (!perro) { indiaCierraTurno(); return; }
 
     // Bienvenida de India (primera vez): prioridad sobre el aviso normal.
-    if (perro && state.usuarioCliente && !jaimeBienvenidaVista()) {
+    if (state.usuarioCliente && !jaimeBienvenidaVista()) {
         mostrarBienvenidaJaime(perro);
         return;
     }
     // Fuera de la bienvenida, el botón "Ver el tutorial" nunca se muestra.
     document.getElementById('jaime-burbuja__tutorial')?.setAttribute('hidden', '');
 
-    // Permiso de grabación pendiente (solo el titular decide): prioridad sobre
-    // el aviso normal. La X del diálogo pospone (vuelve a salir la próxima vez).
-    if (state.cliente?.grabacion_estado === 'solicitado' && esPrincipal()) {
-        mostrarAvisoGrabacion();
-        return;
-    }
-
-    // Cumpleaños o aniversario de llegada (js/cumple.js): es de hoy, va primero.
-    if (perro && window.PdliCumple?.aviso()) return;
-
-    // Novedad del registro con la huella: una sola vez, solo a quien ya venía
-    // usando la app con la versión anterior.
-    if (state.usuarioCliente && !novedadRegistroVista()) {
-        mostrarNovedadRegistro();
-        return;
-    }
-
-    // Escalera nueva: Charly la monta en el admin y India se la presenta al
-    // tutor la primera vez que abre la app.
+    // Se ofrecen por orden y gana el primero que pueda marcar; los urgentes
+    // pasan por delante. Ninguno corta el paso a los siguientes.
+    // · Permiso de grabación pendiente (solo el titular decide).
+    if (state.cliente?.grabacion_estado === 'solicitado' && esPrincipal()) mostrarAvisoGrabacion();
+    // · Cumpleaños o aniversario de llegada (js/cumple.js): es de hoy.
+    window.PdliCumple?.aviso();
+    // · Novedad del registro con la huella: solo a quien venía de antes.
+    if (state.usuarioCliente && !novedadRegistroVista()) mostrarNovedadRegistro();
+    // · Escalera nueva: Charly la monta en el admin y India la presenta.
     const escNueva = escaleraSinPresentar();
-    if (escNueva && perro) {
-        mostrarNovedadEscalera(escNueva, perro);
-        return;
-    }
+    if (escNueva) mostrarNovedadEscalera(escNueva, perro);
 
-    if (perro && window.PdliCumple?.ficha()) return;
+    await ofrecerAvisoDeLaBase(perro, yo);
+    if (yo !== _jaimeTurno) return;   // hubo otro repintado mientras tanto
+    window.PdliCumple?.ficha();
+    indiaCierraTurno();
+}
 
-    if (!perro) { _jaimeAvisoActual = null; cerrarBurbujaJaime(); return; }
-
+// Lo que calcula la base (get_avisos_jaime): plazo del pack y aviso del día.
+async function ofrecerAvisoDeLaBase(perro, yo) {
     let data = null;
     // Estado del pack. Sirve para dos cosas: decidir si el aviso salta (va a la
     // RPC) y decir CUÁNTAS clases quedan por reservar. Antes el texto decía
@@ -2337,28 +2404,22 @@ async function cargarAvisoJaime() {
         data = d;
     } catch (e) {
         console.error('[jaime] no se pudo cargar el aviso:', e);
-        _jaimeAvisoActual = null; cerrarBurbujaJaime(); return;
+        return;
     }
+    if (yo !== _jaimeTurno) return;
     // El aviso del plazo del pack viaja aparte, en data.pack: puede haberlo
     // aunque no haya aviso normal.
     const avisoPack = construirAvisoPack(data && data.pack);
-    if (avisoPack) {
-        _jaimeAvisoActual = avisoPack;
-        abrirBurbujaJaime();
-        return;
-    }
-    if (!data || !data.tipo) { _jaimeAvisoActual = null; cerrarBurbujaJaime(); return; }
+    if (avisoPack) indiaOfrece(avisoPack);
+    if (!data || !data.tipo) return;
 
     // Las reglas de silencio (ver arriba). Se aplican aquí, después de la RPC y
     // antes de redactar nada: si el aviso no se sostiene, no se redacta.
     if (jaimeAvisoReclama(data)) {
-        if (jaimeYaNoEstaEnClases()) {
-            _jaimeAvisoActual = null; cerrarBurbujaJaime(); return;
-        }
+        if (jaimeYaNoEstaEnClases()) return;
         if (data.tipo === 'flojo'
-            && !jaimeVaRealmenteAtrasado(data.faltan, await jaimeTopeDiario(data.ejercicio_asignado_id))) {
-            _jaimeAvisoActual = null; cerrarBurbujaJaime(); return;
-        }
+            && !jaimeVaRealmenteAtrasado(data.faltan, await jaimeTopeDiario(data.ejercicio_asignado_id))) return;
+        if (yo !== _jaimeTurno) return;
     }
 
     const nombre = data.perro || perro.nombre || 'tu perro';
@@ -2554,88 +2615,35 @@ async function cargarAvisoJaime() {
             }
             break;
         default:
-            _jaimeAvisoActual = null; cerrarBurbujaJaime(); return;
+            return;
     }
 
-    _jaimeAvisoActual = { texto, ctaLabel, ctaAccion };
-    pintarBurbujaJaime();
-
-    // Apertura automática.
-    // · Felicitaciones (racha/regreso/semana_redonda): auto-abren UNA VEZ POR
-    //   SEMANA por tipo (flag semanal en localStorage). Si ya saltaron esta
-    //   semana, no vuelven a saltar solas (siguen visibles tocando la carita).
-    // · cita_salud (recordatorio de salud): auto-abre UNA VEZ AL DÍA (flag
-    //   diario propio en localStorage).
-    // · al_dia: nunca auto-abre.
-    // · flojo/tarea_floja: UNA VEZ POR SEMANA y por ejercicio. Antes el gate
-    //   era diario y global, así que la tutora lo cerraba y al día siguiente
-    //   volvía a salir sola: eso es insistir, no acompañar (21/09/2026).
-    // · Resto (informe/mensaje): gate diario descartadoHoy, como antes.
-    const TIPOS_FELICITACION = ['racha', 'regreso', 'semana_redonda'];
-    if (data.tipo === 'checkin' || data.tipo === 'sin_entrenar' || data.tipo === 'agendar_clase') {
-        // Check-in "¿va todo bien?": reaparece cada 3 días (no machaca a diario).
-        const KEY = 'jaime_checkin_visto';
-        const hoyIso = formatearFechaLocal(new Date());
-        const ultimo = localStorage.getItem(KEY);
-        let diasDesde = Infinity;
-        if (ultimo) {
-            diasDesde = Math.floor((new Date(hoyIso) - new Date(ultimo)) / 86400000);
-        }
-        if (diasDesde >= 3) {
-            localStorage.setItem(KEY, hoyIso);
-            abrirBurbujaJaime();
-        } else {
-            cerrarBurbujaJaime();
-        }
-    } else if (data.tipo === 'tarea_pendiente') {
-        // Se ofrece UNA vez por tarea. Si no la hacen, ya está: insistir con
-        // algo que lleva meses parado no lo desatasca, solo molesta.
-        const clavePend = 'jaime_tarea_pend_' + (data.ejercicio_asignado_id || '');
-        if (!localStorage.getItem(clavePend)) {
-            localStorage.setItem(clavePend, '1');
-            abrirBurbujaJaime();
-        } else {
-            cerrarBurbujaJaime();
-        }
-    } else if (data.tipo === 'flojo' || data.tipo === 'tarea_floja') {
-        const claveFlojo = 'jaime_flojo_' + (data.ejercicio_asignado_id || data.tipo)
-            + '_' + inicioSemanaLocalFecha();
-        if (!localStorage.getItem(claveFlojo)) {
-            localStorage.setItem(claveFlojo, '1');
-            abrirBurbujaJaime();
-        } else {
-            cerrarBurbujaJaime();
-        }
-    } else if (TIPOS_FELICITACION.includes(data.tipo)) {
-        const claveFelic = 'jaime_felic_' + data.tipo + '_' + inicioSemanaLocalFecha();
-        if (!localStorage.getItem(claveFelic)) {
-            localStorage.setItem(claveFelic, '1');
-            abrirBurbujaJaime();
-        } else {
-            cerrarBurbujaJaime();
-        }
-    } else if (data.tipo === 'cita_salud') {
-        // Recordatorio de salud: auto-abre sola UNA VEZ AL DÍA (gate diario propio).
-        const claveCita = 'jaime_cita_salud_' + formatearFechaLocal(new Date());
-        if (!localStorage.getItem(claveCita)) {
-            localStorage.setItem(claveCita, '1');
-            abrirBurbujaJaime();
-        } else {
-            cerrarBurbujaJaime();
-        }
-    } else if (data.tipo === 'comunicado' && data.una_vez) {
-        // Comunicado de una sola vez: se abre y se registra como visto en la base
-        // (por usuario, no por móvil). La RPC ya no lo devuelve la próxima vez.
-        abrirBurbujaJaime();
-        marcarComunicadoVisto(data.id);
-    } else {
-        const descartadoHoy = (localStorage.getItem(JAIME_AVISO_OCULTO_KEY) === formatearFechaLocal(new Date()));
-        if (data.tipo !== 'al_dia' && !descartadoHoy) {
-            abrirBurbujaJaime();
-        } else {
-            cerrarBurbujaJaime();
-        }
+    // Cuándo vuelve a marcar cada uno (ver las reglas arriba, en indiaOfrece).
+    const hoy = formatearFechaLocal(new Date()), semana = inicioSemanaLocalFecha();
+    const idItem = data.ejercicio_asignado_id || '';
+    const REGLA = {
+        informe:         { id: `informe_${semana}` },
+        mensaje:         { id: `mensaje_${data.n || 1}`, cada: 7 },
+        flojo:           { id: `flojo_${idItem}_${semana}` },
+        tarea_floja:     { id: `flojo_${idItem}_${semana}` },
+        tarea_pendiente: { id: `pendiente_${idItem}` },
+        cita_salud:      { id: `salud_${perro.id}_${hoy}_${data.titulo || ''}`, urgente: true },
+        comunicado:      { id: `comunicado_${data.id}`, alVer: data.una_vez ? () => marcarComunicadoVisto(data.id) : null },
+        al_dia:          { soloSiToca: true },
+    };
+    // Las felicitaciones, una vez por semana. El "¿va todo bien?", cada 15 días
+    // o cuando cambian las clases que quedan.
+    const porReservar = _packJaime?.por_reservar ?? 0;
+    const regla = REGLA[data.tipo] || (['racha', 'regreso', 'semana_redonda'].includes(data.tipo)
+        ? { id: `${data.tipo}_${perro.id}_${semana}` }
+        : { id: `checkin_${perro.id}_${data.sin_agendar || data.tipo === 'agendar_clase' ? porReservar : 0}_${data.silencio ? 1 : 0}`, cada: 15 });
+    // Mensajes ya leídos: el próximo que llegue vuelve a marcar.
+    if (data.tipo !== 'mensaje') {
+        const v = indiaMemo().v;
+        Object.keys(v).filter((k) => k.startsWith('mensaje_')).forEach((k) => { delete v[k]; });
+        indiaGuarda();
     }
+    indiaOfrece({ ...regla, texto, ctaLabel, ctaAccion });
 }
 
 // ───────────────────────────────────────────────────────────
@@ -2710,12 +2718,11 @@ function bindJaimeInactividad() {
 
 function bindJaimeChat() {
     const abrirBtn = document.getElementById('jaime-burbuja__chat');
-    if (abrirBtn) abrirBtn.onclick = () => { marcarBienvenidaJaimeVista(); cerrarBurbujaJaime(); abrirChatJaime(); };
+    if (abrirBtn) abrirBtn.onclick = () => { cerrarBurbujaJaime(); abrirChatJaime(); };
 
     // "Ver el tutorial" (solo visible en la bienvenida): lanza el tour.
     const tutBtn = document.getElementById('jaime-burbuja__tutorial');
     if (tutBtn) tutBtn.onclick = () => {
-        marcarBienvenidaJaimeVista();
         cerrarBurbujaJaime();
         try { window.PdliTour?.abrir(); } catch (_e) { console.error('[jaime] no se pudo abrir el tour:', _e); }
     };
@@ -2738,8 +2745,26 @@ function bindJaimeChat() {
         });
     }
 
+    // Tocar fuera de la burbuja la cierra.
+    document.addEventListener('pointerdown', (e) => {
+        const b = document.getElementById('jaime-burbuja');
+        if (b && !b.hasAttribute('hidden') && !e.target.closest?.('#jaime-burbuja, #jaime-fab')) cerrarBurbujaJaime();
+    });
+    // Con el teclado abierto, el chat ocupa solo lo que queda a la vista.
+    ['resize', 'scroll'].forEach((ev) => window.visualViewport?.addEventListener(ev, ajustarChatJaime));
+
     // Timer de inactividad de la carita (durmiendo). Una sola vez.
     bindJaimeInactividad();
+}
+
+function ajustarChatJaime() {
+    const panel = document.getElementById('jaime-chat'), vv = window.visualViewport;
+    if (!panel || !vv || panel.hasAttribute('hidden') || vv.scale > 1.05) return;
+    const antes = panel.offsetHeight;
+    panel.style.top = vv.offsetTop + 'px';
+    panel.style.height = vv.height + 'px';
+    const cont = document.getElementById('jaime-chat__msgs');
+    if (cont && panel.offsetHeight < antes) cont.scrollTop = cont.scrollHeight;
 }
 
 function abrirChatJaime() {
@@ -2755,7 +2780,10 @@ function abrirChatJaime() {
     if (_jaimeChatHist.length === 0) {
         cargarHistorialJaime();
     }
-    document.getElementById('jaime-chat__input')?.focus();
+    // Sin abrir el teclado: tapaba media conversación nada más entrar.
+    ajustarChatJaime();
+    const cont = document.getElementById('jaime-chat__msgs');
+    if (cont) cont.scrollTop = cont.scrollHeight;
 }
 
 // Siembra el saludo/aviso como primer mensaje (comportamiento original).
@@ -2819,7 +2847,7 @@ async function cargarHistorialJaime() {
         if (perro) {
             const { data, error } = await supabase
                 .from('mensajes_jaime')
-                .select('rol, contenido')
+                .select('rol, contenido, created_at')
                 .eq('perro_id', perro.id)
                 .order('created_at', { ascending: false })
                 .limit(20);
@@ -2836,7 +2864,7 @@ async function cargarHistorialJaime() {
                 const role = (f.rol === 'user') ? 'user' : 'assistant';
                 const texto = role === 'assistant' ? conNombreDeIndia(f.contenido) : f.contenido;
                 _jaimeChatHist.push({ role, content: texto });
-                pintarMsgJaime(role, texto);
+                pintarMsgJaime(role, texto, f.created_at);
             });
         } else {
             // Sin historial guardado → saludo/aviso como hoy.
@@ -2913,28 +2941,36 @@ function botonSpeakJaime(texto) {
     return b;
 }
 
-function pintarMsgJaime(role, texto) {
+// Un mensaje con la misma forma que los de la pestaña Mensajes (.msj): globo,
+// hora abajo y separador al cambiar de día.
+function pintarMsgJaime(role, texto, cuando) {
     const cont = document.getElementById('jaime-chat__msgs');
     if (!cont) return;
     const esJaime = (role !== 'user');
-    const fila = document.createElement('div');
-    fila.className = 'jaime-chat__fila jaime-chat__fila--' + (esJaime ? 'jaime' : 'user');
-    if (esJaime) {
-        const cara = document.createElement('img');
-        cara.className = 'jaime-chat__msgcara';
-        cara.src = 'img/india-cara.webp';
-        cara.alt = 'India';
-        fila.appendChild(cara);
+    const momento = cuando ? new Date(cuando) : new Date();
+    const dia = formatearFechaRelativa(momento);
+    if ([...cont.querySelectorAll('.jaime-chat__dia')].pop()?.textContent !== dia) {
+        const sep = document.createElement('span');
+        sep.className = 'jaime-chat__dia';
+        sep.textContent = dia;
+        cont.appendChild(sep);
     }
-    const burb = document.createElement('div');
-    burb.className = 'jaime-chat__burb';
-    burb.textContent = texto;   // textContent: sin inyección de HTML
+    const fila = document.createElement('div');
+    fila.className = 'msj ' + (esJaime ? 'msj--eq jaime-chat__fila--jaime' : 'msj--yo jaime-chat__fila--user');
+    const p = document.createElement('p');
+    p.textContent = texto;   // textContent: sin inyección de HTML
+    fila.appendChild(p);
+    const pie = document.createElement('div');
+    pie.className = 'jaime-chat__pie';
     // Botón de escuchar en los mensajes de India.
     if (esJaime) {
         const sp = botonSpeakJaime(texto);
-        if (sp) burb.appendChild(sp);
+        if (sp) pie.appendChild(sp);
     }
-    fila.appendChild(burb);
+    const hora = document.createElement('small');
+    hora.textContent = formatearHora(momento);
+    pie.appendChild(hora);
+    fila.appendChild(pie);
     cont.appendChild(fila);
     cont.scrollTop = cont.scrollHeight;
 }
@@ -2944,9 +2980,9 @@ function mostrarEscribiendoJaime() {
     if (!cont || document.getElementById('jaime-chat__typing')) return;
     const fila = document.createElement('div');
     fila.id = 'jaime-chat__typing';
-    fila.className = 'jaime-chat__fila jaime-chat__fila--jaime';
-    fila.innerHTML = '<img class="jaime-chat__msgcara" src="img/india-cara.webp" alt="India">'
-        + '<div class="jaime-chat__burb jaime-chat__burb--typing"><span></span><span></span><span></span></div>';
+    fila.className = 'msj msj--eq jaime-chat__burb--typing';
+    fila.setAttribute('aria-label', 'India está escribiendo');
+    fila.innerHTML = '<span></span><span></span><span></span>';
     cont.appendChild(fila);
     cont.scrollTop = cont.scrollHeight;
 }
@@ -2971,6 +3007,7 @@ async function enviarChatJaime() {
     input.value = '';
     input.style.height = 'auto';
 
+    const escribiendo = document.activeElement === input;
     if (enviarBtn) enviarBtn.disabled = true;
     mostrarEscribiendoJaime();
     setJaimeCara('pensando');
@@ -3000,7 +3037,7 @@ async function enviarChatJaime() {
         quitarEscribiendoJaime();
         setJaimeCara('normal');
         if (enviarBtn) enviarBtn.disabled = false;
-        input.focus();
+        if (escribiendo) input.focus();
     }
 }
 
@@ -8929,6 +8966,15 @@ function bindBackNavigation() {
             return;
         }
 
+        // Prioridad 0: el chat de India ocupa la pantalla → cerrarlo (salvo que
+        // haya un modal encima).
+        const chatIndia = document.getElementById('jaime-chat');
+        if (chatIndia && !chatIndia.hasAttribute('hidden') && !document.querySelector('.modal-pdli:not([hidden])')) {
+            history.pushState({ pdli: 'anchor' }, '');
+            cerrarChatJaime();
+            return;
+        }
+
         // Prioridad 1: modal abierto → cerrar
         const modal = document.querySelector('.modal-pdli:not([hidden])');
         if (modal) {
@@ -12164,7 +12210,7 @@ window.PdliApp = {
         if (!ta.value.trim()) ta.value = t; // si ya tenía algo escrito, no se pisa
         ta.dispatchEvent(new Event('input')); ta.style.height = 'auto'; ta.style.height = Math.min(ta.scrollHeight, 170) + 'px'; ta.scrollTop = ta.scrollHeight; ta.focus({ preventScroll: true }); ta.setSelectionRange(ta.value.length, ta.value.length);
     },
-    repinta: renderRutinaPerroSeleccionado, irA: showTab, chat: abrirChatJaime, estadoPack: () => calcularEstadoPack(state.cliente, state.citas), editarPerro: abrirModalEditarPerro, cierraAviso: cerrarBurbujaJaime, avisoIndia: (texto, ctaLabel, ctaAccion) => { _jaimeAvisoActual = { texto, ctaLabel, ctaAccion, unBoton: true }; abrirBurbujaJaime(); },
+    repinta: renderRutinaPerroSeleccionado, irA: showTab, chat: abrirChatJaime, estadoPack: () => calcularEstadoPack(state.cliente, state.citas), editarPerro: abrirModalEditarPerro, cierraAviso: cerrarBurbujaJaime, ofreceAviso: indiaOfrece, avisoIndia: (texto, ctaLabel, ctaAccion) => { _jaimeAvisoActual = { texto, ctaLabel, ctaAccion, unBoton: true }; abrirBurbujaJaime(); },
 };
 
 document.addEventListener('click', (e) => {
