@@ -3006,7 +3006,7 @@ function renderNotaFeedItem(n) {
     const hora  = n.fuente === 'conducta' ? '' : fmtHora(n.fecha);
     const marca = { verde: '🟢', amarillo: '🟡', rojo: '🔴' }[n.color] || '';
     const tranq = (n.fuente === 'entreno' && n.tranquilidad != null)
-        ? `<span class="nota-feed__tranq">Estado emocional ${n.tranquilidad}/5</span>`
+        ? `<span class="nota-feed__tranq">${escapeHTML(textoTranquilidad(n.tranquilidad))}</span>`
         : '';
     return `
         <article class="nota-feed__item">
@@ -3177,6 +3177,12 @@ function renderHistoricoDia(practica) {
     `;
 }
 
+// La nota de tranquilidad del 1 al 5, con la misma carita que ve el cliente.
+function textoTranquilidad(tq) {
+    const cara = ['😟', '🙁', '😐', '🙂', '😄'][Number(tq) - 1] || '';
+    return `Tranquilidad ${cara} ${Number(tq)}/5`;
+}
+
 function renderHistoricoRegistro(reg) {
     const ej = reg.ejercicios_asignados?.ejercicios;
     const nombre = ej?.nombre || 'Ejercicio eliminado';
@@ -3184,7 +3190,7 @@ function renderHistoricoRegistro(reg) {
     const tq = (reg.tranquilidad != null) ? Number(reg.tranquilidad) : null;
 
     const tqHtml = (tq != null)
-        ? `<span class="hist-tq hist-tq--${tq}">Tq ${tq}</span>`
+        ? `<span class="hist-tq hist-tq--${tq}">${escapeHTML(textoTranquilidad(tq))}</span>`
         : '';
     const datosHtml = datosTxt
         ? `<p class="hist-registro__datos">${escapeHTML(datosTxt)}</p>`

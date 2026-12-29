@@ -4279,7 +4279,7 @@ function renderRegistroActividad(r) {
     const tq = (r.tranquilidad != null) ? Number(r.tranquilidad) : null;
     const tqClass = (tq != null && tq <= 2) ? ' actividad-tq--alerta' : '';
     const tqHTML = (tq != null)
-        ? `<span class="actividad-tq${tqClass}">${tq}/5</span>`
+        ? `<span class="actividad-tq${tqClass}">Tranquilidad ${['😟', '🙁', '😐', '🙂', '😄'][tq - 1] || ''} ${tq}/5</span>`
         : '';
     const nota = r.nota
         ? `<p class="actividad-nota">${escapeHTML(r.nota)}</p>`
