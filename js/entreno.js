@@ -35,7 +35,7 @@ const vigentes = () => {
 // fuera: cada paso lo decide el tutor en su propia tarjeta.
 const entrenables = () => vigentes().filter((f) => !f.ejercicios?.es_escalera && prog(f.id).se_entrena !== false
     && (cat(f) === 'ejercicio' || (cat(f) === 'tarea' && (prog(f.id).tipo_tarea || 'practica') === 'practica')));
-const topado = (f) => { const p = prog(f.id); return p.max_diario != null && Number(p.count_dia) >= Number(p.max_diario); };
+const topado = (f) => App().topeHoy(prog(f.id));
 const cumplido = (f) => { const p = prog(f.id); return p.min_semanal > 0 && Number(p.count_semana) >= Number(p.min_semanal); };
 
 function chips(f) {
@@ -64,7 +64,9 @@ function carpetas(filas, fila) {
     return [...M.values()].map(({ p, L }) => `<section class="eg-crp" style="--tab:${p.color}"><span class="eg-tab">${esc(p.nombre)}</span><ul class="eg-lista">${L.map(fila).join('')}</ul></section>`).join('');
 }
 
+// null: ya tenía el tope del día (lo apuntó otra persona desde su móvil).
 async function guardar(f, trq) {
+    if (await App().topeHoyEnBase(f.id)) return null;
     const perroId = App().state.perroSeleccionadoId;
     const practica_id = await App().practicaHoy(perroId);
     const { data, error } = await supabase.from('registros_ejercicio')
@@ -216,7 +218,9 @@ async function toque(e) {
     ocupado = true;
     try {
         if (a === 'saltar') { animo('guino', 'Sin problema, otro día.'); await pausa(850); if (raiz) siguiente(); }
-        if (a === 'hecho') { const f = S.cola[S.i]; S.hechos.push({ f, trq: null, reg: await guardar(f, null) });
+        if (a === 'hecho') { const f = S.cola[S.i], reg = await guardar(f, null);
+            if (!reg) { animo('guino', 'Este ya está por hoy.'); await pausa(1100); if (raiz) siguiente(); return; }
+            S.hechos.push({ f, trq: null, reg });
             b.classList.add('on'); $('.eg-huella__t', raiz).textContent = '¡Hecho!'; $('[data-globo]', raiz).textContent = '¡Muy bien!'; { const s = $('[data-india]', raiz); s.innerHTML = ''; s.classList.add('eg-salta'); mueve(s, celebra, { hasta: .86, encuadre: (p, w, h) => p.encuadra(w, h, h - 6, w / 860) }); }
             await new Promise((ok) => setTimeout(ok, 950)); if (raiz) siguiente(); }
         if (a === 'cara') {
@@ -233,7 +237,7 @@ async function toque(e) {
             }
             if (raiz) await fin();
         }
-        if (a === 'guardar') { for (const x of [...S.marca]) { const f = busca(x); await guardar(f, S.trq); S.marca.delete(x); S.hechos.push({ f, trq: S.trq }); } /* si falla a medias, al reintentar no se repite lo guardado */ S.guiado = false; await fin(); }
+        if (a === 'guardar') { for (const x of [...S.marca]) { const f = busca(x); const reg = await guardar(f, S.trq); S.marca.delete(x); if (reg) S.hechos.push({ f, trq: S.trq }); } /* si falla a medias, al reintentar no se repite lo guardado */ S.guiado = false; await fin(); }
     } catch (err) { fallo(err); } finally { ocupado = false; }
 }
 

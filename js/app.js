@@ -5511,6 +5511,28 @@ function repintarFotosDeCard(asignadoId) {
 
 const HUELLA_SVG = '<svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 12.8c-2.6 0-5.4 2.3-5.4 4.8 0 1.5 1.1 2.5 2.6 2.5 1 0 1.9-.5 2.8-.5s1.8.5 2.8.5c1.5 0 2.6-1 2.6-2.5 0-2.5-2.8-4.8-5.4-4.8zM6.1 8.3c-1.1.3-1.7 1.7-1.4 3 .3 1.3 1.5 2.2 2.6 1.9 1.1-.3 1.7-1.7 1.4-3-.3-1.3-1.5-2.2-2.6-1.9zm11.8 0c-1.1-.3-2.3.6-2.6 1.9-.3 1.3.3 2.7 1.4 3 1.1.3 2.3-.6 2.6-1.9.3-1.3-.3-2.7-1.4-3zM9.7 4c-1.2.2-2 1.6-1.8 3 .2 1.4 1.4 2.4 2.6 2.2 1.2-.2 2-1.6 1.8-3-.2-1.4-1.4-2.4-2.6-2.2zm4.6 0c-1.2-.2-2.4.8-2.6 2.2-.2 1.4.6 2.8 1.8 3 1.2.2 2.4-.8 2.6-2.2.2-1.4-.6-2.8-1.8-3z"/></svg>';
 
+// Tope del día: el mismo en todos los sitios donde se apunta un entreno.
+// Los usos no cuentan. Con datos leídos ayer, hoy todavía no hay nada hecho.
+const TOPE_TXT = 'Por hoy ya está. Toca descansar.';
+function topeHoy(row) {
+    return !!(row && row.max_diario > 0 && _progresoDia === formatearFechaLocal(new Date())
+              && Number(row.count_dia ?? 0) >= Number(row.max_diario));
+}
+// Justo antes de guardar se cuenta en la base: puede haber apuntado otra
+// persona de la familia desde su móvil. Si no se puede leer, vale lo que hay.
+async function topeHoyEnBase(asignadoId) {
+    const row = _progresoCache.get(asignadoId);
+    if (!row || !(row.max_diario > 0)) return false;
+    try {
+        const { data, error } = await supabase.from('registros_ejercicio')
+            .select('id, datos_registro')
+            .eq('ejercicio_asignado_id', asignadoId)
+            .gte('registrado_en', inicioDiaLocalIso());
+        if (error) throw error;
+        return (data || []).filter((r) => r.datos_registro?.tipo !== 'uso').length >= Number(row.max_diario);
+    } catch (e) { return topeHoy(row); }
+}
+
 function _ejercicioCumplido(row) {
     return !!(row && row.min_semanal != null
               && Number(row.count_semana ?? 0) >= row.min_semanal);
@@ -5631,9 +5653,15 @@ async function registrarEntrenoRapido(btn) {
     const perroId = state.perroSeleccionadoId;
     if (!asignadoId || !perroId || _huellaEnCurso.has(asignadoId)
         || _huellaPausa.has(asignadoId)) return;
+    if (topeHoy(_progresoCache.get(asignadoId))) { toast(TOPE_TXT, 'info', 3000); return; }
     _huellaEnCurso.add(asignadoId);
-    animarHuella(btn);
     try {
+        if (await topeHoyEnBase(asignadoId)) {
+            toast(TOPE_TXT, 'info', 3000);
+            try { await cargarProgresoPerro(perroId); actualizarCardProgreso(asignadoId); } catch (_e) {}
+            return;
+        }
+        animarHuella(btn);
         const practica_id = await obtenerOCrearPracticaHoy(perroId);
         // En una escalera dejamos anotado en qué peldaño se hizo: sin eso, el
         // histórico no dice nada el día que se quiera revisar un paso concreto.
@@ -5665,7 +5693,6 @@ async function registrarEntrenoRapido(btn) {
             console.error('[huella] no se pudo refrescar progreso:', e);
         }
         const row = _progresoCache.get(asignadoId);
-        const estadoDespues = evaluarProgresoEjercicio(row);
 
         // El podio cambia con cada entreno nuevo: se tira la cache.
         _podioCache.clear();
@@ -5696,12 +5723,8 @@ async function registrarEntrenoRapido(btn) {
         const c = row ? Number(row.count_semana ?? 0) : null;
         const m = (row && row.min_semanal != null) ? row.min_semanal : null;
         const detalle = (c != null && m != null) ? ` · ${c}/${m} esta semana` : '';
-        if (estadoDespues.superoTopeDiario) {
-            toast('Ya has superado el máximo diario de este ejercicio.', 'info', 5000);
-        } else {
-            toastDeshacer(`${esCambio ? 'Hecho' : 'Entreno registrado'}${detalle}`,
-                          _rapidoRegistroId, asignadoId);
-        }
+        toastDeshacer(`${esCambio ? 'Hecho' : 'Entreno registrado'}${detalle}`,
+                      _rapidoRegistroId, asignadoId);
         // Hoja opcional de estado emocional, cuando el toast ya se leyó.
         const idSheet = _rapidoRegistroId;
         setTimeout(() => { if (_rapidoRegistroId === idSheet) abrirRapidoSheet(); }, 900);
@@ -6970,7 +6993,8 @@ function pintarLineaProgreso({ count, min, max, estado, modo, valorId, fillId, m
 
     // Rango de la barra: usamos como referencia el target visible.
     const referencia = (min != null) ? min : (max != null ? max : 1);
-    const rango = Math.max(referencia * 1.5, count * 1.2, 1);
+    // Al llegar a la cifra, la barra está llena: 3 / 3 se ve completo.
+    const rango = Math.max(referencia, count, 1);
 
     if (fill) {
         const pct = Math.min(100, Math.max(0, (count / rango) * 100));
@@ -6989,6 +7013,7 @@ function pintarLineaProgreso({ count, min, max, estado, modo, valorId, fillId, m
         if (min != null) positions.push(min);
         if (max != null) positions.push(max);
         marks.innerHTML = positions
+            .filter((p) => p < rango)
             .map((p) => {
                 const left = Math.min(100, (p / rango) * 100);
                 return `<span class="mark" style="left:${left}%"></span>`;
@@ -8061,6 +8086,29 @@ async function fetchAsignadoParametros(asignadoId) {
     }
 }
 
+// Botón de la ficha. Con el tope del día alcanzado no deja apuntar otro; si el
+// último de hoy está sin nota ni vídeo, sigue dejando completarlo.
+function entrenoSinCompletar() {
+    return (_misEntrenosCache || []).find((r) => esDeHoyLocal(r.registrado_en)
+        && r.datos_registro?.tipo !== 'uso' && !r.nota && !r.video_path) || null;
+}
+function pintarBotonReportar(asignadoId) {
+    const btn = document.getElementById('btn-reportar-entreno'), aviso = document.getElementById('tope-hoy');
+    if (!btn || !aviso) return;
+    const row = _progresoCache.get(asignadoId), tope = topeHoy(row);
+    aviso.hidden = !tope;
+    btn.classList.toggle('btn-primary', !tope);
+    btn.classList.toggle('btn-secondary', tope);
+    if (tope) {
+        const completa = !['tarea', 'cambio_rutina'].includes(row.categoria) && !!entrenoSinCompletar();
+        btn.hidden = !completa;
+        btn.textContent = 'Añadir nota o vídeo al de hoy';
+    } else {
+        btn.hidden = false;
+        btn.textContent = Number(row?.count_dia || 0) > 0 ? 'Reportar otro entreno' : 'Reportar entreno';
+    }
+}
+
 function abrirModalEjercicio(ej, ejercicioAsignadoId) {
     setText('modal-ejercicio-titulo', ej.nombre || 'Ejercicio');
     const desc = document.getElementById('modal-ejercicio-desc');
@@ -8144,12 +8192,13 @@ function abrirModalEjercicio(ej, ejercicioAsignadoId) {
     } else {
         if (seccionTarea) seccionTarea.hidden = true;
         if (btnReportar) btnReportar.hidden = false;
-        const _hoy = Number(_progresoCache.get(ejercicioAsignadoId)?.count_dia || 0);
-        if (btnReportar) btnReportar.textContent = _hoy > 0 ? 'Reportar otro entreno' : 'Reportar entreno';
+        _misEntrenosCache = [];
+        pintarBotonReportar(ejercicioAsignadoId);
         renderProgresoEnModal(ejercicioAsignadoId);
         cargarMisEntrenos(ejercicioAsignadoId);
     }
 
+    if (esTarea || esMontajeModal || esHerramienta) document.getElementById('tope-hoy').hidden = true;
     renderPautaEjercicio(ejercicioAsignadoId);
     abrirModal('modal-ejercicio-detalle');
     // Las notas del canal "+ Añadir nota" se quitaron; el cliente deja notas
@@ -10544,10 +10593,14 @@ function abrirModalReporte() {
     const err = document.getElementById('reporte-error');
     if (err) { err.textContent = ''; err.hidden = true; }
 
-    _reporteTranquilidad = null;
+    // Con el tope del día solo se completa el de hoy: parte de lo que ya puso.
+    const _completa = topeHoy(_progresoCache.get(_ejercicioModalActualId)) ? entrenoSinCompletar() : null;
+    if (_completa && tituloModal) tituloModal.textContent = 'Completar el entreno de hoy';
+    _reporteTranquilidad = _completa?.tranquilidad != null ? Number(_completa.tranquilidad) : null;
     document.querySelectorAll('#reporte-tranquilidad .reporte-pill').forEach((p) => {
-        p.classList.remove('is-active');
-        p.setAttribute('aria-checked', 'false');
+        const activa = Number(p.dataset.valor) === _reporteTranquilidad;
+        p.classList.toggle('is-active', activa);
+        p.setAttribute('aria-checked', activa ? 'true' : 'false');
     });
 
     // Specs del adiestrador para este ejercicio asignado (read-only) y
@@ -11244,6 +11297,36 @@ async function guardarReporteEjercicio() {
     const esEdicion = (_editandoRegistroId != null);
     let sumado = false; // el reporte se añadió al entreno que ya estaba marcado hoy
 
+    // Lo de hoy se mira antes de subir nada: si ya está el tope y no hay ninguno
+    // por completar, no se apunta otro.
+    let marcado = null;
+    if (!esEdicion) {
+        try {
+            const { data: deHoy, error: errHoy } = await supabase
+                .from('registros_ejercicio')
+                .select('id, nota, video_path, datos_registro')
+                .eq('ejercicio_asignado_id', asignadoId)
+                .gte('registrado_en', inicioDiaLocalIso())
+                .order('registrado_en', { ascending: false });
+            if (errHoy) throw errHoy;
+            const hechos = (deHoy || []).filter((r) => r.datos_registro?.tipo !== 'uso');
+            const max = Number(_progresoCache.get(asignadoId)?.max_diario) || 0;
+            const tope = max > 0 && hechos.length >= max;
+            // Sin tope, «otro entreno» es otro: siempre suma. Con tope, completa.
+            if (tope) marcado = hechos.find((r) => !r.nota && !r.video_path) || null;
+            if (tope && !marcado) {
+                showErr('Por hoy ya está: este ejercicio ya tiene todos los entrenos del día.');
+                if (btn) btn.disabled = false;
+                return;
+            }
+        } catch (e) {
+            console.error('[reporte] no se pudo leer lo de hoy:', e);
+            showErr('No pudimos guardar el reporte. Inténtalo de nuevo.');
+            if (btn) btn.disabled = false;
+            return;
+        }
+    }
+
     // Video del entreno (opcional). Solo en reporte NUEVO: al editar no se toca
     // el video. Se sube ANTES del insert para persistir el path; si la subida
     // falla, NO bloquea el guardado.
@@ -11287,15 +11370,6 @@ async function guardarReporteEjercicio() {
                 insertPayload.video_path = videoPath;
                 insertPayload.video_subido_en = new Date().toISOString();
             }
-            const hoy0 = new Date(); hoy0.setHours(0, 0, 0, 0);
-            const { data: deHoy, error: errHoy } = await supabase
-                .from('registros_ejercicio')
-                .select('id, nota, video_path, datos_registro')
-                .eq('ejercicio_asignado_id', asignadoId)
-                .gte('registrado_en', hoy0.toISOString())
-                .order('registrado_en', { ascending: false });
-            if (errHoy) throw errHoy;
-            const marcado = (deHoy || []).find((r) => r.datos_registro?.tipo !== 'uso' && !r.nota && !r.video_path);
             if (marcado) {
                 const cambios = { tranquilidad: trq, nota };
                 if (videoPath) { cambios.video_path = videoPath; cambios.video_subido_en = new Date().toISOString(); }
@@ -11318,15 +11392,12 @@ async function guardarReporteEjercicio() {
             // No bloquea el flujo: solo dejamos sin refrescar.
             console.error('[reporte] no se pudo refrescar progreso:', e);
         }
-        const estadoDespues = evaluarProgresoEjercicio(_progresoCache.get(asignadoId));
         const justoCumplido = !cumplidoAntes && _ejercicioCumplido(_progresoCache.get(asignadoId));
-        // Cartel informativo si con este registro el cliente superó el tope
-        // diario del ejercicio. NO bloquea el guardado, sólo avisa.
-        const superoTopeDiario = estadoDespues.superoTopeDiario;
 
         // Refrescar la lista "Mis entrenos" del modal de detalle que
         // queda debajo, así el cliente ve el registro nuevo al cerrar.
         try {
+            if (_ejercicioModalActualId === asignadoId) renderProgresoEnModal(asignadoId);
             await cargarMisEntrenos(asignadoId);
         } catch (e) {
             console.error('[reporte] no se pudo refrescar mis entrenos:', e);
@@ -11348,9 +11419,6 @@ async function guardarReporteEjercicio() {
         cerrarModal('modal-reporte-ejercicio');
         if (sumado) {
             toast('Añadido a vuestro entreno de hoy');
-        } else if (superoTopeDiario) {
-            // Cartel informativo, sin tono reprochador. 5s para que se lea.
-            toast('Ya superaste el máximo diario de este ejercicio.', 'info', 5000);
         } else {
             toast(esEdicion ? 'Cambios guardados' : 'Entreno registrado');
         }
@@ -11381,6 +11449,7 @@ async function marcarTareaHecha() {
     const btn = document.getElementById('reporte-tarea-hecho');
     if (btn) btn.disabled = true;
     try {
+        if (await topeHoyEnBase(asignadoId)) { toast(TOPE_TXT, 'info', 3000); return; }
         const practica_id = await obtenerOCrearPracticaHoy(perroId);
         const { error } = await supabase
             .from('registros_ejercicio')
@@ -11397,15 +11466,11 @@ async function marcarTareaHecha() {
         const hoy = Number(prog?.count_dia || 0);
         const hoyEl = document.getElementById('reporte-tarea-hoy');
         if (hoyEl) hoyEl.textContent = `Hoy: ${hoy} ${hoy === 1 ? 'vez' : 'veces'}`;
+        renderProgresoEnModal(asignadoId);
         try { await cargarMisEntrenos(asignadoId); } catch (e) {}
         if (state.rutinaModo === 'progreso') cargarVistaProgreso();
         await renderRutinaPerroSeleccionado();
-        const estado = evaluarProgresoEjercicio(prog);
-        if (estado && estado.superoTopeDiario) {
-            toast('Ya superaste el máximo diario de esta tarea.', 'info', 4000);
-        } else {
-            toast('¡Hecho!');
-        }
+        toast('¡Hecho!');
     } catch (e) {
         console.error('[tarea-hecha] error:', e);
         toast('No hemos podido guardarlo. Prueba de nuevo.', 'error');
@@ -11499,19 +11564,21 @@ async function cargarMisEntrenos(asignadoId) {
     try {
         const { data, error } = await supabase
             .from('registros_ejercicio')
-            .select('id, registrado_en, datos_registro, tranquilidad, nota, visto_por_admin, comentario_admin, visto_en')
+            .select('id, registrado_en, datos_registro, tranquilidad, nota, video_path, visto_por_admin, comentario_admin, visto_en')
             .eq('ejercicio_asignado_id', asignadoId)
             .order('registrado_en', { ascending: false })
             .limit(10);
         if (error) throw error;
+        if (_ejercicioModalActualId !== asignadoId) return; // ya abrió otra ficha
 
         loading.hidden = true;
+        _misEntrenosCache = data || [];
+        pintarBotonReportar(asignadoId);
         if (!data || data.length === 0) {
             empty.hidden = false;
             lista.hidden = true;
             return;
         }
-        _misEntrenosCache = data;
         lista.innerHTML = data.map(renderMiEntrenoItem).join('');
         lista.hidden = false;
         empty.hidden = true;
@@ -11529,7 +11596,7 @@ function renderMiEntrenoItem(reg) {
     const tq = (reg.tranquilidad != null) ? Number(reg.tranquilidad) : null;
 
     const tqChip = (tq != null)
-        ? `<span class="mientreno-tq mientreno-tq--${tq}">Tq ${tq}</span>`
+        ? `<span class="mientreno-tq mientreno-tq--${tq}" role="img" aria-label="Cómo lo pasó: ${tq} de 5">${['😟', '🙁', '😐', '🙂', '😄'][tq - 1] || ''}</span>`
         : '';
     const datos = repesTexto
         ? `<p class="mientreno-item__datos">${escapeHTML(repesTexto)}</p>`
@@ -12216,7 +12283,7 @@ function bindSeguimiento() {
 // Puente para el entrenamiento guiado (js/entreno.js).
 window.PdliApp = {
     state, progreso: _progresoCache, huella: HUELLA_SVG, pestana: pestanaDe, fmtSeg: fmtSegHumano, toast,
-    practicaHoy: obtenerOCrearPracticaHoy,
+    practicaHoy: obtenerOCrearPracticaHoy, topeHoy, topeHoyEnBase,
     recarga: async () => { _podioCache.clear(); await cargarProgresoPerro(state.perroSeleccionadoId); },
     escribeEquipo: (t) => {
         const ta = document.getElementById('mensaje-textarea'), v = document.getElementById('msj-volver');
