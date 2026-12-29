@@ -9,16 +9,16 @@
 //   · Habla de los últimos siete días. Se guarda en charlas_semana, una por perro y día.
 // Si esa tabla no responde, la charla no se ofrece y el resto de la app sigue igual.
 // =====================================================================
-import { supabase } from './supabase.js?v=t2b';
+import { supabase } from './supabase.js?v=t2c';
 const App = () => window.PdliApp, DIA = 864e5;
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const iso = (d) => d.toLocaleDateString('sv'), masDias = (f, n) => iso(new Date(+new Date(f + 'T12:00') + n * DIA)), entre = (a, b) => Math.round((new Date(b + 'T12:00') - new Date(a + 'T12:00')) / DIA);
 
 // [clave, texto, días, lo que contesta India]
-const OPC = [['casi', 'Casi todos los días', 6, '¡Genial!'], ['algunos', 'Algunos días', 4, '¡Muy bien!'], ['pocas', 'Pocas veces', 2, 'Anotado.'], ['nada', 'Esta semana no', 0, 'Gracias por contármelo.']];
+const OPC = [['casi', 'Casi todos los días', 6, '¡Genial!'], ['algunos', 'Algunos días', 4, '¡Muy bien!'], ['pocas', 'Pocas veces', 2, 'Vale, queda apuntado.'], ['nada', 'Esta semana no', 0, 'Gracias por contármelo.']];
 // Lo que se usa solo cuando hace falta (Charly, 26/12: el contra condicionamiento, si el perro ladra).
 // Se pregunta cuántas veces y no se puntúa: que no haya hecho falta también es buena noticia.
-const OPU = [['u0', 'No ha hecho falta', 0, '¡Qué bien!'], ['u1', '1 o 2 veces', 2, 'Anotado.'], ['u3', 'De 3 a 5 veces', 5, 'Anotado.'], ['u6', 'Más de 5 veces', 6, 'Gracias por contármelo.']];
+const OPU = [['u0', 'No ha hecho falta', 0, '¡Qué bien!'], ['u1', '1 o 2 veces', 2, 'Vale, queda apuntado.'], ['u3', 'De 3 a 5 veces', 5, 'Vale, queda apuntado.'], ['u6', 'Más de 5 veces', 6, 'Gracias por contármelo.']];
 // Lo que tiene un mínimo de días (Charly, 26/12: juguete y masticables, una vez al día).
 const OPN = [['d0', 'Esta semana no', 0], ['d2', '1 o 2 días', 2], ['d4', '3 o 4 días', 4], ['d6', '5 o 6 días', 6], ['d7', 'Todos los días', 7]];
 const TODAS = [...OPC, ...OPU, ...OPN], TXT = Object.fromEntries(TODAS.map((o) => [o[0], o[1]]));
@@ -34,7 +34,15 @@ const nomEj = (f) => f.ejercicios?.nombre || '', prog = (f) => App().progreso.ge
 const esUso = (f) => window.PdliEntreno.usos().includes(f);
 // El objetivo que tenga puesto ese perro manda; si no tiene, una vez al día.
 const meta = (f) => (['Resuelve el juguete', 'Masticables'].includes(nomEj(f)) ? Math.min(7, Number(prog(f).min_semanal) || 7) : 0);
-const textoMeta = (m) => (m >= 7 ? 'una vez al día' : m === 1 ? 'un día por semana' : `${m} días por semana`);
+const textoMeta = (m) => (m >= 7 ? 'todos los días' : m === 1 ? 'un día por semana' : `${m} días por semana`);
+// Lo que contesta India cuando hay un objetivo: qué se busca, dicho entero, y sin reñir (Charly, 29/12).
+const IDEAL = { 'Resuelve el juguete': 'tenga su juguete relleno', 'Masticables': 'tenga algo para masticar' };
+function ecoMeta(n, m, d, perro) {
+    if (d >= m) return `¡Genial! ${m >= 7 ? 'Todos los días es justo lo ideal' : 'Habéis llegado a lo ideal'}.`;
+    const ideal = `Lo ideal es que ${perro} ${IDEAL[n]} ${m >= 7 ? '' : 'al menos '}${textoMeta(m)}.`;
+    if (!d) return `Gracias por contármelo, hay semanas complicadas. ${ideal} Intentadlo la semana que viene.`;
+    return d >= 5 ? `¡Muy bien, casi todos los días! ${ideal} Ya os falta muy poco.` : `¡Bien, ya es un comienzo! ${ideal} Intentad que sea algún día más la semana que viene.`;
+}
 const ops = (f) => (esUso(f) ? OPU : meta(f) ? OPN : OPC);
 // El "No en 3 pasos" no es una rutina: se usa cuando pasa algo, así que no se pregunta.
 const lista = () => { const E = window.PdliEntreno; return E?.habitos ? E.habitos().filter((f) => nomEj(f) !== 'No en 3 pasos').concat(E.masticables(), E.usos()) : []; };
@@ -89,9 +97,11 @@ async function dice(texto, ms = 800) {
 function botones(L) {
     ui().botones(L.map(([texto, fn]) => [texto, () => { ui().botones(null); fn(); }]));
 }
+// Lo que India comenta va en su mensaje y la pregunta siguiente, en otro.
 async function pregunta(antes = '') {
     const f = S.L[S.i]; S.espera = false;
-    if (!await dice(`${antes}${antes ? ' ' : ''}${f.texto}`)) return;
+    if (antes && !await dice(antes, 600)) return;
+    if (!await dice(f.texto)) return;
     ofrece();
 }
 function ofrece() { S.espera = true; botones(S.L[S.i].ops.map((o) => [o[1], () => contesta(o)])); }
@@ -99,7 +109,7 @@ function contesta(o) {
     if (!S?.espera) return;
     const f = S.L[S.i], m = f.meta; S.espera = false; S.r[S.i] = o[0]; S.i += 1;
     ui().pinta('user', o[1]);
-    const eco = m ? (o[2] >= m ? '¡Objetivo cumplido!' : `Anotado. El objetivo es ${textoMeta(m)}: ¡a por ello la semana que viene!`) : o[3];
+    const eco = m ? ecoMeta(f.nombre, m, o[2], S.nom) : o[3];
     if (S.i < S.L.length) pregunta(eco); else fin(eco);
 }
 async function guarda() {
@@ -112,13 +122,14 @@ async function fin(eco = '') {
     const yo = S; ui().escribe(); let bien = true;
     try { await Promise.all([guarda(), espera(800)]); } catch (e) { bien = false; console.error('[charla]', e); }
     ui().calla(); if (S !== yo) return;
+    if (eco) { ui().pinta('assistant', eco); if (bien) { ui().escribe(); await espera(700); ui().calla(); if (S !== yo) return; } }
     if (!bien) {
         ui().pinta('assistant', 'No he podido guardarlo. Comprueba tu conexión: tus respuestas siguen aquí.');
         return botones([['Volver a intentarlo', () => fin()]]);
     }
     S = null;
-    ui().pinta('assistant', `${eco}${eco ? ' ' : ''}Eso es todo, ¡gracias! ${{ hoy: 'El equipo podrá verlo antes de la clase de hoy.', clase: 'El equipo podrá verlo antes de la clase de mañana.' }[yo.t] || 'El equipo podrá verlo para la próxima clase.'} También lo tenéis en «Mi progreso».`);
-    botones([['Me he equivocado, repetir', () => { S = { ...yo, i: 0, r: [], espera: false }; pregunta('Sin problema, empezamos otra vez.'); }]]);
+    ui().pinta('assistant', `Eso es todo, ¡gracias! ${{ hoy: 'El equipo podrá verlo antes de la clase de hoy.', clase: 'El equipo podrá verlo antes de la clase de mañana.' }[yo.t] || 'El equipo podrá verlo para la próxima clase.'} También lo tenéis en «Mi progreso».`);
+    botones([['Me he equivocado, repetir', () => { S = { ...yo, i: 0, r: [], espera: false }; pregunta('Sin problema, empezamos otra vez. Lo que ya me habéis contado sigue guardado: se cambia solo cuando lleguemos al final.'); }]]);
     hechaPrueba = true; App().avisoHecho(); progreso();
 }
 function empieza(t, perro) {
@@ -126,7 +137,7 @@ function empieza(t, perro) {
         const n = nomEj(f), uso = esUso(f);
         return { id: f.ejercicio_id, nombre: n, uso, meta: uso ? 0 : meta(f), ops: ops(f), texto: uso ? `«${n}»: ¿habéis tenido que usarlo esta semana?` : (PREG[n] || (() => `¿Habéis hecho «${n}» esta semana?`))(nom()) };
     });
-    S = { t, perro, L, i: 0, r: [], fecha: iso(new Date()), espera: false };
+    S = { t, perro, nom: nom(), L, i: 0, r: [], fecha: iso(new Date()), espera: false };
 }
 async function abrir(t) {
     const id = perroId(); await App().chatIndia.abre();
@@ -169,13 +180,13 @@ async function progreso() {
     const C = [...H].reverse(), num = (v) => Number(v[1]);
     const una = (f) => {
         const m = meta(f), u = esUso(f), V = C.map((c) => { const r = (Array.isArray(c.respuestas) ? c.respuestas : []).find((x) => x.ejercicio_id === f.ejercicio_id)?.r; return ops(f).some((o) => o[0] === r) ? r : null; });
-        const ult = V.at(-1), bien = ult && num(ult) >= m, pie = !ult ? 'Sin contestar' : m ? `${TXT[ult]} · ${bien ? 'objetivo cumplido' : `el objetivo es ${textoMeta(m)}`}` : TXT[ult];
+        const ult = V.at(-1), bien = ult && num(ult) >= m, pie = !ult ? 'Sin contestar' : m ? `${TXT[ult]} · ${bien ? 'justo lo ideal' : `lo ideal: ${textoMeta(m)}`}` : TXT[ult];
         const color = (v) => (u ? '--st-2' : m ? (num(v) >= m ? '--st-verde' : num(v) ? '--st-ambar' : '--st-rojo') : COLOR[v]);
-        return `<div class="st-hb"><b>${esc(nomEj(f))}</b><span>${pie}</span><div${m ? ` class="st-hb--m" style="--m:${Math.round(m * 46 / 7)}px"` : ''} role="img" aria-label="${m ? `Objetivo: ${textoMeta(m)}. ` : ''}${V.map((v, i) => `${dia(C[i].fecha)}: ${v ? TXT[v] : 'sin contestar'}`).join('. ')}">${V.map((v, i) => `<i><em style="height:${v ? ALTO[v] : 0}px;background:${v ? `var(${color(v)})` : 'none'}"></em><small>${dia(C[i].fecha)}</small></i>`).join('')}</div></div>`;
+        return `<div class="st-hb"><b>${esc(nomEj(f))}</b><span>${pie}</span><div${m ? ` class="st-hb--m" style="--m:${Math.round(m * 46 / 7)}px"` : ''} role="img" aria-label="${m ? `Lo ideal: ${textoMeta(m)}. ` : ''}${V.map((v, i) => `${dia(C[i].fecha)}: ${v ? TXT[v] : 'sin contestar'}`).join('. ')}">${V.map((v, i) => `<i><em style="height:${v ? ALTO[v] : 0}px;background:${v ? `var(${color(v)})` : 'none'}"></em><small>${dia(C[i].fecha)}</small></i>`).join('')}</div></div>`;
     };
     const pon = (k, F) => { document.getElementById('st-card-' + k).hidden = !F.length; document.getElementById(`st-${k}-cuerpo`).innerHTML = F.map(una).join(''); };
     const usos = L.filter(esUso), hab = L.filter((f) => !esUso(f));
-    document.getElementById('st-habitos-sub').textContent = `Lo que le contasteis a India, semana a semana.${hab.some(meta) ? ' La línea de puntos es el objetivo.' : ''}`;
+    document.getElementById('st-habitos-sub').textContent = `Lo que le contasteis a India, semana a semana.${hab.some(meta) ? ' La línea de puntos marca lo ideal.' : ''}`;
     pon('habitos', hab); pon('usos', usos);
 }
 window.PdliCharla = { carga, aviso, progreso, cuando, toca, escrito, enCurso, sigue };
