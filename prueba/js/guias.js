@@ -2,7 +2,7 @@
 // Las cuatro completas siguen en la tienda: sus textos y vídeos no pueden estar aquí, este repositorio es público.
 // Quien ya compró una la abre desde aquí con su enlace personal, que va en su cuenta (mis_guias).
 // El calendario de caricias se guarda en este móvil; todavía no se une al «Seguimiento de conductas» de la app.
-import { supabase } from './supabase.js?v=t2c';
+import { supabase } from './supabase.js?v=t2d';
 const GRATIS = { 'tu-perro-te-habla': 'Tu perro te habla', 'educar-sin-miedo': 'Educar sin miedo' }, ID = 'gu-marco';
 let antes, consume = false;
 const quita = () => { document.getElementById(ID)?.remove(); antes?.isConnected && antes.focus({ preventScroll: true }); };
@@ -26,22 +26,38 @@ async function abre(cual, propia) {
 // Dentro de la app solo en app.perrosdelaisla.es: desde otro dominio el navegador no recordaría el
 // aparato y gastaría uno de los cinco cada vez, así que ahí se abre en una pestaña.
 const LEE = 'https://perrosdelaisla.es/guias/abrir.html?p=';
-let mias = null;
+// Se mira cada vez que se abre la lista y al volver de la tienda: lo recién comprado ya sale como suyo.
+// Mientras se mira, «Conseguir» espera: así nadie paga otra vez una guía que ya tiene.
+const lista = document.getElementById('modal-guias');
+let mirando = 0;
 async function compradas() {
-    if (mias || !document.querySelector('[data-pago]')) return;
+    const P = [...document.querySelectorAll('[data-pago]')]; if (!P.length) return;
+    const yo = ++mirando; P.forEach((a) => { if (!a.dataset.mia) a.classList.add('is-mirando'); });
+    let mias = null;
     try {
-        const { data, error } = await supabase.rpc('mis_guias'); if (error) throw error; mias = data || [];
-    } catch (e) { return console.warn('[guias] sin compras:', e?.message || e); }
-    mias.forEach((g) => {
-        const a = document.querySelector(`[data-pago="${CSS.escape(g.guia)}"]`); if (!a || !g.enlace) return;
-        const fila = a.closest('.guia-item'), titulo = fila.querySelector('.guia-item__nombre').textContent.trim(), valor = fila.querySelector('.guia-item__precio');
-        a.href = LEE + encodeURIComponent(g.enlace); a.textContent = 'Abrir'; a.classList.add('guia-item__cta--free');
+        const r = await Promise.race([supabase.rpc('mis_guias'), new Promise((_ok, ko) => setTimeout(() => ko(new Error('tarda demasiado')), 5000))]);
+        if (r.error) throw r.error; mias = r.data || [];
+    } catch (e) { console.warn('[guias] sin compras:', e?.message || e); }
+    if (yo !== mirando) return;
+    P.forEach((a) => a.classList.remove('is-mirando'));
+    const t = document.getElementById('guias-otra'); if (t) t.textContent = mias ? '¿Ya compraste alguna con otro correo?' : 'No hemos podido comprobar si ya tienes alguna guía. ¿Compraste una?';
+    (mias || []).forEach((g) => {
+        const a = P.find((x) => x.dataset.pago === g.guia); if (!a || !g.enlace) return;
+        const valor = a.closest('.guia-item').querySelector('.guia-item__precio');
+        a.href = LEE + encodeURIComponent(g.enlace); a.dataset.mia = '1'; a.textContent = 'Abrir'; a.classList.add('guia-item__cta--free');
         if (valor) { valor.className = 'guia-item__tuya'; valor.textContent = 'Ya es tuya'; }
-        if (location.hostname === 'app.perrosdelaisla.es') a.addEventListener('click', (e) => { e.preventDefault(); abre(g.guia, { titulo, url: a.href }); });
     });
 }
-const lista = document.getElementById('modal-guias');
-if (lista) new MutationObserver(() => { if (!lista.hidden) compradas(); }).observe(lista, { attributes: true, attributeFilter: ['hidden'] });
+document.addEventListener('click', (e) => {
+    const a = e.target.closest('[data-pago]'); if (!a) return;
+    if (a.classList.contains('is-mirando')) return e.preventDefault();
+    if (!a.dataset.mia || location.hostname !== 'app.perrosdelaisla.es') return;
+    e.preventDefault(); abre(a.dataset.pago, { titulo: a.closest('.guia-item').querySelector('.guia-item__nombre').textContent.trim(), url: a.href });
+});
+if (lista) {
+    new MutationObserver(() => { if (!lista.hidden) compradas(); }).observe(lista, { attributes: true, attributeFilter: ['hidden'] });
+    document.addEventListener('visibilitychange', () => { if (!document.hidden && !lista.hidden && !document.getElementById(ID)) compradas(); });
+}
 // El botón atrás del móvil cierra la guía y nada más: va antes que el control de la app.
 window.addEventListener('popstate', (e) => { if (consume) { consume = false; e.stopImmediatePropagation(); } else if (document.getElementById(ID)) { e.stopImmediatePropagation(); quita(); } }, true);
 document.addEventListener('click', (e) => { const b = e.target.closest('[data-guia]'); if (b) { e.preventDefault(); abre(b.dataset.guia); } });

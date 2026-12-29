@@ -9,8 +9,8 @@
 // instrucciones por WhatsApp.
 // =====================================================================
 
-import { getSupabase, getSessionConTimeout } from '../js/supabase.js?v=t2c';
-import { initJaime } from './jaime.js?v=t2c';
+import { getSupabase, getSessionConTimeout } from '../js/supabase.js?v=t2d';
+import { initJaime } from './jaime.js?v=t2d';
 const supabase = getSupabase('admin');
 
 const SCREENS = {
