@@ -3569,6 +3569,8 @@ body {
 
 /* El boton hereda display de .btn/.modal-ejercicio__reportar, que pisa el atributo hidden. Esta regla lo respeta. */
 .modal-ejercicio__reportar[hidden] { display: none; }
+.tope-hoy { margin: 1.25rem 0; padding: .85rem 1rem; border-radius: 14px; text-align: center; font-weight: 600; color: var(--color-text); background: rgba(107, 122, 58, .14); }
+.tope-hoy:not([hidden]) + .modal-ejercicio__reportar { margin-top: -.4rem; }
 
 .reporte-form {
     display: flex;
@@ -4416,6 +4418,7 @@ body {
 }
 
 .mientreno-tq {
+    line-height: 1.3;
     display: inline-flex;
     align-items: center;
     margin-left: auto;
