@@ -1,4 +1,13 @@
 /* India, entrenamiento guiado, chat de mensajes, tarjetas y política de privacidad (tanda 1, 29/12/2026) */
+/* ── Carpetas: cada ejercicio con su pestaña de protocolo ── */
+.home #rutina-lista .crp{ list-style:none; --tab:#8A867E; }
+.home #rutina-lista .crp__tab{ display:inline-block; max-width:78%; margin-left:12px; padding:6px 14px 5px; border-radius:9px 9px 0 0; background:var(--tab); color:#fff; font:700 11px/1.2 var(--body,Inter),sans-serif; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; vertical-align:bottom; }
+.home #rutina-lista .crp__tab--osc{ color:#1A1A1A; }
+.home #rutina-lista .crp + .crp{ margin-top:8px; }
+.home #rutina-lista .crp__c{ background:var(--c-surface); border:1px solid var(--c-hair); border-top:4px solid var(--tab); border-radius:4px 14px 14px 14px; overflow:hidden; box-shadow:0 3px 0 -1px var(--c-field), 0 4px 0 -1px var(--c-hair); }
+.home #rutina-lista .crp__c > .rutina-fase{ margin:12px 14px 0; }
+.home #rutina-lista .crp .rutina-card{ border:0; border-radius:0; background:none; box-shadow:none; padding:15px 14px; }
+.home #rutina-lista .crp__c > * + .rutina-card, .home #rutina-lista .crp__c > * + .rutina-renglon{ border-top:1px solid var(--c-hair); }
 /* ── Entrada ── */
 .eg-ent{ display:grid; grid-template-columns:104px 1fr; gap:4px 12px; align-items:center; background:var(--c-surface); border:1px solid var(--c-hair); border-radius:16px; padding:12px 14px 14px; margin-bottom:16px; }
 .eg-ent__i svg{ width:104px; height:104px; display:block; }
