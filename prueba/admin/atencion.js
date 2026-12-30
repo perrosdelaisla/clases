@@ -13,7 +13,7 @@
 // neutro y el resto del admin sigue intacto.
 // =====================================================================
 
-import { getSupabase } from '../js/supabase.js?v=t4p';
+import { getSupabase } from '../js/supabase.js?v=t4q';
 const supabase = getSupabase('admin');
 
 // ---- Estado interno del módulo ----

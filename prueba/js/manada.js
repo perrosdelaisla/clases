@@ -6,8 +6,8 @@
 //   Cliente de antes, cargado del 28/12/2026 al 31/01/2027: figura inactivo, con dos meses como si fuera activo.
 //   Terminó las 8 clases: la manada y el podio, para siempre.
 // Los desafíos y el apoyo a la manada llegan después: hasta entonces no se nombran.
-import { indiaHTML } from './india.js?v=t4p';
-import { D } from './manada-datos.js?v=t4p';
+import { indiaHTML } from './india.js?v=t4q';
+import { D } from './manada-datos.js?v=t4q';
 const A = () => window.PdliApp, c = () => D.cuenta;
 const hay = () => c().nivel !== 'no', muro = () => c().nivel === 'muro', bienvenida = () => !!c().bienvenida;
 const cerrado = () => hay() && c().estado === 'inactivo' && !bienvenida();
