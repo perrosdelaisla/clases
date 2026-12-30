@@ -1,14 +1,14 @@
 // Momentos que la familia puede compartir en la Manada: paso superado, bienvenida, fin de las 8 clases, y el consejo
 // de la semana, que solo sube el equipo. Siempre decide la familia, y antes ve cómo va a quedar.
-import { supabase } from './supabase.js?v=t4g';
-import { esc, prepara, MAX_VIDEO } from './manada-datos.js?v=t4g';
-import { hoja } from './manada-hoja.js?v=t4g';
+import { supabase } from './supabase.js?v=t4h';
+import { esc, prepara, MAX_VIDEO } from './manada-datos.js?v=t4h';
+import { hoja } from './manada-hoja.js?v=t4h';
 const A = () => window.PdliApp;
 export const SALUDOS = { hola: ['¡Bienvenidos!', '¡Qué alegría veros!', '¡A disfrutar!'], fin: ['¡Enhorabuena!', '¡Qué equipo!', '¡Seguid así!'] };
 const DIMS = [['fisica', 'Física'], ['emocional', 'Emocional'], ['social', 'Social'], ['cognitiva', 'Cognitiva']];
 export const PAPEL = Array.from({ length: 16 }, (_, i) => `<i style="left:${(i * 37 + 5) % 97}%;top:${(i * 23 + 4) % 58}%;--g:${i * 47}deg;--k:${['#E8B62D', '#D91B1D', '#fff', '#F5EFE0'][i % 4]}"></i>`).join('');
 // #t=0.1: así el iPhone enseña el primer fotograma y no un cuadro negro.
-export const video = (u) => (u ? `<video controls playsinline preload="metadata" src="${esc(u)}#t=0.1"></video>` : '<p class="fm-novideo">El vídeo no se ha podido cargar.</p>');
+export const video = (u, portada) => (u ? `<video controls playsinline preload="metadata"${portada ? ` poster="${esc(portada)}"` : ''} src="${esc(u)}#t=0.1"></video>` : '<p class="fm-novideo">El vídeo no se ha podido cargar.</p>');
 
 export function cuerpo(f) {
     const h = f.hito, p = esc(f.perro);

@@ -1,10 +1,11 @@
 // Compartir lo propio fuera de la app (Instagram, WhatsApp…). Regla de Charly (30/12/2026): lo suyo sale, lo que enseña
 // el equipo no. Aquí se arma la imagen, siempre con el logo y «Perros de la Isla» debajo.
+// Los vídeos, todavía no: hay que ponerles el logo antes.
 // No salen: consejos, rutas, notas de la evaluación ni nada de otra familia. El peligro sí, con el lugar exacto que se
 // marcó en Paseos: es el del peligro, no el de la persona.
-import * as C from './cumple.js?v=t4g';
+import * as C from './cumple.js?v=t4h';
 const TIPOS = ['foto', 'cumple', 'hola', 'paso', 'progreso', 'fin', 'peligro'];
-export const sale = (f) => !!f.propia && TIPOS.includes(f.tipo) && (f.tipo !== 'foto' || !!f.src);
+export const sale = (f) => !!f.propia && TIPOS.includes(f.tipo) && (f.tipo !== 'foto' || (!!f.src && !f.video && f.rutas?.length === 1));
 
 const ROJO = '#D91B1D', NEGRO = '#1A1A1A', CREMA = '#F5EFE0', W = 1080, H = 1350;
 const abre = async (u) => { const i = new Image(); i.src = u; await i.decode(); return i; };

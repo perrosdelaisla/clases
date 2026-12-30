@@ -1,15 +1,15 @@
 // La Manada: el muro de fotos y momentos, dentro de la pestaña que antes era solo Paseos (tanda 4, 30/12/2026).
 // Mientras la base diga que esta cuenta no la tiene (manada_mi_cuenta → «no»), aquí no se dibuja nada y la pestaña
 // sigue siendo la de Paseos. Con la Manada, la pestaña lleva dos botones arriba: Fotos y Paseos.
-import { caratula } from './caratula.js?v=t4g';
-import * as C from './cumple.js?v=t4g';
-import * as V from './manada-avisos.js?v=t4g';
-import * as M from './manada-momentos.js?v=t4g';
-import * as S from './manada-social.js?v=t4g';
-import * as R from './ver.js?v=t4g';
-import { sale, imagen } from './manada-fuera.js?v=t4g';
-import { D, esc, dentro, listo, cuenta, carga, cargaMas, una, pon, quita, publica, prepara, rpc, falla, tira } from './manada-datos.js?v=t4g';
-import { hoja } from './manada-hoja.js?v=t4g';
+import { caratula } from './caratula.js?v=t4h';
+import * as C from './cumple.js?v=t4h';
+import * as V from './manada-avisos.js?v=t4h';
+import * as M from './manada-momentos.js?v=t4h';
+import * as S from './manada-social.js?v=t4h';
+import * as R from './ver.js?v=t4h';
+import { sale, imagen } from './manada-fuera.js?v=t4h';
+import { D, esc, dentro, listo, cuenta, carga, cargaMas, una, pon, quita, publica, prepara, portada, MAX_VIDEO, rpc, falla, tira } from './manada-datos.js?v=t4h';
+import { hoja } from './manada-hoja.js?v=t4h';
 const A = () => window.PdliApp, CARA = './img/india-cara.webp';
 let vista = 'fotos', trayendo = null;
 const caja = () => document.getElementById('mn-muro');
@@ -28,7 +28,7 @@ const pie = (f) => pieDe(f) + S.comentar(f);
 const logro = (f) => { const { n, van, total } = f.prog, ya = total && van >= total; return `<div class="fm-l${ya ? ' fm-l--ya' : ''}">${ya ? M.PAPEL : ''}<pdli-india solo animo="${ya ? 'encantada' : 'orgullosa'}"></pdli-india>
     <h2>${ya ? '¡Semana completa!' : `${n} ${n === 1 ? 'ejercicio' : 'ejercicios'} hoy`}</h2><p>${esc(f.perro)} ${ya ? `ha hecho sus ${total} entrenos de esta semana` : total ? `lleva ${van} de ${total} entrenos esta semana` : 'sigue entrenando'}</p>${total ? `<span class="fm-ba"><i style="width:${Math.min(100, van / total * 100)}%"></i></span>` : ''}</div>`; };
 const fiesta = (f) => { const x = { ...f.cumple, perro: f.perro }; return `<div class="fm-l fm-l--ya">${M.PAPEL}<img class="fm-cu" src="${esc(f.src || CARA)}" alt="Foto de ${esc(f.perro)}"><h2>${esc(C.titulo(x))}</h2><p>${esc(C.detalle(x))}</p></div>`; };
-const cuerpo = (f) => f.hito ? M.cuerpo(f) : f.aviso ? V.cuerpo(f) : f.cumple ? fiesta(f) : f.prog ? logro(f) : `<img src="${esc(f.src || CARA)}" alt="Foto de ${esc(f.perro)}" loading="lazy" draggable="false">`;
+const cuerpo = (f) => f.hito ? M.cuerpo(f) : f.aviso ? V.cuerpo(f) : f.cumple ? fiesta(f) : f.prog ? logro(f) : f.rutas[0] && f.video ? `<div class="co">${M.video(f.video, f.src)}</div>` : `<img src="${esc(f.src || CARA)}" alt="Foto de ${esc(f.perro)}" loading="lazy" draggable="false">`;
 const tarjeta = (f) => `<article class="fm-c" data-id="${f.id}">
     <header><span class="fm-av" data-so="familia" data-k="${f.autor}"><img src="${esc(f.avatar)}" alt=""></span><span class="fm-q" role="button" tabindex="0" data-so="familia" data-k="${f.autor}"><b>${esc(f.quien)}</b><small>${cuando(f.t)}</small></span>
     <button type="button" class="fm-m" data-fm="menu" aria-label="Opciones de esta publicación" aria-expanded="false"><i></i><i></i><i></i></button></header>
@@ -39,16 +39,16 @@ const tarjeta = (f) => `<article class="fm-c" data-id="${f.id}">
 const enOrden = () => { const l = D.fotos.filter(V.sigue), c = l.find((f) => f.hito?.tipo === 'consejo'); return c ? [c, ...l.filter((f) => f !== c)] : l; };
 
 // ── La pestaña ──
-const NORMAS = ['Con respeto: aquí hay perros y familias en momentos muy distintos.', 'Las fotos, mejor sin otras personas ni el portal de casa. Nada de direcciones ni teléfonos (el tuyo, solo si se pierde tu perro).', 'Sin ventas ni adopciones.', 'Si se pierde tu perro, publícalo con una foto, dónde lo viste por última vez y tu teléfono: la manada te ayuda a buscarlo.', 'Para las dudas de tu perro, escribe al equipo: cada perro lleva su propio plan.', 'Si ves algo que no está bien, toca «Avisar al equipo» y lo revisamos.'];
+const NORMAS = ['Con respeto: aquí hay perros y familias en momentos muy distintos.', 'Las fotos y los vídeos, mejor sin otras personas ni el portal de casa. Nada de direcciones ni teléfonos (el tuyo, solo si se pierde tu perro).', 'Sin ventas ni adopciones.', 'Si se pierde tu perro, publícalo con una foto, dónde lo viste por última vez y tu teléfono: la manada te ayuda a buscarlo.', 'Para las dudas de tu perro, escribe al equipo: cada perro lleva su propio plan.', 'Si ves algo que no está bien, toca «Avisar al equipo» y lo revisamos.'];
 const normas = () => `<ul class="fm-no">${NORMAS.map((n) => `<li>${n}</li>`).join('')}</ul>`;
 const entrada = () => { const n = D.nombre || '', con = A().state.perros.map((p) => p.nombre?.trim().split(' ')[0]).filter(Boolean).join(' y ');
-    return `<section class="mv-pa fm-en"><pdli-india class="india-d" animo="encantada"></pdli-india><h2>Bienvenidos a la manada</h2><p>Fotos, rutas y avisos de las familias que entrenan con Perros de la Isla. Solo la ven ellas.</p>
+    return `<section class="mv-pa fm-en"><pdli-india class="india-d" animo="encantada"></pdli-india><h2>Bienvenidos a la manada</h2><p>Fotos, vídeos, rutas y avisos de las familias que entrenan con Perros de la Isla. Solo la ven ellas.</p>
         <label for="fm-no">¿Cómo quieres que te llamen?</label><input id="fm-no" maxlength="20" autocomplete="off" value="${esc(n)}"><p class="mv-pa-s">Te verán como <b id="fm-vn">${esc(n)}</b>${con ? ` con ${esc(con)}` : ''}. No hace falta el apellido.</p>
         <h3>Las normas</h3>${normas()}<button type="button" class="eg-btn" data-fm="entrar">Acepto las normas y entro</button><p class="mv-pa-s"><a href="#" data-privacidad>Política de privacidad</a></p></section>`; };
 function pinta() {
     const c = caja(), z = document.getElementById('mn-cab'); if (!c || !z || !hay()) return;
     const fuera = document.getElementById('tab-paseos'); fuera.classList.toggle('mn-paseos-on', vista === 'paseos');
-    z.innerHTML = `<div class="fm${vista === 'paseos' ? ' fm--p' : ''}"><header class="fm-h"><h1>La manada</h1>${listo() && vista === 'fotos' ? S.botonMenu() : ''}</header><div class="fm-seg" role="group" aria-label="La manada">${[['fotos', 'Fotos'], ['paseos', 'Paseos']].map(([k, n]) => `<button type="button" data-fm="ver" data-v="${k}" aria-pressed="${vista === k}">${n}</button>`).join('')}</div></div>`;
+    z.innerHTML = `<div class="fm${vista === 'paseos' ? ' fm--p' : ''}"><header class="fm-h"><h1>La manada</h1>${listo() && vista === 'fotos' ? S.botonMenu() : ''}</header><div class="fm-seg" role="group" aria-label="La manada">${[['fotos', 'Feed'], ['paseos', 'Paseos']].map(([k, n]) => `<button type="button" data-fm="ver" data-v="${k}" aria-pressed="${vista === k}">${n}</button>`).join('')}</div></div>`;
     document.getElementById('mn-paseos').hidden = vista !== 'paseos'; c.hidden = vista === 'paseos'; S.marca();
     if (vista === 'paseos') return;
     if (muro()) { c.innerHTML = `<div class="fm">${window.PdliManada.panel()}</div>`; return; }
@@ -57,7 +57,7 @@ function pinta() {
     // Si alguien está escribiendo un comentario o viendo un vídeo, no se le toca la pantalla.
     if ([...c.querySelectorAll('.so-f input')].some((i) => i.value.trim()) || [...c.querySelectorAll('video')].some((v) => !v.paused)) return;
     const l = enOrden();
-    c.innerHTML = `<div class="fm"><input type="file" id="fm-file" accept="image/*" hidden>${l.map(tarjeta).join('') || '<section class="mv-pa"><h2>Todavía no hay nada</h2><p>Sé la primera familia en compartir una foto.</p><button type="button" class="eg-btn" data-fm="sube">Publicar una foto</button></section>'}${D.mas ? '<button type="button" class="eg-btn eg-btn--b" data-fm="mas">Ver más</button>' : ''}<p class="fm-fin">Solo la ven las familias que entrenan con Perros de la Isla.</p></div>`;
+    c.innerHTML = `<div class="fm"><input type="file" id="fm-file" accept="image/*,video/*" hidden>${l.map(tarjeta).join('') || '<section class="mv-pa"><h2>Todavía no hay nada</h2><p>Sé la primera familia en compartir algo.</p><button type="button" class="eg-btn" data-fm="sube">Publicar una foto o un vídeo</button></section>'}${D.mas ? '<button type="button" class="eg-btn eg-btn--b" data-fm="mas">Ver más</button>' : ''}<p class="fm-fin">Solo la ven las familias que entrenan con Perros de la Isla.</p></div>`;
     R.repone();
 }
 // Trae lo último. Lo que ya estaba se ve mientras tanto.
@@ -91,12 +91,30 @@ function irAlMuro(id) { sinCaratula = true; vista = 'fotos'; monta(); if (A().st
 async function comparte(p) { const id = await publica(p); irAlMuro(id)?.classList.add('fm-nueva'); A().toast('Compartido con la manada', 'success'); return id; }
 const envio = { get quien() { return miFirma(); }, publica: comparte };
 const base = (hito) => { const p = perro(); return { perro: C.corto(p), cara: p?.foto_url || CARA, hito }; };
+// Un vídeo que pesa mucho se prepara en el propio móvil antes de subirlo, igual que los de los entrenos.
+async function aligera(file, h) {
+    const V = A().video; if (file.size <= V.directo) return file;
+    let r = null; const p = h.querySelector('[role=status]');
+    if (V.puede() && file.size <= V.tope) try { r = await V.comprime(file, (x) => { p.textContent = `Preparando el vídeo… ${Math.round(x * 100)} %. No cierres la app.`; }); } catch (e) { console.warn('[manada] vídeo:', e?.message || e); }
+    p.textContent = ''; if (r && r.size < file.size) file = r;
+    if (file.size > MAX_VIDEO) throw Object.assign(new Error('Ese vídeo pesa demasiado. Prueba con uno más corto.'), { visible: true });
+    return file;
+}
 function hojaFoto(file) {
-    const p = perro(); hoja(`<h2 id="fm-ht">Compartir con la manada</h2>
-        <img src="${URL.createObjectURL(file)}" alt="Tu foto"><label>¿Qué estaba haciendo? <em>(si quieres)</em><textarea id="fm-tx" maxlength="200" rows="2" placeholder="Escribe algo corto"></textarea></label>
-        <p>La verán otras familias como <b>${esc(miFirma())}</b>. Mejor sin personas ni el portal de casa.</p>
+    const p = perro(), v = file.type.startsWith('video/'), u = URL.createObjectURL(file); hoja(`<h2 id="fm-ht">Compartir con la manada</h2>
+        ${v ? `<div class="av-pv"><div class="co">${M.video(u)}</div></div>` : `<img src="${u}" alt="Tu foto">`}<label>¿Qué estaba haciendo? <em>(si quieres)</em><textarea id="fm-tx" maxlength="200" rows="2" placeholder="Escribe algo corto"></textarea></label>
+        <p>${v ? 'Lo' : 'La'} verán otras familias como <b>${esc(miFirma())}</b>. Mejor sin personas ni el portal de casa.</p><p role="status"></p>
         <button type="button" class="eg-btn" data-h="si">Compartir</button><button type="button" class="eg-btn eg-btn--b" data-h="no">Ahora no</button>`,
-    (_b, h) => comparte({ tipo: 'foto', perroId: p?.id, foto: file, texto: h.querySelector('#fm-tx').value.trim() }));
+    async (_b, h) => {
+        const x = { tipo: 'foto', perroId: p?.id, texto: h.querySelector('#fm-tx').value.trim() }; if (!v) return comparte({ ...x, foto: file });
+        h.querySelector('video')?.pause(); const listo = await aligera(file, h); h.querySelector('[role=status]').textContent = 'Subiendo el vídeo… No cierres la app.';
+        try { return await comparte({ ...x, video: listo, foto: await portada(file) }); } finally { h.querySelector('[role=status]').textContent = ''; }
+    });
+}
+async function elegido(f) {
+    if (!f.type.startsWith('video/')) { try { hojaFoto(await prepara(f)); } catch (_e) { A().toast('No hemos podido abrir esa foto. Prueba con otra.', 'error'); } return; }
+    const s = await A().video.dura(f).catch(() => null); if (s > A().video.segundos) return A().toast('El vídeo dura más de 1 minuto. Elige uno más corto.', 'error');
+    hojaFoto(f);
 }
 const CUMPLE = 'pdli_manada_cumple', claveCumple = (x) => `${x.perroId}_${new Date().getFullYear()}_${x.tipo}`;
 const cumpleCompartido = (x) => { try { if ((JSON.parse(localStorage.getItem(CUMPLE)) || []).includes(claveCumple(x))) return true; } catch (_e) { /* modo privado */ } return D.fotos.some((f) => f.propia && f.cumple?.tipo === x.tipo && f.perroId === x.perroId && Date.now() - f.t < 864e5); };
@@ -183,7 +201,7 @@ document.addEventListener('input', (e) => { if (e.target.id === 'fm-no') documen
 document.addEventListener('change', async (e) => {
     if (e.target.id !== 'fm-file') return; const f = e.target.files[0]; e.target.value = ''; if (!f) return;
     if (!perro()) return A().toast('Primero añade a tu perro en Rutina', 'error');
-    try { hojaFoto(await prepara(f)); } catch (_e) { A().toast('No hemos podido abrir esa foto. Prueba con otra.', 'error'); }
+    elegido(f);
 });
 
 // ── En la ficha del perro ── botón discreto para presentarlo y, el día de su fiesta, para compartirla (Charly, 27/12).

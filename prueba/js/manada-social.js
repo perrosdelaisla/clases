@@ -3,11 +3,11 @@
 // escribirse y mandarse vídeos. Solo se ve el ejercicio en común, nunca el protocolo ni el problema del perro.
 // Reglas: el equipo puede quitar cualquier comentario, cada persona borra los suyos y los de sus publicaciones, y todas
 // pueden avisar; solo se escriben quienes aceptaron la invitación; se puede bloquear. Todo va por persona, no por familia.
-import * as R from './ver.js?v=t4g';
-import * as T from './manada-regalos.js?v=t4g';
-import { D, esc, rpc, falla, listo, firma, caraDe, url, tarjetas, pendientes, sube, prepara, tira, quita, MAX_VIDEO } from './manada-datos.js?v=t4g';
-import { hoja, cierraHoja } from './manada-hoja.js?v=t4g';
-import { video } from './manada-momentos.js?v=t4g';
+import * as R from './ver.js?v=t4h';
+import * as T from './manada-regalos.js?v=t4h';
+import { D, esc, rpc, falla, listo, firma, caraDe, url, tarjetas, pendientes, sube, prepara, tira, quita, MAX_VIDEO } from './manada-datos.js?v=t4h';
+import { hoja, cierraHoja } from './manada-hoja.js?v=t4h';
+import { video } from './manada-momentos.js?v=t4h';
 const A = () => window.PdliApp, MIN = 6e4;
 let app = {};
 export function inicia(x) { app = x; T.inicia({ chat, abrirCharla, marca }); }
@@ -21,7 +21,7 @@ const comunesDe = (p) => (p.comunes || []).map((e) => e.nombre).join(', ');
 const punto = (n) => n ? `<b class="so-n" aria-label="${n} pendientes">${n}</b>` : '';
 const arriba = (attr, t, d, n = 0) => `<button type="button" class="so-menu" ${attr} aria-label="${t}">${svg(d)}${punto(n)}</button>`;
 // Un solo menú para la Manada (Charly, 27/12: «no agregues botones por todos lados»). Lo que se sume, va aquí.
-export const botonMenu = () => `<span class="so-top">${arriba('data-fm="sube"', 'Publicar una foto', 'M12 5v14M5 12h14')}${arriba('data-so="avisos"', 'Avisos', 'M18 16V11a6 6 0 0 0-12 0v5l-2 2h16ZM10 21h4', D.piden.length)}${arriba('data-so="mensajes"', 'Mensajes', 'M4 5h16v11H9l-5 4Z', D.sinLeer.length)}${arriba('data-so="menumanada"', 'Menú de la Manada', 'M4 7h16M4 12h16M4 17h16')}</span>`;
+export const botonMenu = () => `<span class="so-top">${arriba('data-fm="sube"', 'Publicar una foto o un vídeo', 'M12 5v14M5 12h14')}${arriba('data-so="avisos"', 'Avisos', 'M18 16V11a6 6 0 0 0-12 0v5l-2 2h16ZM10 21h4', D.piden.length)}${arriba('data-so="mensajes"', 'Mensajes', 'M4 5h16v11H9l-5 4Z', D.sinLeer.length)}${arriba('data-so="menumanada"', 'Menú de la Manada', 'M4 7h16M4 12h16M4 17h16')}</span>`;
 // El punto rojo en la pestaña, visible desde cualquier parte de la app, y los numeritos de arriba.
 export function marca() {
     const b = document.querySelector('.bottom-nav__btn[data-tab-target="paseos"]'); if (!b) return;

@@ -6,8 +6,8 @@
 //   Cliente de antes, cargado del 28/12/2026 al 31/01/2027: figura inactivo, con dos meses como si fuera activo.
 //   Terminó las 8 clases: la manada y el podio, para siempre.
 // Los desafíos y el apoyo a la manada llegan después: hasta entonces no se nombran.
-import { indiaHTML } from './india.js?v=t4g';
-import { D } from './manada-datos.js?v=t4g';
+import { indiaHTML } from './india.js?v=t4h';
+import { D } from './manada-datos.js?v=t4h';
 const A = () => window.PdliApp, c = () => D.cuenta;
 const hay = () => c().nivel !== 'no', muro = () => c().nivel === 'muro', bienvenida = () => !!c().bienvenida;
 const cerrado = () => hay() && c().estado === 'inactivo' && !bienvenida();
@@ -24,7 +24,7 @@ const bloque = () => `<div class="mn-sep"><span class="mn-sep__l"></span><span c
         ${carta('guiado', ic('india-d3'), 'Entrenar con India', 'Ejercicio a ejercicio, con su ayuda')}
         ${carta('progreso', trazo('M4 20V10M12 20V4M20 20v-7'), 'Su progreso', 'Cómo avanza semana a semana')}
         ${carta('jaime', ic('india-cara'), 'Preguntar a India', 'Te explica la app y tus ejercicios, a cualquier hora')}
-        ${carta('muro', trazo('M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2M13 7a4 4 0 1 1-8 0 4 4 0 0 1 8 0M23 21v-2a4 4 0 0 0-3-3.87M16 3.13a4 4 0 0 1 0 7.75'), 'La manada', 'Fotos, rutas y avisos de otras familias')}</div>`;
+        ${carta('muro', trazo('M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2M13 7a4 4 0 1 1-8 0 4 4 0 0 1 8 0M23 21v-2a4 4 0 0 0-3-3.87M16 3.13a4 4 0 0 1 0 7.75'), 'La manada', 'Fotos, vídeos, rutas y avisos de otras familias')}</div>`;
 const CARTAS = ['guiado', 'progreso', 'jaime', 'muro'];
 function abre(k) {
     if (k === 'jaime') return A().chat();
@@ -40,7 +40,7 @@ const panel = () => `<section class="mv-pa">${indiaHTML('vamos')}<h2>La manada o
 // ── «Tu categoría»: qué incluye cada una ──
 const base = [['Entrenar con India', 'Tus ejercicios, uno a uno y con su ayuda'], ['Tus ejercicios y resúmenes', 'Lo que practicar y lo visto en cada clase'], ['El progreso de tu perro', 'Cómo avanza semana a semana'], ['India', 'Te explica la app y tus ejercicios, a cualquier hora'],
     ['Mensajes con el equipo', 'Para lo que necesites contarnos'], ['Su salud y su bienestar', 'Recordatorios y evaluación'], ['Paseos', 'Rutas y avisos de peligros']];
-const MANADA = ['La manada', 'Fotos, comentarios y mensajes con otras familias'], PODIO = ['El podio', 'Los perros que más entrenan y las familias que más ayudan'], MITAD = ['Guías', 'Las dos gratuitas, y las otras cuatro a mitad de su valor'];
+const MANADA = ['La manada', 'Fotos, vídeos, comentarios y mensajes con otras familias'], PODIO = ['El podio', 'Los perros que más entrenan y las familias que más ayudan'], MITAD = ['Guías', 'Las dos gratuitas, y las otras cuatro a mitad de su valor'];
 const incluye = (k) => k === 'inactivo' && bienvenida() ? [['Todo abierto', `Como en clases, hasta el ${dia(c().fin)}`], ...incluye('activo')] : ({
     activo: [...base, MANADA, PODIO, MITAD], veterano: [...base, ['La manada', 'Vuestra para siempre'], PODIO, prestadas() ? ['Guías', `Las seis, abiertas hasta el ${dia(c().fin)}`] : c().estado === 'veterano' ? MITAD : ['Guías', 'Las seis, abiertas durante dos meses']],
     inactivo: [...base, ['La manada', cerrado() ? muro() ? 'Se abre al volver a las clases' : `Abierta hasta el ${dia(c().fin)}` : 'Dos semanas más'], ['Guías', 'Las dos gratuitas. Las otras cuatro se consiguen aparte']],

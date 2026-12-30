@@ -2,7 +2,7 @@
 // Es el único archivo de la Manada que habla con la base, siempre por funciones (manada_*) y con la sesión de cada
 // persona. Las tablas no se leen directamente. Las fotos y los vídeos están en un cubo privado: se piden con un
 // enlace que caduca y solo se da a quien puede verlos.
-import { supabase } from './supabase.js?v=t4g';
+import { supabase } from './supabase.js?v=t4h';
 const CUBO = 'manada', VIVE = 6 * 3600, CARA = './img/india-cara.webp';
 export const esc = (t) => String(t ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
 
@@ -61,6 +61,16 @@ export async function prepara(file) {
     } finally { URL.revokeObjectURL(u); }
 }
 // Lo que se borra o se cambia deja de ocupar sitio. Si alguien lo reportó, la base no lo suelta hasta revisarlo.
+// El primer fotograma, para que el vídeo no salga en negro mientras carga. Si el móvil no lo da, va sin él.
+export async function portada(file) {
+    const v = document.createElement('video'), u = URL.createObjectURL(file); v.muted = true; v.playsInline = true; v.preload = 'auto';
+    try {
+        const espera = (que) => new Promise((ok, ko) => { v.addEventListener(que, ok, { once: true }); v.addEventListener('error', ko, { once: true }); setTimeout(ko, 6000); });
+        const ya = espera('loadeddata'); v.src = u; v.load(); await ya; const en = espera('seeked'); v.currentTime = Math.min(.1, (v.duration || 1) / 2); await en;
+        const k = Math.min(1, 1280 / Math.max(v.videoWidth, v.videoHeight)), c = document.createElement('canvas'); c.width = v.videoWidth * k; c.height = v.videoHeight * k; c.getContext('2d').drawImage(v, 0, 0, c.width, c.height);
+        const b = await new Promise((ok) => c.toBlob(ok, 'image/jpeg', .8)); return b && new File([b], 'portada.jpg', { type: 'image/jpeg' });
+    } catch (_e) { return null; } finally { v.removeAttribute('src'); URL.revokeObjectURL(u); }
+}
 export const tira = (...rutas) => { const l = rutas.flat().filter((r) => r?.startsWith(`${D.yo?.id}/`)); if (l.length) supabase.storage.from(CUBO).remove(l).catch(() => {}); };
 
 // ── De la base a lo que se dibuja ──

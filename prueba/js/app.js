@@ -16,14 +16,14 @@
 // lo suyo en perros, planes_caso, ejercicios_asignados, citas, etc.
 // =====================================================================
 
-import { supabase, getSessionConTimeout, recuperarSesionDeStorage } from './supabase.js?v=t4g';
-import { initSwipeTabs } from './swipe-tabs.js?v=t4g';
+import { supabase, getSessionConTimeout, recuperarSesionDeStorage } from './supabase.js?v=t4h';
+import { initSwipeTabs } from './swipe-tabs.js?v=t4h';
 import {
     estadoChipFrecuencia,
     COLOR_CHIP_FRECUENCIA,
     textoChipFrecuencia,
-    textoObjetivoBajoNombre, esEntreno, pasosSuperados, calcularCumplimiento, lunesDe } from './frecuencia.js?v=t4g';
-import { activarNotificaciones, desactivarNotificaciones, estadoNotificaciones } from './push-cliente.js?v=t4g';
+    textoObjetivoBajoNombre, esEntreno, pasosSuperados, calcularCumplimiento, lunesDe } from './frecuencia.js?v=t4h';
+import { activarNotificaciones, desactivarNotificaciones, estadoNotificaciones } from './push-cliente.js?v=t4h';
 
 // Intro UCM: duración mínima del telón de arranque para que la animación se
 // vea entera aunque los datos carguen rápido.
@@ -12598,6 +12598,7 @@ window.PdliApp = {
         if (!ta.value.trim()) ta.value = t; // si ya tenía algo escrito, no se pisa
         ta.dispatchEvent(new Event('input')); ta.style.height = 'auto'; ta.style.height = Math.min(ta.scrollHeight, 170) + 'px'; ta.scrollTop = ta.scrollHeight; ta.focus({ preventScroll: true }); ta.setSelectionRange(ta.value.length, ta.value.length);
     },
+    video: { comprime: comprimirVideo, puede: soportaCompresionVideo, dura: leerDuracionVideo, segundos: VIDEO_MAX_SEG, directo: VIDEO_DIRECTO_MAX_BYTES, tope: VIDEO_COMPRIMIR_MAX_BYTES },
     // Desde Paseos: abre Mi progreso en el podio de ayudas.
     verPodio: (tipo) => {
         if (window.PdliManada?.cerrado()) return toast('El podio se abre al volver a las clases');

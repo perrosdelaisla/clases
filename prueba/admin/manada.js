@@ -1,13 +1,13 @@
 // Moderar la Manada (tanda 4): lo que avisan las familias y lo último que se publicó. Todo pasa por funciones de la
 // base que comprueban que quien pregunta es del equipo. De una conversación privada solo llega lo que alguien avisó.
-import { getSupabase, getSessionConTimeout } from '../js/supabase.js?v=t4g';
+import { getSupabase, getSessionConTimeout } from '../js/supabase.js?v=t4h';
 const supabase = getSupabase('admin'), $ = (i) => document.getElementById(i);
 const esc = (t) => String(t ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
 const dia = (t) => new Date(t).toLocaleString('es-ES', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit', timeZone: 'Europe/Madrid' });
 let d = null, ver = 'reportes', url = {}, reloj = 0;
 const toast = (t) => { const x = $('toast'); x.textContent = t; x.hidden = false; clearTimeout(reloj); reloj = setTimeout(() => { x.hidden = true; }, 3500); };
 const rpc = async (n, a) => { const { data, error } = await supabase.rpc(n, a); if (error) throw error; return data; };
-const TIPO = { foto: 'Foto', progreso: 'Entreno', cumple: 'Cumpleaños', paso: 'Paso superado', hola: 'Presentación', fin: '8 clases', consejo: 'Consejo', peligro: 'Peligro', ruta: 'Ruta' };
+const TIPO = { foto: 'Foto o vídeo', progreso: 'Entreno', cumple: 'Cumpleaños', paso: 'Paso superado', hola: 'Presentación', fin: '8 clases', consejo: 'Consejo', peligro: 'Peligro', ruta: 'Ruta' };
 const QUE = { publicacion: 'una publicación', comentario: 'un comentario', anuncio: 'un regalo o intercambio', charla: 'una conversación' };
 
 const archivo = (r) => (!r ? '' : !url[r] ? '<small>(el archivo ya no está)</small>' : /\.(mp4|mov|webm)$/.test(r) ? `<video controls playsinline preload="metadata" src="${esc(url[r])}#t=0.1"></video>` : `<img src="${esc(url[r])}" alt="" loading="lazy">`);
