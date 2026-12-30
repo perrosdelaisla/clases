@@ -55,6 +55,18 @@
         window[si ? 'addEventListener' : 'removeEventListener']('devicemotion', mueve);
     }
     const tocado = (f) => { if (video !== f) { video = f; cerrado = false; } escucha(true); mira(); };
+    // Chrome corta el sensor a la app mientras el foco lo tiene una web de fuera, o sea, después
+    // de tocar el vídeo. Se le devuelve el foco a la app; el vídeo sigue sonando igual. Tras otro
+    // toque se espera un poco, para no cerrarles los ajustes de YouTube en la cara.
+    let vuelta = 0;
+    const recupera = (ms) => {
+        clearTimeout(vuelta);
+        vuelta = setTimeout(() => {
+            if (!video?.isConnected || document.fullscreenElement || document.activeElement !== video) return;
+            const m = video.parentElement; m.tabIndex = -1; m.style.outline = 'none'; m.focus({ preventScroll: true });
+        }, ms);
+    };
+    const tactil = matchMedia('(pointer: coarse)').matches;
     // Se sabe que lo han tocado porque YouTube avisa de que suena o porque el foco pasa a él.
     document.addEventListener('load', (e) => {
         const f = e.target; if (!f.matches?.(SEL)) return;
@@ -66,15 +78,15 @@
         let d; try { d = JSON.parse(e.data); } catch (_e) { return; }
         if (d?.event) f.dataset.oido = '1';
         const est = d?.event === 'onStateChange' ? d.info : d?.info?.playerState;
-        if (est === 1) tocado(f); else if (est === 0 && f === video) { video = null; escucha(false); mira(); }
+        if (est === 1) { tocado(f); if (tactil) recupera(300); } else if (est === 0 && f === video) { video = null; escucha(false); mira(); }
     });
-    window.addEventListener('blur', () => setTimeout(() => { const f = document.activeElement; if (f?.matches?.(SEL)) tocado(f); }));
+    window.addEventListener('blur', () => setTimeout(() => { const f = document.activeElement; if (f?.matches?.(SEL)) { tocado(f); if (tactil) recupera(4000); } }));
     // Con el botón de pantalla completa de YouTube, también en horizontal.
     document.addEventListener('fullscreenchange', () => {
         const f = document.fullscreenElement, o = screen.orientation;
         if (f?.matches?.(SEL)) { video = f; cerrado = false; escucha(true); }
         try { if (f?.matches?.(SEL)) { if (!vertical(f)) o?.lock?.('landscape')?.catch?.(() => {}); } else if (!f) o?.unlock?.(); } catch (_e) { /* no deja: queda como siempre */ }
-        mira();
+        mira(); if (!f && video && tactil) recupera(300);
     });
     window.addEventListener('popstate', () => setTimeout(mira));
     const cambia = () => { lado = cand = 0; desde = Date.now(); mira(); };
