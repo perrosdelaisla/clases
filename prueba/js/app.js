@@ -16,14 +16,14 @@
 // lo suyo en perros, planes_caso, ejercicios_asignados, citas, etc.
 // =====================================================================
 
-import { supabase, getSessionConTimeout, recuperarSesionDeStorage } from './supabase.js?v=t4h';
-import { initSwipeTabs } from './swipe-tabs.js?v=t4h';
+import { supabase, getSessionConTimeout, recuperarSesionDeStorage } from './supabase.js?v=t4i';
+import { initSwipeTabs } from './swipe-tabs.js?v=t4i';
 import {
     estadoChipFrecuencia,
     COLOR_CHIP_FRECUENCIA,
     textoChipFrecuencia,
-    textoObjetivoBajoNombre, esEntreno, pasosSuperados, calcularCumplimiento, lunesDe } from './frecuencia.js?v=t4h';
-import { activarNotificaciones, desactivarNotificaciones, estadoNotificaciones } from './push-cliente.js?v=t4h';
+    textoObjetivoBajoNombre, esEntreno, pasosSuperados, calcularCumplimiento, lunesDe } from './frecuencia.js?v=t4i';
+import { activarNotificaciones, desactivarNotificaciones, estadoNotificaciones } from './push-cliente.js?v=t4i';
 
 // Intro UCM: duración mínima del telón de arranque para que la animación se
 // vea entera aunque los datos carguen rápido.
@@ -11232,7 +11232,7 @@ async function prepararVideoGrande() {
     await procesarVideoFile(comprimido.size < file.size ? comprimido : file, true);
 }
 
-async function comprimirVideo(file, onProgreso) {
+async function comprimirVideo(file, onProgreso, maxSeg = VIDEO_MAX_SEG, bps = VIDEO_COMPRIMIR_BPS) {
     const url = URL.createObjectURL(file);
     const video = document.createElement('video');
     video.preload = 'auto';
@@ -11318,7 +11318,7 @@ async function comprimirVideo(file, onProgreso) {
             'video/webm',
         ];
         const mime = candidatos.find((m) => { try { return MediaRecorder.isTypeSupported(m); } catch (_) { return false; } }) || '';
-        const opciones = { videoBitsPerSecond: VIDEO_COMPRIMIR_BPS, audioBitsPerSecond: 64000 };
+        const opciones = { videoBitsPerSecond: bps, audioBitsPerSecond: 64000 };
         if (mime) opciones.mimeType = mime;
         rec = new MediaRecorder(stream, opciones);
 
@@ -11346,7 +11346,7 @@ async function comprimirVideo(file, onProgreso) {
         pintar();
 
         // Red de seguridad: si el video se atasca, cortamos igual.
-        guardia = setTimeout(() => { try { rec.stop(); } catch (_) {} }, (VIDEO_MAX_SEG + 15) * 1000);
+        guardia = setTimeout(() => { try { rec.stop(); } catch (_) {} }, (maxSeg + 15) * 1000);
         await fin;
         if (onProgreso) onProgreso(1);
 
@@ -12598,7 +12598,7 @@ window.PdliApp = {
         if (!ta.value.trim()) ta.value = t; // si ya tenía algo escrito, no se pisa
         ta.dispatchEvent(new Event('input')); ta.style.height = 'auto'; ta.style.height = Math.min(ta.scrollHeight, 170) + 'px'; ta.scrollTop = ta.scrollHeight; ta.focus({ preventScroll: true }); ta.setSelectionRange(ta.value.length, ta.value.length);
     },
-    video: { comprime: comprimirVideo, puede: soportaCompresionVideo, dura: leerDuracionVideo, segundos: VIDEO_MAX_SEG, directo: VIDEO_DIRECTO_MAX_BYTES, tope: VIDEO_COMPRIMIR_MAX_BYTES },
+    video: { comprime: comprimirVideo, puede: soportaCompresionVideo, dura: leerDuracionVideo, directo: VIDEO_DIRECTO_MAX_BYTES, tope: VIDEO_COMPRIMIR_MAX_BYTES },
     // Desde Paseos: abre Mi progreso en el podio de ayudas.
     verPodio: (tipo) => {
         if (window.PdliManada?.cerrado()) return toast('El podio se abre al volver a las clases');

@@ -1,15 +1,15 @@
 // La Manada: el muro de fotos y momentos, dentro de la pestaña que antes era solo Paseos (tanda 4, 30/12/2026).
 // Mientras la base diga que esta cuenta no la tiene (manada_mi_cuenta → «no»), aquí no se dibuja nada y la pestaña
 // sigue siendo la de Paseos. Con la Manada, la pestaña lleva dos botones arriba: Fotos y Paseos.
-import { caratula } from './caratula.js?v=t4h';
-import * as C from './cumple.js?v=t4h';
-import * as V from './manada-avisos.js?v=t4h';
-import * as M from './manada-momentos.js?v=t4h';
-import * as S from './manada-social.js?v=t4h';
-import * as R from './ver.js?v=t4h';
-import { sale, imagen } from './manada-fuera.js?v=t4h';
-import { D, esc, dentro, listo, cuenta, carga, cargaMas, una, pon, quita, publica, prepara, portada, MAX_VIDEO, rpc, falla, tira } from './manada-datos.js?v=t4h';
-import { hoja } from './manada-hoja.js?v=t4h';
+import { caratula } from './caratula.js?v=t4i';
+import * as C from './cumple.js?v=t4i';
+import * as V from './manada-avisos.js?v=t4i';
+import * as M from './manada-momentos.js?v=t4i';
+import * as S from './manada-social.js?v=t4i';
+import * as R from './ver.js?v=t4i';
+import { sale, imagen } from './manada-fuera.js?v=t4i';
+import { D, esc, dentro, listo, cuenta, carga, cargaMas, una, pon, quita, publica, prepara, portada, MAX_VIDEO, rpc, falla, tira } from './manada-datos.js?v=t4i';
+import { hoja } from './manada-hoja.js?v=t4i';
 const A = () => window.PdliApp, CARA = './img/india-cara.webp';
 let vista = 'fotos', trayendo = null;
 const caja = () => document.getElementById('mn-muro');
@@ -91,30 +91,34 @@ function irAlMuro(id) { sinCaratula = true; vista = 'fotos'; monta(); if (A().st
 async function comparte(p) { const id = await publica(p); irAlMuro(id)?.classList.add('fm-nueva'); A().toast('Compartido con la manada', 'success'); return id; }
 const envio = { get quien() { return miFirma(); }, publica: comparte };
 const base = (hito) => { const p = perro(); return { perro: C.corto(p), cara: p?.foto_url || CARA, hito }; };
+// Hasta 3 minutos (Charly, 30/12: con uno se quedaba corto). Los largos se preparan con algo menos de calidad para no pasar de unos 45 MB.
+const MAX_SEG = 185;
 // Un vídeo que pesa mucho se prepara en el propio móvil antes de subirlo, igual que los de los entrenos.
-async function aligera(file, h) {
+async function aligera(file, h, seg) {
     const V = A().video; if (file.size <= V.directo) return file;
     let r = null; const p = h.querySelector('[role=status]');
-    if (V.puede() && file.size <= V.tope) try { r = await V.comprime(file, (x) => { p.textContent = `Preparando el vídeo… ${Math.round(x * 100)} %. No cierres la app.`; }); } catch (e) { console.warn('[manada] vídeo:', e?.message || e); }
-    p.textContent = ''; if (r && r.size < file.size) file = r;
+    // Tarda lo que dura el vídeo: si se apaga la pantalla, se corta. Sin esperas antes de V.comprime: el iPhone solo deja reproducir justo tras el toque.
+    const luz = navigator.wakeLock?.request('screen').catch(() => null);
+    if (V.puede() && file.size <= V.tope) try { r = await V.comprime(file, (x) => { p.textContent = `Preparando el vídeo… ${Math.round(x * 100)} %. No cierres la app.`; }, MAX_SEG, Math.min(2e6, 330e6 / (seg || MAX_SEG))); } catch (e) { console.warn('[manada] vídeo:', e?.message || e); }
+    luz?.then((l) => l?.release()).catch(() => {}); p.textContent = ''; if (r && r.size < file.size) file = r;
     if (file.size > MAX_VIDEO) throw Object.assign(new Error('Ese vídeo pesa demasiado. Prueba con uno más corto.'), { visible: true });
     return file;
 }
-function hojaFoto(file) {
+function hojaFoto(file, seg) {
     const p = perro(), v = file.type.startsWith('video/'), u = URL.createObjectURL(file); hoja(`<h2 id="fm-ht">Compartir con la manada</h2>
         ${v ? `<div class="av-pv"><div class="co">${M.video(u)}</div></div>` : `<img src="${u}" alt="Tu foto">`}<label>¿Qué estaba haciendo? <em>(si quieres)</em><textarea id="fm-tx" maxlength="200" rows="2" placeholder="Escribe algo corto"></textarea></label>
         <p>${v ? 'Lo' : 'La'} verán otras familias como <b>${esc(miFirma())}</b>. Mejor sin personas ni el portal de casa.</p><p role="status"></p>
         <button type="button" class="eg-btn" data-h="si">Compartir</button><button type="button" class="eg-btn eg-btn--b" data-h="no">Ahora no</button>`,
     async (_b, h) => {
         const x = { tipo: 'foto', perroId: p?.id, texto: h.querySelector('#fm-tx').value.trim() }; if (!v) return comparte({ ...x, foto: file });
-        h.querySelector('video')?.pause(); const listo = await aligera(file, h); h.querySelector('[role=status]').textContent = 'Subiendo el vídeo… No cierres la app.';
+        h.querySelector('video')?.pause(); const listo = await aligera(file, h, seg); h.querySelector('[role=status]').textContent = 'Subiendo el vídeo… No cierres la app.';
         try { return await comparte({ ...x, video: listo, foto: await portada(file) }); } finally { h.querySelector('[role=status]').textContent = ''; }
     });
 }
 async function elegido(f) {
     if (!f.type.startsWith('video/')) { try { hojaFoto(await prepara(f)); } catch (_e) { A().toast('No hemos podido abrir esa foto. Prueba con otra.', 'error'); } return; }
-    const s = await A().video.dura(f).catch(() => null); if (s > A().video.segundos) return A().toast('El vídeo dura más de 1 minuto. Elige uno más corto.', 'error');
-    hojaFoto(f);
+    const s = await A().video.dura(f).catch(() => null); if (s > MAX_SEG) return A().toast('El vídeo dura más de 3 minutos. Elige uno más corto.', 'error');
+    hojaFoto(f, s);
 }
 const CUMPLE = 'pdli_manada_cumple', claveCumple = (x) => `${x.perroId}_${new Date().getFullYear()}_${x.tipo}`;
 const cumpleCompartido = (x) => { try { if ((JSON.parse(localStorage.getItem(CUMPLE)) || []).includes(claveCumple(x))) return true; } catch (_e) { /* modo privado */ } return D.fotos.some((f) => f.propia && f.cumple?.tipo === x.tipo && f.perroId === x.perroId && Date.now() - f.t < 864e5); };
