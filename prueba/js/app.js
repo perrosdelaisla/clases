@@ -16,14 +16,14 @@
 // lo suyo en perros, planes_caso, ejercicios_asignados, citas, etc.
 // =====================================================================
 
-import { supabase, getSessionConTimeout, recuperarSesionDeStorage } from './supabase.js?v=t2h';
-import { initSwipeTabs } from './swipe-tabs.js?v=t2h';
+import { supabase, getSessionConTimeout, recuperarSesionDeStorage } from './supabase.js?v=t2i';
+import { initSwipeTabs } from './swipe-tabs.js?v=t2i';
 import {
     estadoChipFrecuencia,
     COLOR_CHIP_FRECUENCIA,
     textoChipFrecuencia,
-    textoObjetivoBajoNombre, esEntreno, pasosSuperados, calcularCumplimiento, lunesDe } from './frecuencia.js?v=t2h';
-import { activarNotificaciones, desactivarNotificaciones, estadoNotificaciones } from './push-cliente.js?v=t2h';
+    textoObjetivoBajoNombre, esEntreno, pasosSuperados, calcularCumplimiento, lunesDe } from './frecuencia.js?v=t2i';
+import { activarNotificaciones, desactivarNotificaciones, estadoNotificaciones } from './push-cliente.js?v=t2i';
 
 // Intro UCM: duración mínima del telón de arranque para que la animación se
 // vea entera aunque los datos carguen rápido.
@@ -1602,7 +1602,8 @@ function indiaPintaMarca() {
     window.PdliIndia?.trae(window.PdliIndiaTrae);
     document.getElementById('jaime-fab')?.setAttribute('aria-label', p ? 'India tiene un aviso para ti' : 'Abrir asistente India');
 }
-// aviso: { id, texto, ctaLabel, ctaAccion, unBoton, cada, urgente, alegre, soloSiToca, alVer, fijo, insiste }
+// aviso: { id, texto, ctaLabel, ctaAccion, unBoton, cada, urgente, alegre, soloSiToca, alVer, fijo, insiste, sinTope }
+// sinTope: marca aunque hoy ya hubiera otro aviso (una respuesta de Carlos se espera).
 // insiste: sigue marcando cada día hasta que la abran (no caduca a los tres días).
 // fijo: la marca sigue puesta hasta que se haga lo que pide, y al tocar a India se va
 // directo a ello, sin globo (la charla de la semana).
@@ -1623,7 +1624,7 @@ function indiaOfrece(aviso) {
         m.v[aviso.id] = marcado[marcado.length - 1]; delete m.m[aviso.id]; indiaGuarda();
         return false;
     }
-    if (!aviso.urgente && (m.dia === hoy || _jaimePendiente?.turno === _jaimeTurno)) return false;
+    if (!aviso.urgente && ((m.dia === hoy && !aviso.sinTope) || _jaimePendiente?.turno === _jaimeTurno)) return false;
     if (_jaimePendiente?.turno === _jaimeTurno && _jaimePendiente.urgente) return false;
     if (!aviso.insiste && !marcado.includes(hoy)) { m.m[aviso.id] = [...marcado, hoy]; indiaGuarda(); }
     _jaimePendiente = { ...aviso, turno: _jaimeTurno };
@@ -2443,7 +2444,7 @@ async function ofrecerRespuestas(perro, yo) {
     const cita = (r, n) => { const t = r.comentario_admin.trim().replace(/\s+/g, ' '); return `«${t.length > n ? `${t.slice(0, n).trim()}…` : t}»`; };
     const sigue = L.find((r) => r.ejercicios_asignados?.activo !== false);
     indiaOfrece({
-        id: `resp_${L.map(respClave).join('|')}`, alegre: true, insiste: true, unBoton: !!sigue,
+        id: `resp_${L.map(respClave).join('|')}`, alegre: true, insiste: true, sinTope: true, unBoton: !!sigue,
         alVer: () => { const m = indiaMemo(); L.forEach((r) => { m.v[respClave(r)] = m.dia; }); delete m.v[`resp_${L.map(respClave).join('|')}`]; indiaGuarda(); },
         texto: L.length === 1 ? `Carlos te ha respondido sobre ${nombre(L[0])}: ${cita(L[0], sigue ? 240 : 2000)}`
             : `Carlos te ha respondido a ${L.length} entrenos. ${L.slice(0, 3).map((r) => `${nombre(r)}: ${cita(r, 110)}`).join(' ')}${L.length > 3 ? ' Las demás están en cada ejercicio, en «Mis entrenos».' : ''}`,
