@@ -3,11 +3,11 @@
 // escribirse y mandarse vídeos. Solo se ve el ejercicio en común, nunca el protocolo ni el problema del perro.
 // Reglas: el equipo puede quitar cualquier comentario, cada persona borra los suyos y los de sus publicaciones, y todas
 // pueden avisar; solo se escriben quienes aceptaron la invitación; se puede bloquear. Todo va por persona, no por familia.
-import * as R from './ver.js?v=t4n';
-import * as T from './manada-regalos.js?v=t4n';
-import { D, esc, rpc, falla, listo, firma, caraDe, url, tarjetas, pendientes, sube, prepara, tira, quita, MAX_VIDEO } from './manada-datos.js?v=t4n';
-import { hoja, cierraHoja } from './manada-hoja.js?v=t4n';
-import { video } from './manada-momentos.js?v=t4n';
+import * as R from './ver.js?v=t4o';
+import * as T from './manada-regalos.js?v=t4o';
+import { D, esc, rpc, falla, listo, firma, caraDe, url, tarjetas, pendientes, sube, prepara, tira, quita, MAX_VIDEO } from './manada-datos.js?v=t4o';
+import { hoja, cierraHoja } from './manada-hoja.js?v=t4o';
+import { video } from './manada-momentos.js?v=t4o';
 const A = () => window.PdliApp, MIN = 6e4;
 let app = {};
 export function inicia(x) { app = x; T.inicia({ chat, abrirCharla, marca }); }
@@ -38,7 +38,7 @@ function menumanada() {
         ${D.yo.equipo ? fila('consejo', 'Subir el consejo de la semana<small>Esto solo lo ves tú</small>') : ''}${fila('normas', 'Normas de la manada')}
         <li><a href="https://instagram.com/perrosdelaisla" target="_blank" rel="noopener"><span>Instagram<small>@perrosdelaisla</small></span><i aria-hidden="true">›</i></a></li></ul>${CERRAR}`);
 }
-const frase = (p) => `<b>${esc(p.nombre)}</b>${p.quien?.includes(' con ') ? `, con ${esc(p.quien.split(' con ').slice(1).join(' con '))},` : ''} te invita a entrenar en compañía: ${esc(comunesDe(p))}`;
+const frase = (p) => `<b>${esc(p.nombre)}</b>${p.quien?.startsWith(`${p.nombre} con `) ? `, con ${esc(p.quien.slice(p.nombre.length + 5))},` : ''} te invita a entrenar en compañía: ${esc(comunesDe(p))}`;
 async function avisos() {
     try { await pendientes(); await firma(D.piden.map((p) => p.foto)); marca(); } catch (_e) { /* se enseña lo que ya había */ }
     let ch = []; if (D.sinLeer.length) try { ch = (await rpc('manada_mis_charlas')).filter((c) => c.nuevo); } catch (e) { return falla(e); }

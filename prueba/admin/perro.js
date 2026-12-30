@@ -7,16 +7,16 @@
 // placeholders "Próximamente".
 // =====================================================================
 
-import { getSupabase, getSessionConTimeout } from '../js/supabase.js?v=t4n';
-import { CATEGORIA_LABEL } from './catalogo-labels.js?v=t4n';
-import { initSwipeTabs } from '../js/swipe-tabs.js?v=t4n';
-import { initJaime } from './jaime.js?v=t4n';
+import { getSupabase, getSessionConTimeout } from '../js/supabase.js?v=t4o';
+import { CATEGORIA_LABEL } from './catalogo-labels.js?v=t4o';
+import { initSwipeTabs } from '../js/swipe-tabs.js?v=t4o';
+import { initJaime } from './jaime.js?v=t4o';
 const supabase = getSupabase('admin');
 import {
     estadoChipFrecuencia,
     COLOR_CHIP_FRECUENCIA,
     textoChipFrecuencia,
-    warningMinSupeaTope, esEntreno, pasosSuperados, calcularCumplimiento } from '../js/frecuencia.js?v=t4n';
+    warningMinSupeaTope, esEntreno, pasosSuperados, calcularCumplimiento } from '../js/frecuencia.js?v=t4o';
 
 const SCREENS = {
     loading: document.getElementById('screen-loading'),
@@ -78,6 +78,9 @@ const state = {
 
 // Bind único del delegado de "Ver video" en el histórico (ver cargarHistorico).
 let _histVideoBound = false;
+
+// Si se llegó desde un aviso de La manada (?desde=<aviso>), se vuelve a ese aviso.
+const DESDE = (/^[0-9a-f-]{36}$/i.exec(new URLSearchParams(window.location.search).get('desde') || '') || [''])[0];
 
 document.addEventListener('DOMContentLoaded', bootstrap);
 
@@ -361,10 +364,10 @@ function renderPerro(p) {
     const back = document.getElementById('back-link');
     const clienteEmbed = p.clientes;
     if (clienteEmbed?.id) {
-        back.href = `./cliente.html?id=${encodeURIComponent(clienteEmbed.id)}`;
+        back.href = `./cliente.html?id=${encodeURIComponent(clienteEmbed.id)}${DESDE ? `&desde=${DESDE}` : ''}`;
         back.setAttribute('aria-label', `Volver a ${clienteEmbed.nombre || 'cliente'}`);
     } else if (p.cliente_id) {
-        back.href = `./cliente.html?id=${encodeURIComponent(p.cliente_id)}`;
+        back.href = `./cliente.html?id=${encodeURIComponent(p.cliente_id)}${DESDE ? `&desde=${DESDE}` : ''}`;
     }
     renderProtocoloUI();
 }
@@ -1513,7 +1516,7 @@ function bindBackNavigation() {
         // atrás siempre significa lo mismo — cerrar lo que esté abierto, o
         // volver una pantalla — y para cambiar de pestaña están las pestañas.
         saliendoDePerro = true;
-        irAdmin('/clases/admin/index.html');
+        irAdmin(DESDE ? `./manada.html#aviso-${DESDE}` : '/clases/admin/index.html');
     });
 }
 

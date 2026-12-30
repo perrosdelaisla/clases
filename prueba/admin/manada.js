@@ -1,7 +1,7 @@
 // Moderar la Manada (tanda 4): lo que avisan las familias y lo último que se publicó. Todo pasa por funciones de la
 // base que comprueban que quien pregunta es del equipo. De una conversación privada solo llega lo que alguien avisó.
-import { getSupabase, getSessionConTimeout } from '../js/supabase.js?v=t4n';
-import * as Q from './desafios.js?v=t4n';
+import { getSupabase, getSessionConTimeout } from '../js/supabase.js?v=t4o';
+import * as Q from './desafios.js?v=t4o';
 const supabase = getSupabase('admin'), $ = (i) => document.getElementById(i);
 const esc = (t) => String(t ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
 const dia = (t) => new Date(t).toLocaleString('es-ES', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit', timeZone: 'Europe/Madrid' });
@@ -15,6 +15,8 @@ const QUE = { publicacion: 'una publicación', comentario: 'un comentario', anun
 const archivo = (r, portada) => (!r ? '' : !url[r] ? '<small>(el archivo ya no está)</small>' : /\.(mp4|mov|webm)$/.test(r) ? `<video controls playsinline preload="metadata"${url[portada] ? ` poster="${esc(url[portada])}"` : ''} src="${esc(url[r])}#t=0.1"></video>` : `<img src="${esc(url[r])}" alt="" loading="lazy">`);
 const medio = (x) => (x.video ? archivo(x.video, x.foto) : archivo(x.foto));
 const fotos = (l) => (l?.length ? `<div class="mm-f">${l.map((x) => archivo(x)).join('')}</div>` : '');
+// Se ve el nombre que tiene en el administrador y, si en la Manada usa otro, ese debajo.
+const alias = (n, a) => (a && a !== n ? `En la Manada: ${esc(a)} · ` : '');
 const quitar = (tipo, id, t = 'Borrar') => `<button type="button" class="rojo" data-q="borra" data-t="${tipo}" data-id="${id}">${t}</button>`;
 function copia(r) {
     const c = r.copia || {};
@@ -22,11 +24,11 @@ function copia(r) {
     return `${c.titulo ? `<p><b>${esc(c.titulo)}</b></p>` : ''}${c.texto ? `<p>«${esc(c.texto)}»</p>` : ''}${medio(c)}${fotos(c.fotos)}`;
 }
 const FILA = {
-    reportes: (r) => `<li class="mm-c"><h3>Avisan de ${QUE[r.tipo]} de ${esc(r.de || 'una familia')}</h3><small>Avisa ${esc(r.por || 'una familia')} · ${dia(r.t)}${r.tipo === 'comentario' ? ' · ya está oculto para todos' : ''}</small>${copia(r)}
-        <div class="mm-b">${quitar(r.tipo, r.ref, r.tipo === 'charla' ? 'Cerrar la conversación' : 'Borrar')}<button type="button" data-q="bien" data-id="${r.id}">Está bien, dejarlo</button>${r.cliente ? `<a href="./cliente.html?id=${encodeURIComponent(r.cliente)}">Ver su ficha</a>` : ''}</div></li>`,
-    publicaciones: (b) => `<li class="mm-c"><h3>${esc(b.quien)}</h3><small>${TIPO[b.tipo] || esc(b.tipo)} · ${dia(b.t)}</small>${b.texto ? `<p>${esc(b.texto)}</p>` : ''}${medio(b)}<div class="mm-b">${quitar('publicacion', b.id)}</div></li>`,
-    comentarios: (k) => `<li class="mm-c"><h3>${esc(k.quien)}</h3><small>${dia(k.t)}${k.oculto ? ' · oculto' : ''}</small><p>${esc(k.texto)}</p><div class="mm-b">${quitar('comentario', k.id)}</div></li>`,
-    anuncios: (n) => `<li class="mm-c"><h3>${esc(n.titulo)}</h3><small>${esc(n.quien)} · ${n.trato === 'regalo' ? 'Lo regala' : 'Lo cambia'} · ${dia(n.t)}${n.entregado ? ' · entregado' : ''}</small>${n.texto ? `<p>${esc(n.texto)}</p>` : ''}${fotos(n.fotos)}<div class="mm-b">${quitar('anuncio', n.id)}</div></li>`,
+    reportes: (r) => `<li class="mm-c"><h3>Avisan de ${QUE[r.tipo]} de ${esc(r.de || 'una familia')}</h3><small>${alias(r.de, r.de_alias)}Avisa ${esc(r.por || 'una familia')} · ${dia(r.t)}${r.tipo === 'comentario' ? ' · ya está oculto para todos' : ''}</small>${copia(r)}
+        <div class="mm-b">${quitar(r.tipo, r.ref, r.tipo === 'charla' ? 'Cerrar la conversación' : 'Borrar')}<button type="button" data-q="bien" data-id="${r.id}">Está bien, dejarlo</button>${r.cliente ? `<a href="./cliente.html?id=${encodeURIComponent(r.cliente)}&desde=${r.id}">Ver su ficha</a>` : ''}</div></li>`,
+    publicaciones: (b) => `<li class="mm-c"><h3>${esc(b.quien)}</h3><small>${alias(b.quien, b.alias)}${TIPO[b.tipo] || esc(b.tipo)} · ${dia(b.t)}</small>${b.texto ? `<p>${esc(b.texto)}</p>` : ''}${medio(b)}<div class="mm-b">${quitar('publicacion', b.id)}</div></li>`,
+    comentarios: (k) => `<li class="mm-c"><h3>${esc(k.quien)}</h3><small>${alias(k.quien, k.alias)}${dia(k.t)}${k.oculto ? ' · oculto' : ''}</small><p>${esc(k.texto)}</p><div class="mm-b">${quitar('comentario', k.id)}</div></li>`,
+    anuncios: (n) => `<li class="mm-c"><h3>${esc(n.titulo)}</h3><small>${esc(n.quien)} · ${alias(n.quien, n.alias)} ${n.trato === 'regalo' ? 'Lo regala' : 'Lo cambia'} · ${dia(n.t)}${n.entregado ? ' · entregado' : ''}</small>${n.texto ? `<p>${esc(n.texto)}</p>` : ''}${fotos(n.fotos)}<div class="mm-b">${quitar('anuncio', n.id)}</div></li>`,
 };
 const TABS = [['reportes', 'Por revisar'], ['publicaciones', 'Publicaciones'], ['comentarios', 'Comentarios'], ['anuncios', 'Regalos'], ['desafios', 'Desafíos']];
 const VACIO = { reportes: 'No hay nada por revisar.', publicaciones: 'Todavía no hay publicaciones.', comentarios: 'Todavía no hay comentarios.', anuncios: 'Todavía no hay regalos ni intercambios.' };
@@ -50,6 +52,14 @@ Q.inicia({ rpc, supabase, toast, repinta: () => { const y = scrollY; pinta(); sc
 // #desafio-<id> abre ese desafío: es la dirección del aviso de las 12. «Volver» sale primero a la lista.
 const lee = () => { if (location.hash.startsWith('#desafio')) ver = 'desafios'; };
 addEventListener('hashchange', () => { lee(); if (d) { pinta(); scrollTo(0, 0); } });
+// #aviso-<id>: se vuelve de la ficha al mismo aviso. Debajo quedan pantallas viejas en el historial: desde aquí, atrás va al panel.
+function alAviso() {
+    if (!location.hash.startsWith('#aviso-')) return;
+    const b = document.querySelector(`[data-q="bien"][data-id="${CSS.escape(location.hash.slice(7))}"]`);
+    history.pushState(null, '', location.pathname);
+    addEventListener('popstate', () => { if (location.hash.startsWith('#aviso-')) location.replace('/clases/admin/index.html'); });
+    b?.closest('li').scrollIntoView({ block: 'center' });
+}
 document.querySelector('.btn-back').addEventListener('click', (e) => { if (ver === 'desafios' && Q.actual()) { e.preventDefault(); location.hash = 'desafios'; } });
 document.addEventListener('click', async (e) => {
     const v = e.target.closest('[data-ver]'); if (v) { ver = v.dataset.ver; history.replaceState(null, '', ver === 'desafios' ? '#desafios' : location.pathname); pinta(); return; }
@@ -62,6 +72,6 @@ document.addEventListener('click', async (e) => {
     catch (er) { console.error('[manada]', er); toast('No se ha podido. Inténtalo de nuevo.'); b.disabled = false; }
 });
 (async () => {
-    try { const { data: { session } } = await getSessionConTimeout(8000, 'admin'); if (!session) return location.replace('/clases/admin/index.html'); lee(); await carga(); Q.limpia().catch((e) => console.warn('[desafíos] limpieza:', e?.message || e)); }
+    try { const { data: { session } } = await getSessionConTimeout(8000, 'admin'); if (!session) return location.replace('/clases/admin/index.html'); lee(); await carga(); alAviso(); Q.limpia().catch((e) => console.warn('[desafíos] limpieza:', e?.message || e)); }
     catch (e) { console.error('[manada]', e); $('mm').innerHTML = `<p class="mm-v">${e?.code === 'P0001' ? esc(e.message) : 'No se ha podido cargar. Vuelve a abrir la página.'}</p>`; }
 })();

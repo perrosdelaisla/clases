@@ -9,8 +9,8 @@
 // instrucciones por WhatsApp.
 // =====================================================================
 
-import { getSupabase, getSessionConTimeout } from '../js/supabase.js?v=t4n';
-import { initJaime } from './jaime.js?v=t4n';
+import { getSupabase, getSessionConTimeout } from '../js/supabase.js?v=t4o';
+import { initJaime } from './jaime.js?v=t4o';
 const supabase = getSupabase('admin');
 
 const SCREENS = {
@@ -29,6 +29,9 @@ const state = {
     adminAuthId: null,
 };
 
+// Si se llegó desde un aviso de La manada (?desde=<aviso>), se vuelve a ese aviso.
+const DESDE = (/^[0-9a-f-]{36}$/i.exec(new URLSearchParams(window.location.search).get('desde') || '') || [''])[0];
+
 document.addEventListener('DOMContentLoaded', bootstrap);
 
 async function bootstrap() {
@@ -40,6 +43,7 @@ async function bootstrap() {
     bindEstadoSelector();
     bindVisorFoto();
     bindBackNavigation();
+    if (DESDE) document.querySelectorAll('.btn-back').forEach((a) => { a.href = `./manada.html#aviso-${DESDE}`; a.setAttribute('aria-label', 'Volver a La manada'); });
     instalarNavegacionSinPila();
 
     // Jaime se monta YA, sin esperar a que llegue el cliente de Supabase.
@@ -238,7 +242,7 @@ function renderPerroCard(p) {
 
     return `
         <li>
-            <a class="perro-card" href="./perro.html?id=${escapeHTML(p.id)}">
+            <a class="perro-card" href="./perro.html?id=${escapeHTML(p.id)}${DESDE ? `&desde=${DESDE}` : ''}">
                 ${miniatura}
                 <span class="perro-card__texto">
                     <span class="perro-nombre">${nombre}</span>
@@ -789,8 +793,8 @@ function bindBackNavigation() {
             return;
         }
 
-        // Sin modal: a Agenda, siempre (no se desanda el camino).
-        irAdmin('/clases/admin/index.html');
+        // Sin modal: a Agenda, siempre (no se desanda el camino), salvo que se venga de La manada.
+        irAdmin(DESDE ? `./manada.html#aviso-${DESDE}` : '/clases/admin/index.html');
     });
 }
 
