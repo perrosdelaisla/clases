@@ -9030,7 +9030,7 @@ function bindFormEditarPerro() {
         ?.addEventListener('click', abrirModalEditarPerro);
 }
 
-function onFotoSeleccionada(e) {
+async function onFotoSeleccionada(e) {
     const input = e.target;
     const file = input.files?.[0];
     const err = document.getElementById('foto-error');
@@ -9039,12 +9039,6 @@ function onFotoSeleccionada(e) {
 
     if (!file) return;
 
-    if (file.size > 5 * 1024 * 1024) {
-        err.textContent = 'La foto pesa más de 5MB. Elige una más pequeña.';
-        err.hidden = false;
-        input.value = '';
-        return;
-    }
     if (!/^image\/(jpeg|png|webp)$/.test(file.type)) {
         err.textContent = 'Formato no soportado. Usa JPG, PNG o WebP.';
         err.hidden = false;
@@ -9052,15 +9046,26 @@ function onFotoSeleccionada(e) {
         return;
     }
 
+    let foto;
+    try {
+        foto = await ajustarFoto(file);
+    } catch (ex) {
+        console.error('[app] no se pudo preparar la foto:', ex);
+        err.textContent = 'No hemos podido preparar la foto. Prueba con otra.';
+        err.hidden = false;
+        input.value = '';
+        return;
+    }
+
     const reader = new FileReader();
     reader.onload = (ev) => {
-        state.fotoSeleccionada = { file, dataUrl: ev.target.result };
+        state.fotoSeleccionada = { file: foto, dataUrl: ev.target.result };
         const previewImg = document.getElementById('foto-preview-img');
         previewImg.src = ev.target.result;
         document.getElementById('foto-preview').removeAttribute('hidden');
         document.getElementById('foto-guardar').disabled = false;
     };
-    reader.readAsDataURL(file);
+    reader.readAsDataURL(foto);
 }
 
 async function guardarFotoPerro() {
