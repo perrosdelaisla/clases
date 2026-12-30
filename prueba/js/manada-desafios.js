@@ -2,17 +2,19 @@
 // Un desafío en marcha por ejercicio; dura siete días y las subidas cierran 24 horas antes. Lo ve quien trabaja ese ejercicio.
 // Los resultados no llegan aquí hasta que el equipo publica el podio: la base solo manda los de casa. Cada vídeo se guarda tres
 // veces: el original con sonido, que solo ve el equipo; entero y acelerado, con el reloj; y un adelanto de cuatro segundos.
-import { D, esc, rpc, falla, firma, url, sube, tira, caraDe, listo } from './manada-datos.js?v=t4s';
-import { hoja } from './manada-hoja.js?v=t4s';
-import { RETOS, COMIDA, COMUNES, reto, reloj, marca, plural } from './manada-retos.js?v=t4s';
+import { D, esc, rpc, falla, firma, url, sube, tira, caraDe, listo } from './manada-datos.js?v=t4t';
+import { hoja } from './manada-hoja.js?v=t4t';
+import { RETOS, COMIDA, COMUNES, reto, reloj, marca, plural } from './manada-retos.js?v=t4t';
 const A = () => window.PdliApp, ADEL = 4, DIA = 864e5, SEMANA = 7 * DIA, MAX_SEG = 625, CARA = './img/india-cara.webp';
-let R = { puede: false }, abierto = null, cuando = 0, repinta = () => {};
+let R = { puede: false }, abierto = null, cuando = 0, repinta = () => {}, plegado = true, cabe = 12;
 export const inicia = (o) => { repinta = o.repinta; };
 export const hay = () => !!R.puede && !!(R.ejercicios?.length || R.desafios?.length);
 export const lista = () => { abierto = null; };
 export async function trae() {
     if (!listo()) return; const r = await rpc('manada_retos'); if (!r?.puede) { R = { puede: false }; return; }
-    await firma([...r.desafios.flatMap((d) => d.videos.map((v) => v.portada)), ...r.mes.map((x) => x.foto)]); R = r; cuando = Date.now();
+    await firma([...r.desafios.flatMap((d) => d.videos.map((v) => v.portada)), ...r.mes.map((x) => x.foto)]);
+    const h = R.desafios?.find((d) => d.vieja && d.id === abierto && r.historico.some((x) => x.id === d.id)); if (h) r.desafios.push(h); // el del histórico que se está mirando
+    R = r; cuando = Date.now();
 }
 export const viejo = () => Date.now() - cuando > 20000;
 
@@ -48,6 +50,13 @@ function cartel(d) {
         <span class="ds-li3">${fin(d) ? 'Ya se sabe quién ha ganado.' : cie ? 'Ha terminado la semana. El equipo está preparando el podio.' : esc(reto(d).c)}</span>${fin(d) || cie ? '' : `<span class="ds-li3 ds-li3--g">${esc(reto(d).g)}</span>`}
         ${mal ? `<span class="ds-li3"><b>Un vídeo tuyo no cuenta.</b>${cer ? '' : ' Puedes subir otro.'}</span>` : ''}<span class="ds-li1"><small>${RELOJ}<span>${fin(d) ? 'Terminado' : cie ? 'En revisión' : cer ? `Resultado: ${dia(d.fin)}` : `Hasta el ${dia(d.sube)}`}</span></small><b>${fin(d) ? 'Ver el resultado' : 'Ver más'} ›</b></span></button>`;
 }
+// Los que terminaron hace más de una semana: una línea cada uno, plegados. El desafío entero se pide al abrirlo.
+const fecha = (t) => new Date(t).toLocaleDateString('es-ES', { day: 'numeric', month: 'short', year: 'numeric', ...Z });
+function historico() {
+    const l = R.historico || []; if (!l.length) return '';
+    return `<details class="ds-hi"${plegado ? '' : ' open'}><summary><span>Histórico<small>${plural(l.length, 'desafío terminado', 'desafíos terminados')}</small></span></summary><ul>${l.slice(0, cabe).map((d) => `<li><button type="button" data-ds="abre" data-id="${d.id}"><span><b>${nombre(d)}</b><small>${esc(reto(d).t)}</small><small>${d.ganan.length ? `${d.ganan.length > 1 ? 'Ganaron' : 'Ganó'} ${esc(juntos(d.ganan))} · ` : ''}${fecha(d.publicado)}</small></span><i aria-hidden="true">›</i></button></li>`).join('')}</ul>${l.length > cabe ? '<button type="button" class="eg-btn eg-btn--b" data-ds="mas">Ver más</button>' : ''}</details>`;
+}
+document.addEventListener('toggle', (e) => { if (e.target.classList?.contains('ds-hi')) plegado = !e.target.open; }, true);
 function espera() {
     const q = R.espera, no = R.rechazado; let t = '';
     if (no) t += `<section class="ds-t ds-t2 ds-es"><div><h3>Tu propuesta no puede salir</h3><p>El vídeo de <b>${nombre(no)}</b> no cumple todas las reglas${no.motivo ? `: ${esc(no.motivo)}` : ''}. Puedes proponerlo otra vez con otro vídeo, sin prisa.</p></div><button type="button" class="eg-btn eg-btn--b" data-ds="visto" data-id="${no.id}">Entendido</button></section>`;
@@ -98,11 +107,11 @@ export function pinta(c) {
     if (!cuando) { c.innerHTML = '<div class="fm"><p class="fm-fin">Cargando…</p></div>'; return; }
     if ([...c.querySelectorAll('video')].some((v) => !v.paused)) return;
     const d = abierto && R.desafios.find((x) => x.id === abierto); if (d) return dentro(c, d); abierto = null;
-    const l = [...R.desafios].sort((a, b) => fin(a) - fin(b));
+    const l = R.desafios.filter((d) => !d.vieja).sort((a, b) => fin(a) - fin(b));
     c.innerHTML = `<div class="fm"><section class="ds-in"><h2>Desafíos de la semana</h2><p>Una familia desafía con su vídeo y las demás suben el suyo. Cada desafío dura una semana. Aquí salen los de los ejercicios de ${esc(mios())}.</p></section>
         ${espera()}${l.map(cartel).join('') || '<p class="ds-na">Ahora no hay ningún desafío de tus ejercicios. Puedes proponer el primero.</p>'}
         ${R.ejercicios.length ? `<section class="ds-t ds-t2 ds-po"><div><h3>¿Y si lo propones tú?</h3><p>Elige un ejercicio de ${esc(mios())} y sube tu vídeo haciéndolo. Sale en el momento, con su foto y tu nombre. Si ya hay uno de ese ejercicio, el tuyo queda en la lista de espera.</p></div><button type="button" class="eg-btn" data-ds="propone">Proponer un desafío</button></section>` : ''}
-        ${mes()}<p class="fm-fin">Cada desafío solo lo ven las familias que trabajan ese ejercicio.</p></div>`;
+        ${historico()}${mes()}<p class="fm-fin">Cada desafío solo lo ven las familias que trabajan ese ejercicio.</p></div>`;
 }
 
 // ── Proponer ── Se elige; no se escribe nada: no se inventan desafíos.
@@ -208,8 +217,12 @@ async function play(b, d, v) {
     if (!entero(d, v)) x.onended = () => { const c = document.createElement('div'); c.innerHTML = `<button type="button" class="ds-v" data-ds="play" aria-label="Volver a ver el adelanto de ${esc(v.perro)}"><img src="${esc(foto(v))}" alt=""><span class="ds-f2">${esc(reto(d).f2 || '')}<small>Lo sabremos al final</small></span></button>`; x.replaceWith(c.firstChild); };
 }
 const HACER = {
-    abre: (b) => { abierto = b.dataset.id; repinta(); scrollTo({ top: 0 }); document.querySelector('.ds-vo')?.focus({ preventScroll: true }); },
-    lista: () => { const de = abierto; abierto = null; repinta(); const f = document.querySelector(`.ds-li[data-id="${de}"]`); f?.scrollIntoView({ block: 'center' }); f?.focus({ preventScroll: true }); },
+    async abre(b) {
+        const id = b.dataset.id; if (!R.desafios.some((d) => d.id === id)) { const d = await rpc('manada_reto_uno', { p_id: id }); if (!d) return A().toast('Este desafío ya no está.', 'error'); await firma(d.videos.map((v) => v.portada)); R.desafios.push({ ...d, vieja: true }); }
+        abierto = id; repinta(); scrollTo({ top: 0 }); document.querySelector('.ds-vo')?.focus({ preventScroll: true });
+    },
+    mas: () => { const n = cabe; cabe += 12; repinta(); document.querySelectorAll('.ds-hi [data-id]')[n]?.focus({ preventScroll: true }); },
+    lista: () => { document.querySelectorAll('#mn-muro video').forEach((v) => v.pause()); const de = abierto; abierto = null; repinta(); const f = document.querySelector(`[data-ds=abre][data-id="${de}"]`); f?.scrollIntoView({ block: 'center' }); f?.focus({ preventScroll: true }); },
     propone, como: () => como(actual()), sube: (b) => { const d = actual(); otro(d, ej(d.codigo).perros.find((p) => p.id === b.dataset.p)); },
     async visto(b) { await rpc('manada_reto_quitar', { p_que: 'visto', p_id: b.dataset.id }); R.rechazado = null; repinta(); },
     quita: (b) => hoja('<h2 id="fm-ht">¿Quitar tu propuesta?</h2><p class="ds-f">Pierdes tu sitio en la fila y se borra el vídeo. Después puedes proponer otro desafío.</p><button type="button" class="eg-btn" data-h="si">Sí, quitarla</button><button type="button" class="eg-btn eg-btn--b" data-h="no">Dejarla en la lista</button>', async () => { await rpc('manada_reto_quitar', { p_que: 'espera', p_id: b.dataset.id }); await trae(); repinta(); }),

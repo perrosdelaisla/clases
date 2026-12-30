@@ -1,16 +1,23 @@
 // Los desafíos en el panel (Charly, 30/12/2026): la app ordena los vídeos por su resultado y propone el podio; el equipo los mira,
 // corrige lo que esté mal, cambia el orden si no está de acuerdo y publica. Nada se publica solo. Todo pasa por funciones de la
 // base que comprueban que quien pregunta es del equipo. Las reglas son las mismas que ven las familias: ../js/manada-retos.js.
-import { reto, puestos as ordena, rellena, valor, marca, plural, COMUNES } from '../js/manada-retos.js?v=t4s';
+import { reto, puestos as ordena, rellena, valor, marca, plural, COMUNES } from '../js/manada-retos.js?v=t4t';
 const DIA = 864e5, Z = { timeZone: 'Europe/Madrid' }, CARA = '../img/india-cara.webp', $ = (i) => document.getElementById(i);
 const esc = (t) => String(t ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
-let R = null, url = {}, H = {}, seg = 'marcha', abre = null, suyo = {}, por = {}; // suyo: el orden que ha cambiado el equipo, todavía sin publicar. abre: { id, q }, la caja abierta de un vídeo
+let R = null, url = {}, H = {}, seg = 'marcha', abre = null, suyo = {}, por = {}, plegado = true; // suyo: el orden que ha cambiado el equipo, todavía sin publicar. abre: { id, q }, la caja abierta de un vídeo
 export const inicia = (o) => { H = o; }; // { rpc, supabase, toast, repinta }
-export async function trae() {
-    const d = await H.rpc('manada_retos_admin'), rutas = [...new Set(d.desafios.flatMap((x) => x.videos.flatMap((v) => [v.original || v.completo, v.portada])).filter(Boolean))], u = {};
+async function firma(l) {
+    const rutas = [...new Set(l.flatMap((x) => x.videos.flatMap((v) => [v.original || v.completo, v.portada])).filter(Boolean))], u = {};
     for (let i = 0; i < rutas.length; i += 100) { const { data } = await H.supabase.storage.from('manada').createSignedUrls(rutas.slice(i, i + 100), 3600); (data || []).forEach((x) => { if (x.signedUrl) u[x.path] = x.signedUrl; }); }
-    R = d; url = u;
+    return u;
 }
+export async function trae() {
+    const d = await H.rpc('manada_retos_admin'), m = location.hash.match(/^#desafio-([\w-]+)$/)?.[1];
+    if (d.historico.some((x) => x.id === m)) { const x = await H.rpc('manada_reto_admin_uno', { p_id: m }); if (x) d.desafios.push({ ...x, vieja: true }); }
+    const u = await firma(d.desafios); R = d; url = u;
+}
+// Uno del histórico viene sin sus vídeos: se piden al abrirlo.
+async function busca(id) { if (R.desafios.some((d) => d.id === id)) return; const d = await H.rpc('manada_reto_admin_uno', { p_id: id }); if (!d) return; Object.assign(url, await firma([d])); R.desafios.push({ ...d, vieja: true }); }
 // Los archivos que ya no usa nadie, y los originales a las dos semanas del podio, se borran al abrir el panel.
 export async function limpia() { const l = await H.rpc('manada_reto_sobran'); for (let i = 0; i < l.length; i += 100) { const t = l.slice(i, i + 100), { error } = await H.supabase.storage.from('manada').remove(t); if (error) throw error; await H.rpc('manada_reto_borrados', { p: t }); } }
 
@@ -67,7 +74,11 @@ function enEspera() {
     return `<p class="sub">Cada uno empieza solo cuando publicas el podio del que está en marcha. Hasta entonces, estos vídeos solo los ves tú.</p>${[...new Set(l.map((d) => d.codigo))].map((c) => { const x = l.filter((d) => d.codigo === c), a = activos().find((d) => d.codigo === c), base = Math.max(Date.now(), +new Date(a?.fin || 0));
         return `<h3 class="g">${esc(x[0].nombre)}</h3><ul class="mm-l">${x.map((d, i) => d.videos.map((v) => ficha(d, v, `${i + 1}. ${esc(v.quien)}`, `${esc(reto(d).t)} Empieza hacia el ${corta(base + i * 7 * DIA)}.`)).join('')).join('')}</ul>`; }).join('')}`;
 }
-const terminados = () => (hechos().length ? `<ul class="mm-l">${hechos().map((d) => `<li class="mm-c"><small>${esc(d.nombre)} · publicado el ${corta(d.publicado)}</small><b class="t">${esc(reto(d).t)}</b>${d.orden?.length ? podio(d, d.orden.map((g) => g.map((id) => d.videos.find((v) => v.id === id)).filter(Boolean))) : '<p>Se cerró sin podio.</p>'}${d.nota ? `<p><b>${esc(d.nota)}.</b> ${esc(d.por)}</p>` : ''}<div class="mm-b"><button type="button" data-ir="${d.id}">Corregir este podio</button></div></li>`).join('')}</ul>` : '<p class="mm-v">Todavía no ha terminado ninguno.</p>');
+const recientes = () => hechos().filter((d) => !d.vieja);
+// Una semana después de publicar el podio, pasan aquí solos.
+const historico = () => (R.historico.length ? `<details class="mm-c hist"${plegado ? '' : ' open'}><summary>Histórico (${R.historico.length})</summary><ul>${R.historico.map((d) => `<li><button type="button" data-ir="${d.id}"><span><b>${esc(d.nombre)}</b><small>${esc(reto(d).t)}</small><small>${d.ganan.length ? `${d.ganan.length > 1 ? 'Ganaron' : 'Ganó'} ${esc(lista(d.ganan))}` : 'Sin podio'} · ${new Date(d.publicado).toLocaleDateString('es-ES', { day: 'numeric', month: 'long', year: 'numeric', ...Z })}</small></span><i aria-hidden="true">›</i></button></li>`).join('')}</ul></details>` : '');
+document.addEventListener('toggle', (e) => { if (e.target.classList?.contains('hist')) plegado = !e.target.open; }, true);
+const terminados = () => (recientes().length ? `<ul class="mm-l">${recientes().map((d) => `<li class="mm-c"><small>${esc(d.nombre)} · publicado el ${corta(d.publicado)}</small><b class="t">${esc(reto(d).t)}</b>${d.orden?.length ? podio(d, d.orden.map((g) => g.map((id) => d.videos.find((v) => v.id === id)).filter(Boolean))) : '<p>Se cerró sin podio.</p>'}${d.nota ? `<p><b>${esc(d.nota)}.</b> ${esc(d.por)}</p>` : ''}<div class="mm-b"><button type="button" data-ir="${d.id}">Corregir este podio</button></div></li>`).join('')}</ul>` : `<p class="mm-v">${R.historico.length ? 'Esta semana no ha terminado ninguno.' : 'Todavía no ha terminado ninguno.'}</p>`) + historico();
 const mes = () => `<div class="mm-c"><b class="t">Podio de ${new Date().toLocaleDateString('es-ES', { month: 'long', ...Z })}</b><small>Toda la manada ve los nombres y los puntos.</small>${R.mes.length ? `<table class="tpod"><thead><tr><th>Persona</th><th>Puntos</th></tr></thead><tbody>${R.mes.map((x) => `<tr><td>${esc(x.quien)}${alias(x)}</td><td><b>${x.puntos}</b></td></tr>`).join('')}</tbody></table>` : '<p>Este mes todavía no hay puntos.</p>'}<p class="s">4, 3 y 2 puntos por puesto, y 1 por participar. El día 1 empieza de cero.</p></div>`;
 
 // ── Un vídeo ──
@@ -114,7 +125,7 @@ const ACC = {
 document.addEventListener('error', (e) => { const i = e.target; if (i.tagName === 'IMG' && i.closest('.fila, .pod') && !i.src.endsWith('india-cara.webp')) i.src = CARA; }, true);
 let ocupado = false;
 export async function toca(b) { // Devuelve true si el botón era de aquí.
-    const x = b.dataset; if (x.ir) { abre = null; location.hash = `desafio-${x.ir}`; return true; } if (x.seg) { seg = x.seg; abre = null; H.repinta(); return true; }
+    const x = b.dataset; if (x.ir) { abre = null; if (ocupado) return true; ocupado = true; try { await busca(x.ir); } catch (e) { console.error('[desafíos]', e); H.toast('No se ha podido abrir. Inténtalo de nuevo.'); return true; } finally { ocupado = false; } location.hash = `desafio-${x.ir}`; return true; } if (x.seg) { seg = x.seg; abre = null; H.repinta(); return true; }
     if (x.n) { const e = elegir()[0], f = [...activos(), ...hechos()].find(faltan); if (x.n === 'elegir' && e) location.hash = `desafio-${e.id}`; else if (x.n === 'revisar' && f) location.hash = `desafio-${f.id}`; else { seg = x.n === 'espera' || (x.n === 'revisar' && pend()) ? 'espera' : 'marcha'; H.repinta(); } return true; }
     if (!x.a) return false; if (ocupado) return true; ocupado = true; b.disabled = true;
     try { const [d, v] = x.id ? deVideo(x.id) : [actual()], q = await ACC[x.a](d, v); if (q === 'queda') { b.disabled = false; return true; } if (!q) abre = null; H.repinta(); if (x.a === 'sube' || x.a === 'baja') (document.querySelector(`.rank [data-a=${x.a}][data-id="${x.id}"]:not([hidden])`) || document.querySelector(`.rank [data-id="${x.id}"]:not([hidden])`))?.focus({ preventScroll: true }); if (abre) document.querySelector('.caja input')?.focus({ preventScroll: true }); }
