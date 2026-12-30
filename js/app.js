@@ -5544,11 +5544,39 @@ function pedirFotoCliente(asignadoId) {
     _fotoInput.click();
 }
 
+// Las fotos de los móviles pesan más de lo que admite el almacén (5 MB).
+// Si la foto entra, sube tal cual; si no, se achica aquí mismo y sube como JPG.
+const FOTO_MAX_BYTES = 5 * 1024 * 1024;
+
+async function ajustarFoto(file) {
+    if (file.size <= FOTO_MAX_BYTES) return file;
+    const url = URL.createObjectURL(file);
+    try {
+        const img = new Image();
+        await new Promise((ok, mal) => { img.onload = ok; img.onerror = mal; img.src = url; });
+        // El navegador ya respeta la orientación de la cámara al dibujar.
+        for (const [lado, calidad] of [[3000, 0.9], [2560, 0.85], [2048, 0.82], [1600, 0.8]]) {
+            const escala = Math.min(1, lado / Math.max(img.naturalWidth, img.naturalHeight));
+            const canvas = document.createElement('canvas');
+            canvas.width = Math.round(img.naturalWidth * escala);
+            canvas.height = Math.round(img.naturalHeight * escala);
+            const ctx = canvas.getContext('2d');
+            ctx.fillStyle = '#fff';   // un PNG con transparencia no queda en negro
+            ctx.fillRect(0, 0, canvas.width, canvas.height);
+            ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
+            const blob = await new Promise((ok) => canvas.toBlob(ok, 'image/jpeg', calidad));
+            canvas.width = canvas.height = 0;   // libera memoria en el móvil
+            if (blob && blob.size <= FOTO_MAX_BYTES) return new File([blob], 'foto.jpg', { type: 'image/jpeg' });
+        }
+        throw new Error('no se pudo reducir la foto');
+    } finally {
+        URL.revokeObjectURL(url);
+    }
+}
+
 async function subirFotoCliente(asignadoId, file) {
     const extPorMime = { 'image/jpeg': 'jpg', 'image/png': 'png', 'image/webp': 'webp' };
-    const ext = extPorMime[file.type];
-    if (!ext) { toast('Usa una foto JPG, PNG o WEBP.', 'error'); return; }
-    if (file.size > 5 * 1024 * 1024) { toast('La foto es demasiado grande (máximo 5 MB).', 'error'); return; }
+    if (!extPorMime[file.type]) { toast('Usa una foto JPG, PNG o WEBP.', 'error'); return; }
     const cliente_id = state.usuarioCliente?.cliente_id;
     if (!cliente_id) { toast('No hemos podido identificar tu cuenta. Recarga la app.', 'error'); return; }
     const prog = _progresoCache.get(asignadoId);
@@ -5557,11 +5585,12 @@ async function subirFotoCliente(asignadoId, file) {
 
     const card = document.querySelector(`.rutina-card[data-asignado-id="${CSS.escape(String(asignadoId))}"]`);
     card?.querySelector('.fotoscli')?.classList.add('fotoscli--subiendo');
-    const path = `${cliente_id}/${crypto.randomUUID()}.${ext}`;
     try {
+        const foto = await ajustarFoto(file);
+        const path = `${cliente_id}/${crypto.randomUUID()}.${extPorMime[foto.type]}`;
         const { error: upErr } = await supabase.storage
             .from(BUCKET_FOTOS)
-            .upload(path, file, { contentType: file.type, upsert: false });
+            .upload(path, foto, { contentType: foto.type, upsert: false });
         if (upErr) throw upErr;
         const nuevas = actuales.concat([path]);
         const { error } = await supabase
