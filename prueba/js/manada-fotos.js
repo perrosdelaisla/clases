@@ -1,15 +1,15 @@
 // La Manada: el muro de fotos y momentos, dentro de la pestaña que antes era solo Paseos (tanda 4, 30/12/2026).
 // Mientras la base diga que esta cuenta no la tiene (manada_mi_cuenta → «no»), aquí no se dibuja nada y la pestaña
 // sigue siendo la de Paseos. Con la Manada, la pestaña lleva dos botones arriba: Fotos y Paseos.
-import { caratula } from './caratula.js?v=t4i';
-import * as C from './cumple.js?v=t4i';
-import * as V from './manada-avisos.js?v=t4i';
-import * as M from './manada-momentos.js?v=t4i';
-import * as S from './manada-social.js?v=t4i';
-import * as R from './ver.js?v=t4i';
-import { sale, imagen } from './manada-fuera.js?v=t4i';
-import { D, esc, dentro, listo, cuenta, carga, cargaMas, una, pon, quita, publica, prepara, portada, MAX_VIDEO, rpc, falla, tira } from './manada-datos.js?v=t4i';
-import { hoja } from './manada-hoja.js?v=t4i';
+import { caratula } from './caratula.js?v=t4j';
+import * as C from './cumple.js?v=t4j';
+import * as V from './manada-avisos.js?v=t4j';
+import * as M from './manada-momentos.js?v=t4j';
+import * as S from './manada-social.js?v=t4j';
+import * as R from './ver.js?v=t4j';
+import { sale, imagen } from './manada-fuera.js?v=t4j';
+import { D, esc, dentro, listo, cuenta, carga, cargaMas, una, pon, quita, publica, prepara, portada, MAX_VIDEO, rpc, falla, tira } from './manada-datos.js?v=t4j';
+import { hoja } from './manada-hoja.js?v=t4j';
 const A = () => window.PdliApp, CARA = './img/india-cara.webp';
 let vista = 'fotos', trayendo = null;
 const caja = () => document.getElementById('mn-muro');
@@ -24,7 +24,7 @@ const saludos = (f) => f.cumple ? FELIZ : M.SALUDOS[f.hito?.tipo];
 const rotulo = (f) => ({ paso: 'Bien hecho', consejo: 'Gracias' })[f.hito?.tipo];
 const gu = (f, r = 'Me gusta') => `<button type="button" class="fm-gu${f.gusta ? ' on' : ''}" data-fm="gusta" aria-pressed="${!!f.gusta}" aria-label="${r}: ${esc(f.perro)}">${A().huella}<b>${f.n || ''}</b><span>${r}</span></button>`;
 const pieDe = (f) => f.aviso ? V.pie(f, gu) : !saludos(f) ? gu(f, rotulo(f)) : `${gu(f)}${f.propia ? '' : `<button type="button" class="fm-gu fm-fe" data-fm="felicita" aria-expanded="false">${f.saludos.some((s) => s.mio) ? 'Felicitado' : 'Felicitar'}</button><div class="fm-sal" hidden>${saludos(f).map((s, i) => `<button type="button" data-fm="saluda" data-i="${i}">${s}</button>`).join('')}</div>`}${f.saludos.length ? `<ul class="fm-ss">${f.saludos.map((s) => `<li><b>${esc(s.quien)}</b> ${esc(saludos(f)[s.cual] || '')}</li>`).join('')}</ul>` : ''}`;
-const pie = (f) => pieDe(f) + S.comentar(f);
+const pie = (f) => pieDe(f) + S.comentar(f) + S.quienes(f);
 const logro = (f) => { const { n, van, total } = f.prog, ya = total && van >= total; return `<div class="fm-l${ya ? ' fm-l--ya' : ''}">${ya ? M.PAPEL : ''}<pdli-india solo animo="${ya ? 'encantada' : 'orgullosa'}"></pdli-india>
     <h2>${ya ? '¡Semana completa!' : `${n} ${n === 1 ? 'ejercicio' : 'ejercicios'} hoy`}</h2><p>${esc(f.perro)} ${ya ? `ha hecho sus ${total} entrenos de esta semana` : total ? `lleva ${van} de ${total} entrenos esta semana` : 'sigue entrenando'}</p>${total ? `<span class="fm-ba"><i style="width:${Math.min(100, van / total * 100)}%"></i></span>` : ''}</div>`; };
 const fiesta = (f) => { const x = { ...f.cumple, perro: f.perro }; return `<div class="fm-l fm-l--ya">${M.PAPEL}<img class="fm-cu" src="${esc(f.src || CARA)}" alt="Foto de ${esc(f.perro)}"><h2>${esc(C.titulo(x))}</h2><p>${esc(C.detalle(x))}</p></div>`; };

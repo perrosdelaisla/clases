@@ -2,7 +2,7 @@
 // Es el único archivo de la Manada que habla con la base, siempre por funciones (manada_*) y con la sesión de cada
 // persona. Las tablas no se leen directamente. Las fotos y los vídeos están en un cubo privado: se piden con un
 // enlace que caduca y solo se da a quien puede verlos.
-import { supabase } from './supabase.js?v=t4i';
+import { supabase } from './supabase.js?v=t4j';
 const CUBO = 'manada', VIVE = 6 * 3600, CARA = './img/india-cara.webp';
 export const esc = (t) => String(t ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
 

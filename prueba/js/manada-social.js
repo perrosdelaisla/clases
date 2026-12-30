@@ -3,11 +3,11 @@
 // escribirse y mandarse vídeos. Solo se ve el ejercicio en común, nunca el protocolo ni el problema del perro.
 // Reglas: el equipo puede quitar cualquier comentario, cada persona borra los suyos y los de sus publicaciones, y todas
 // pueden avisar; solo se escriben quienes aceptaron la invitación; se puede bloquear. Todo va por persona, no por familia.
-import * as R from './ver.js?v=t4i';
-import * as T from './manada-regalos.js?v=t4i';
-import { D, esc, rpc, falla, listo, firma, caraDe, url, tarjetas, pendientes, sube, prepara, tira, quita, MAX_VIDEO } from './manada-datos.js?v=t4i';
-import { hoja, cierraHoja } from './manada-hoja.js?v=t4i';
-import { video } from './manada-momentos.js?v=t4i';
+import * as R from './ver.js?v=t4j';
+import * as T from './manada-regalos.js?v=t4j';
+import { D, esc, rpc, falla, listo, firma, caraDe, url, tarjetas, pendientes, sube, prepara, tira, quita, MAX_VIDEO } from './manada-datos.js?v=t4j';
+import { hoja, cierraHoja } from './manada-hoja.js?v=t4j';
+import { video } from './manada-momentos.js?v=t4j';
 const A = () => window.PdliApp, MIN = 6e4;
 let app = {};
 export function inicia(x) { app = x; T.inicia({ chat, abrirCharla, marca }); }
@@ -58,13 +58,19 @@ function notifica() {
 
 // ── Comentarios ──
 const abiertos = new Set();
+// Quién le ha dado me gusta, como en Instagram (Charly, 30/12).
+export const quienes = (f) => (f.n ? `<button type="button" class="so-gu" data-so="gustan" data-k="${f.id}">Le gusta a ${f.n} ${f.n === 1 ? 'persona' : 'personas'}</button>` : '');
+async function gustan(k) {
+    let l; try { l = await rpc('manada_quien_gusta', { p_id: k }); await firma(l.map((p) => p.foto)); } catch (e) { return falla(e); }
+    hoja(`<h2 id="fm-ht">Le gusta a</h2>${l.length ? `<ul class="so-l">${l.map((p) => persona(p, '')).join('')}</ul>` : '<p>Todavía a nadie.</p>'}${CERRAR}`);
+}
 const GLOBO = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 11.500a8.400 8.400 0 0 1-12.400 7.400L3 21l2.100-5.600A8.400 8.400 0 1 1 21 11.500Z"/></svg>';
 export const comentar = (f) => `<button type="button" class="so-bc" data-so="comentar" data-k="${f.id}" aria-label="Comentar">${GLOBO}<b>${f.coms.length || ''}</b></button>`;
 export function bloque(f) {
     const l = f.coms;
     return `<div class="so-com${abiertos.has(f.id) ? ' ab' : ''}${l.length ? '' : ' so-0'}" data-post="${f.id}">${l.length > 3 ? `<button type="button" class="so-todos" data-so="comentar" data-k="${f.id}">Ver los ${l.length} comentarios</button>` : ''}${l.length ? `<ul>${l.map((c) => {
         const borra = c.mio || f.propia;
-        return `<li data-c="${c.id}"><div class="so-t"><p><button type="button" class="so-q" data-so="familia" data-k="${c.de}">${esc(c.quien)}</button> ${esc(c.texto)}</p><small>${cuando(c.t)}</small></div>
+        return `<li data-c="${c.id}"><div class="so-t"><p><button type="button" class="so-q" data-so="familia" data-k="${c.de}">${esc(c.quien)}</button><small>${cuando(c.t)}</small></p><p class="so-tx">${esc(c.texto)}</p></div>
         <button type="button" class="so-mas" data-so="menu" aria-label="Opciones del comentario" aria-expanded="false"><i></i><i></i><i></i></button><div class="so-op" hidden>${borra ? '<button type="button" data-so="borra">Borrar</button>' : ''}${c.mio ? '' : '<button type="button" data-so="avisa">Avisar al equipo</button>'}</div></li>`; }).join('')}</ul>` : ''}
         <form class="so-f"><input name="t" maxlength="200" autocomplete="off" placeholder="Escribe un comentario" aria-label="Escribe un comentario"><button type="submit">Enviar</button></form></div>`;
 }
@@ -202,7 +208,7 @@ async function vinculo(k, que) {
     const enHoja = document.getElementById('fm-hoja'); if (enHoja) await amigos(); await refresca(k);
 }
 const HACER = {
-    amigos, familia, chat, edita, menumanada, avisos, mensajes,
+    amigos, familia, gustan, chat, edita, menumanada, avisos, mensajes,
     escribe: (k) => abrirCharla(k, null),
     normas: () => app.normas(),
     async entregado(id) { await T.entrega(id); await refrescaChat(); },

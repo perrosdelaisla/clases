@@ -14,7 +14,7 @@
 // devuelve [] sin error, asumir que el usuario no es admin.
 // =====================================================================
 
-import { getSupabase } from '../js/supabase.js?v=t4i';
+import { getSupabase } from '../js/supabase.js?v=t4j';
 const supabase = getSupabase('admin');
 
 // ---- Estado interno del módulo ----
