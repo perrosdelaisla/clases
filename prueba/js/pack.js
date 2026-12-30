@@ -2,7 +2,7 @@
 // (29/12/2026): una línea pequeña bajo "por reservar". Al tocarla, India cuenta el detalle.
 // El plazo NO se calcula aquí: lo da estado_pack_cliente, la misma función de la
 // base que usan el bloqueo de reservas, los avisos y el admin.
-import { supabase } from './supabase.js?v=t3a';
+import { supabase } from './supabase.js?v=t3b';
 const MESES = ['enero', 'febrero', 'marzo', 'abril', 'mayo', 'junio', 'julio', 'agosto', 'septiembre', 'octubre', 'noviembre', 'diciembre'];
 const App = () => window.PdliApp, larga = (f) => `${Number(f.slice(8))} de ${MESES[f.slice(5, 7) - 1]} de ${f.slice(0, 4)}`, corta = (f) => `${Number(f.slice(8))} ${MESES[f.slice(5, 7) - 1].slice(0, 3)}`;
 let turno = 0;

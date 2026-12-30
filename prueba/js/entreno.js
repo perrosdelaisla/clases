@@ -9,11 +9,11 @@
 //   1) Vamos a entrenar  → ejercicio por ejercicio, con India.
 //   2) Ya hemos entrenado → una lista, se marca lo hecho y listo.
 // =====================================================================
-import { supabase } from './supabase.js?v=t3a';
-import { indiaHTML, PIEZAS } from './india.js?v=t3a';
+import { supabase } from './supabase.js?v=t3b';
+import { indiaHTML, PIEZAS } from './india.js?v=t3b';
 const animo = (a, texto) => { raiz?.querySelector('[data-india] pdli-india')?.setAttribute('animo', a); const g = raiz?.querySelector('[data-globo], .eg-globo p'); if (g && texto) g.textContent = texto; };
 const pausa = (ms) => new Promise((ok) => setTimeout(ok, ms));
-import { mueve, celebra, presentacion as corre, DURA } from './corre.js?v=t3a';
+import { mueve, celebra, presentacion as corre, DURA } from './corre.js?v=t3b';
 
 const $ = (s, r = document) => r.querySelector(s);
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
