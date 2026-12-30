@@ -1,15 +1,16 @@
 // La Manada: el muro de fotos y momentos, dentro de la pestaña que antes era solo Paseos (tanda 4, 30/12/2026).
 // Mientras la base diga que esta cuenta no la tiene (manada_mi_cuenta → «no»), aquí no se dibuja nada y la pestaña
 // sigue siendo la de Paseos. Con la Manada, la pestaña lleva dos botones arriba: Fotos y Paseos.
-import { caratula } from './caratula.js?v=t4k';
-import * as C from './cumple.js?v=t4k';
-import * as V from './manada-avisos.js?v=t4k';
-import * as M from './manada-momentos.js?v=t4k';
-import * as S from './manada-social.js?v=t4k';
-import * as R from './ver.js?v=t4k';
-import { sale, imagen } from './manada-fuera.js?v=t4k';
-import { D, esc, dentro, listo, cuenta, carga, cargaMas, una, pon, quita, publica, prepara, portada, MAX_VIDEO, rpc, falla, tira } from './manada-datos.js?v=t4k';
-import { hoja } from './manada-hoja.js?v=t4k';
+import { caratula } from './caratula.js?v=t4l';
+import * as C from './cumple.js?v=t4l';
+import * as V from './manada-avisos.js?v=t4l';
+import * as M from './manada-momentos.js?v=t4l';
+import * as S from './manada-social.js?v=t4l';
+import * as Q from './manada-desafios.js?v=t4l';
+import * as R from './ver.js?v=t4l';
+import { sale, imagen } from './manada-fuera.js?v=t4l';
+import { D, esc, dentro, listo, cuenta, carga, cargaMas, una, pon, quita, publica, prepara, portada, MAX_VIDEO, rpc, falla, tira } from './manada-datos.js?v=t4l';
+import { hoja } from './manada-hoja.js?v=t4l';
 const A = () => window.PdliApp, CARA = './img/india-cara.webp';
 let vista = 'fotos', trayendo = null;
 const caja = () => document.getElementById('mn-muro');
@@ -48,12 +49,13 @@ const entrada = () => { const n = D.nombre || '', con = A().state.perros.map((p)
 function pinta() {
     const c = caja(), z = document.getElementById('mn-cab'); if (!c || !z || !hay()) return;
     const fuera = document.getElementById('tab-paseos'); fuera.classList.toggle('mn-paseos-on', vista === 'paseos');
-    z.innerHTML = `<div class="fm${vista === 'paseos' ? ' fm--p' : ''}"><header class="fm-h"><h1>La manada</h1>${listo() && vista === 'fotos' ? S.botonMenu() : ''}</header><div class="fm-seg" role="group" aria-label="La manada">${[['fotos', 'Feed'], ['paseos', 'Paseos']].map(([k, n]) => `<button type="button" data-fm="ver" data-v="${k}" aria-pressed="${vista === k}">${n}</button>`).join('')}</div></div>`;
+    z.innerHTML = `<div class="fm${vista === 'paseos' ? ' fm--p' : ''}"><header class="fm-h"><h1>La manada</h1>${listo() && vista === 'fotos' ? S.botonMenu() : ''}</header><div class="fm-seg" role="group" aria-label="La manada">${[['fotos', 'Feed'], ...(Q.hay() ? [['desafio', 'Desafíos']] : []), ['paseos', 'Paseos']].map(([k, n]) => `<button type="button" data-fm="ver" data-v="${k}" aria-pressed="${vista === k}">${n}</button>`).join('')}</div></div>`;
     document.getElementById('mn-paseos').hidden = vista !== 'paseos'; c.hidden = vista === 'paseos'; S.marca();
     if (vista === 'paseos') return;
     if (muro()) { c.innerHTML = `<div class="fm">${window.PdliManada.panel()}</div>`; return; }
     if (!D.cuando) { c.innerHTML = '<div class="fm"><p class="fm-fin">Cargando…</p></div>'; return; }
     if (!listo()) { if (!document.getElementById('fm-no')) c.innerHTML = `<div class="fm">${entrada()}</div>`; return; }
+    if (vista === 'desafio') return Q.pinta(c);
     // Si alguien está escribiendo un comentario o viendo un vídeo, no se le toca la pantalla.
     if ([...c.querySelectorAll('.so-f input')].some((i) => i.value.trim()) || [...c.querySelectorAll('video')].some((v) => !v.paused)) return;
     const l = enOrden();
@@ -62,6 +64,7 @@ function pinta() {
 }
 // Trae lo último. Lo que ya estaba se ve mientras tanto.
 async function trae(forzar) {
+    if (vista === 'desafio' && dentro()) { if (forzar || Q.viejo()) try { await Q.trae(); } catch (e) { falla(e); } if (!Q.hay()) vista = 'fotos'; return pinta(); }
     if (!dentro() || (!forzar && D.cuando && Date.now() - D.cuando < 20000)) return pinta();
     trayendo ||= carga().finally(() => { trayendo = null; });
     try { await trayendo; } catch (e) { const c = caja(); if (!D.cuando && c) { c.innerHTML = '<div class="fm"><section class="mv-pa"><p>No hemos podido abrir la manada. Comprueba tu conexión.</p><button type="button" class="eg-btn" data-fm="reintenta">Volver a intentar</button></section></div>'; console.warn('[manada]', e?.message || e); return; } return falla(e); }
@@ -80,7 +83,7 @@ function abre() { monta(); pinta(); if (vista === 'paseos') return window.PdliPa
 // Las carátulas animadas (Charly, 27/12) salen la primera vez de cada día en cada parte: todas las veces cansaría.
 let sinCaratula = false;
 function entra(forzar) {
-    if (sinCaratula || (vista === 'fotos' && !listo())) return;
+    if (sinCaratula || (vista !== 'paseos' && !listo())) return;
     const k = `pdli_caratula_${vista}`, hoy = C.diaDeHoy(); try { if (!forzar && localStorage.getItem(k) === hoy) return; localStorage.setItem(k, hoy); } catch (_e) { return; }
     caratula(vista, { fotos: D.fotos.filter((f) => !f.propia && f.tipo === 'foto' && f.src).map((f) => ({ src: f.src, n: f.n })), forzar });
 }
@@ -188,7 +191,7 @@ document.addEventListener('click', async (e) => {
     if (!document.getElementById('mn-cab') || !document.getElementById('tab-paseos').contains(e.target)) return;
     const c = e.target.closest('.fm-c'), id = c?.dataset.id, b = e.target.closest('[data-fm]'), q = b?.dataset.fm;
     if (q !== 'menu') caja().querySelectorAll('.fm-op:not([hidden])').forEach((o) => { o.hidden = true; o.parentElement.querySelector('.fm-m').setAttribute('aria-expanded', 'false'); });
-    if (q === 'ver') { const antes = vista; vista = b.dataset.v; pinta(); scrollTo({ top: 0 }); document.querySelector(`#mn-cab [data-v="${vista}"]`).focus({ preventScroll: true }); if (vista === 'paseos') window.PdliPaseos.marco(); else trae(); if (vista !== antes) entra(); return; }
+    if (q === 'ver') { const antes = vista; vista = b.dataset.v; Q.lista(); pinta(); scrollTo({ top: 0 }); document.querySelector(`#mn-cab [data-v="${vista}"]`).focus({ preventScroll: true }); if (vista === 'paseos') window.PdliPaseos.marco(); else trae(); if (vista !== antes) entra(); return; }
     if (q === 'sube') return document.getElementById('fm-file')?.click();
     if (q === 'gusta') return gusta(id);
     if (q === 'ir') return verEnPaseos(deId(id).aviso);
@@ -219,6 +222,7 @@ document.addEventListener('change', async (e) => {
         boton('Presentar a la manada', () => { presentar(cierra); const h = document.getElementById('fm-hoja'); if (h) h.style.zIndex = 100000; });
     }).observe(modal, { attributes: true, attributeFilter: ['hidden'] });
 }
+Q.inicia({ repinta: pinta });
 S.inicia({ consejo: () => M.consejo({ publica: comparte }), recarga: async () => { await carga(); pinta(); }, normas: () => hoja(`<h2 id="fm-ht">Normas de la manada</h2>${normas()}<button type="button" class="eg-btn eg-btn--b" data-h="no">Cerrar</button>`), ver: (f) => { pon(f); const c = irAlMuro(f.id); if (c) R.toca(c, true); } });
 
 // Al entrar en la app se pregunta una vez qué tiene esta cuenta. Si no contesta, todo queda como estaba.
@@ -229,7 +233,9 @@ async function empieza() {
     try { await cuenta(); } catch (e) { console.warn('[manada] sin respuesta:', e?.message || e); return; }
     window.PdliManada?.pinta(); if (!hay()) return;
     monta(); if (A().state.currentTab === 'paseos') abre();
-    if (dentro()) { try { await carga(); } catch (_e) { return; } window.PdliManada?.pintaMenu(); S.marca(); if (A().state.currentTab === 'paseos') pinta(); setTimeout(S.mira, 3500); }
+    if (dentro()) { try { await carga(); } catch (_e) { return; } window.PdliManada?.pintaMenu(); S.marca(); if (A().state.currentTab === 'paseos') pinta(); setTimeout(S.mira, 3500);
+        // Los desafíos se piden aparte: si fallan, la Manada sigue igual y la pestaña no sale.
+        try { await Q.trae(); if (Q.hay() && A().state.currentTab === 'paseos') pinta(); } catch (e) { console.warn('[desafíos]', e?.message || e); } }
 }
 // Con la Manada delante se mira cada 12 segundos; en el resto de la app, cada minuto.
 let vuelta = 0; setInterval(() => { vuelta += 1; if (!document.hidden && (A().state.currentTab === 'paseos' || vuelta % 5 === 0)) S.mira(); }, 12000);
