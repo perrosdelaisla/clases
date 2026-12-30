@@ -681,6 +681,14 @@ function bindEventos() {
                 quitarFotoCliente(quitarFoto.dataset.asignadoId, Number(quitarFoto.dataset.idx));
                 return;
             }
+            const reintentar = e.target.closest('.fotoscli__reintentar');
+            if (reintentar) {
+                e.stopPropagation();
+                const id = reintentar.dataset.asignadoId;
+                const file = _fotoEstado.get(String(id))?.file;
+                if (file) subirFotoCliente(id, file);
+                return;
+            }
             const slot = e.target.closest('button.foto-slot');
             if (slot) { pedirFotoCliente(slot.dataset.asignadoId); return; }
             // Una foto ya subida no abre el detalle (evita saltos al mirarla).
@@ -690,7 +698,7 @@ function bindEventos() {
         rutinaLista.addEventListener('keydown', (e) => {
             if (e.key !== 'Enter' && e.key !== ' ') return;
             // Cada botón de dentro maneja su propia activación.
-            if (e.target.closest('.huella-btn, .hecho-btn, .tengo__btn, .uso-btn, .uso-grande, .foto-slot, .foto-slot__x, .esc-avanzar, .esc-atras, .esc-vermas')) return;
+            if (e.target.closest('.huella-btn, .hecho-btn, .tengo__btn, .uso-btn, .uso-grande, .foto-slot, .foto-slot__x, .esc-avanzar, .esc-atras, .esc-vermas, .fotoscli__reintentar')) return;
             e.preventDefault();
             abrirDesdeCard(e.target.closest('.rutina-card'));
         });
@@ -5277,6 +5285,17 @@ function tengoBotonesHTML(asignadoId, estado) {
         </div>`;
 }
 
+// Qué pasó con la última foto de cada ejercicio: { tipo: 'subiendo'|'ok'|'error', file }.
+const _fotoEstado = new Map();
+
+function estadoFotoHTML(asignadoId) {
+    const est = _fotoEstado.get(String(asignadoId));
+    if (!est) return '';
+    if (est.tipo === 'subiendo') return '<p class="fotoscli__estado" role="status">Subiendo…</p>';
+    if (est.tipo === 'ok') return '<p class="fotoscli__estado fotoscli__estado--ok" role="status">Foto guardada ✓</p>';
+    return `<p class="fotoscli__estado fotoscli__estado--error" role="alert">No se ha podido guardar la foto. <button type="button" class="fotoscli__reintentar" data-asignado-id="${escapeHTML(asignadoId)}">Reintentar</button></p>`;
+}
+
 function fotosClienteHTML(asignadoId, esMontaje) {
     const prog = _progresoCache.get(asignadoId);
     const fotos = Array.isArray(prog?.fotos_cliente) ? prog.fotos_cliente : [];
@@ -5292,9 +5311,10 @@ function fotosClienteHTML(asignadoId, esMontaje) {
         ? 'Hasta 2 fotos, opcionales. Las ve solo tu adiestrador.'
         : 'Hasta 2 fotos, opcionales. Las ve solo tu adiestrador, para confirmarte que es la correcta.';
     return `
-        <div class="fotoscli" data-asignado-id="${escapeHTML(asignadoId)}">
+        <div class="fotoscli${_fotoEstado.get(String(asignadoId))?.tipo === 'subiendo' ? ' fotoscli--subiendo' : ''}" data-asignado-id="${escapeHTML(asignadoId)}">
             <p class="fotoscli__t">${titulo}</p>
             <div class="fotoscli__row">${slots}</div>
+            ${estadoFotoHTML(asignadoId)}
             <p class="fotoscli__hint">${pista}</p>
         </div>`;
 }
@@ -5583,8 +5603,10 @@ async function subirFotoCliente(asignadoId, file) {
     const actuales = Array.isArray(prog?.fotos_cliente) ? prog.fotos_cliente.slice() : [];
     if (actuales.length >= MAX_FOTOS_CLIENTE) { toast('Ya has subido las dos fotos.', 'info'); return; }
 
-    const card = document.querySelector(`.rutina-card[data-asignado-id="${CSS.escape(String(asignadoId))}"]`);
-    card?.querySelector('.fotoscli')?.classList.add('fotoscli--subiendo');
+    const clave = String(asignadoId);
+    _fotoEstado.set(clave, { tipo: 'subiendo' });
+    repintarFotosDeCard(asignadoId);
+    let subida = null;   // queda en el almacén sin enlazar si falla el guardado
     try {
         const foto = await ajustarFoto(file);
         const path = `${cliente_id}/${crypto.randomUUID()}.${extPorMime[foto.type]}`;
@@ -5592,21 +5614,26 @@ async function subirFotoCliente(asignadoId, file) {
             .from(BUCKET_FOTOS)
             .upload(path, foto, { contentType: foto.type, upsert: false });
         if (upErr) throw upErr;
+        subida = path;
         const nuevas = actuales.concat([path]);
-        const { error } = await supabase
+        const { data: filas, error } = await supabase
             .from('ejercicios_asignados')
             .update({ fotos_cliente: nuevas })
-            .eq('id', asignadoId);
+            .eq('id', asignadoId)
+            .select('id');
         if (error) throw error;
+        // Sin fila devuelta no se guardó nada, aunque no haya error.
+        if (!filas?.length) throw new Error('la base no confirmó el guardado');
         if (prog) prog.fotos_cliente = nuevas;
-        repintarFotosDeCard(asignadoId);
-        toast('Foto subida. ¡Gracias!', 'info', 2200);
+        _fotoEstado.set(clave, { tipo: 'ok' });
+        toast('Foto guardada ✓');
     } catch (e) {
         console.error('[foto] no se pudo subir:', e);
-        toast('No hemos podido subir la foto. Inténtalo de nuevo.', 'error');
-    } finally {
-        card?.querySelector('.fotoscli')?.classList.remove('fotoscli--subiendo');
+        if (subida) supabase.storage.from(BUCKET_FOTOS).remove([subida]).catch(() => {});
+        _fotoEstado.set(clave, { tipo: 'error', file });
+        toast('No se ha podido guardar la foto.', 'error');
     }
+    repintarFotosDeCard(asignadoId);
 }
 
 async function quitarFotoCliente(asignadoId, idx) {
@@ -5625,6 +5652,7 @@ async function quitarFotoCliente(asignadoId, idx) {
         // El objeto del bucket se borra en segundo plano; si falla no bloquea.
         supabase.storage.from(BUCKET_FOTOS).remove([path]).catch(() => {});
         _fotoUrlCache.delete(path);
+        _fotoEstado.delete(String(asignadoId));
         repintarFotosDeCard(asignadoId);
     } catch (e) {
         console.error('[foto] no se pudo quitar:', e);
@@ -8440,6 +8468,7 @@ function abrirModalFoto() {
     const guardar = document.getElementById('foto-guardar');
     const err = document.getElementById('foto-error');
     const input = document.getElementById('foto-input');
+    guardar.textContent = 'Guardar foto';
     preview.setAttribute('hidden', '');
     previewImg.removeAttribute('src');
     guardar.disabled = true;
@@ -9047,6 +9076,10 @@ async function onFotoSeleccionada(e) {
     }
 
     let foto;
+    const guardar = document.getElementById('foto-guardar');
+    state.fotoSeleccionada = null;
+    guardar.disabled = true;
+    guardar.textContent = 'Preparando la foto…';
     try {
         foto = await ajustarFoto(file);
     } catch (ex) {
@@ -9055,6 +9088,8 @@ async function onFotoSeleccionada(e) {
         err.hidden = false;
         input.value = '';
         return;
+    } finally {
+        guardar.textContent = 'Guardar foto';
     }
 
     const reader = new FileReader();
@@ -9097,24 +9132,29 @@ async function guardarFotoPerro() {
         // Cache-bust con timestamp para refrescar la foto si era la misma path
         const finalUrl = `${publicUrl}?t=${Date.now()}`;
 
-        const { error: updErr } = await supabase
+        const { data: filas, error: updErr } = await supabase
             .from('perros')
             .update({ foto_url: finalUrl })
-            .eq('id', perro.id);
+            .eq('id', perro.id)
+            .select('id');
         if (updErr) throw updErr;
+        if (!filas?.length) throw new Error('la base no confirmó el guardado');
 
         // Actualizar estado local
         perro.foto_url = finalUrl;
+        btn.textContent = 'Foto guardada ✓';
+        await new Promise((ok) => setTimeout(ok, 1200));
         cerrarModal('modal-foto');
-        toast('Foto actualizada');
+        toast('Foto guardada ✓');
+        btn.textContent = 'Guardar foto';
         await renderRutinaPerroSeleccionado();
     } catch (e) {
         console.error('[app] error subiendo foto:', e);
-        err.textContent = e?.message ? `No se pudo subir: ${e.message}` : 'No se pudo subir la foto.';
+        err.textContent = 'No se ha podido guardar la foto. Revisa la conexión y vuelve a intentarlo.';
         err.hidden = false;
+        btn.textContent = 'Reintentar';
     } finally {
         btn.disabled = false;
-        btn.textContent = 'Guardar foto';
     }
 }
 
