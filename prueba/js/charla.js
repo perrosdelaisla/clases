@@ -9,7 +9,7 @@
 //   · Habla de los últimos siete días. Se guarda en charlas_semana, una por perro y día.
 // Si esa tabla no responde, la charla no se ofrece y el resto de la app sigue igual.
 // =====================================================================
-import { supabase } from './supabase.js?v=t4j';
+import { supabase } from './supabase.js?v=t4k';
 const App = () => window.PdliApp, DIA = 864e5;
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const iso = (d) => d.toLocaleDateString('sv'), masDias = (f, n) => iso(new Date(+new Date(f + 'T12:00') + n * DIA)), entre = (a, b) => Math.round((new Date(b + 'T12:00') - new Date(a + 'T12:00')) / DIA);

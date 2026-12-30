@@ -3,11 +3,11 @@
 // escribirse y mandarse vídeos. Solo se ve el ejercicio en común, nunca el protocolo ni el problema del perro.
 // Reglas: el equipo puede quitar cualquier comentario, cada persona borra los suyos y los de sus publicaciones, y todas
 // pueden avisar; solo se escriben quienes aceptaron la invitación; se puede bloquear. Todo va por persona, no por familia.
-import * as R from './ver.js?v=t4j';
-import * as T from './manada-regalos.js?v=t4j';
-import { D, esc, rpc, falla, listo, firma, caraDe, url, tarjetas, pendientes, sube, prepara, tira, quita, MAX_VIDEO } from './manada-datos.js?v=t4j';
-import { hoja, cierraHoja } from './manada-hoja.js?v=t4j';
-import { video } from './manada-momentos.js?v=t4j';
+import * as R from './ver.js?v=t4k';
+import * as T from './manada-regalos.js?v=t4k';
+import { D, esc, rpc, falla, listo, firma, caraDe, url, tarjetas, pendientes, sube, prepara, tira, quita, MAX_VIDEO } from './manada-datos.js?v=t4k';
+import { hoja, cierraHoja } from './manada-hoja.js?v=t4k';
+import { video } from './manada-momentos.js?v=t4k';
 const A = () => window.PdliApp, MIN = 6e4;
 let app = {};
 export function inicia(x) { app = x; T.inicia({ chat, abrirCharla, marca }); }
@@ -40,6 +40,7 @@ function menumanada() {
 }
 const frase = (p) => `<b>${esc(p.nombre)}</b>${p.quien?.includes(' con ') ? `, con ${esc(p.quien.split(' con ').slice(1).join(' con '))},` : ''} te invita a entrenar en compañía: ${esc(comunesDe(p))}`;
 async function avisos() {
+    try { await pendientes(); await firma(D.piden.map((p) => p.foto)); marca(); } catch (_e) { /* se enseña lo que ya había */ }
     let ch = []; if (D.sinLeer.length) try { ch = (await rpc('manada_mis_charlas')).filter((c) => c.nuevo); } catch (e) { return falla(e); }
     const l = [...D.piden.map((p) => `<button type="button" data-so="familia" data-k="${p.id}"><span>${frase(p)}</span><i>›</i></button>`),
         ...ch.map((c) => `<button type="button" data-so="chat" data-k="${c.id}"><span>Mensaje de <b>${esc(c.otro.quien)}</b>${c.anuncio ? `, por ${esc(c.anuncio.titulo)}` : ''}</span><i>›</i></button>`)];

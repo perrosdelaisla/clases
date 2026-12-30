@@ -5,7 +5,7 @@
  * queda libre y es el único que habla con la base: con la sesión de cada persona y siempre por
  * funciones (paseos_*). Las tablas no se leen directamente y nadie recibe quién es quién.
  */
-import { supabase } from './supabase.js?v=t4j';
+import { supabase } from './supabase.js?v=t4k';
 
 const A = () => window.PdliApp, BUCKET = 'paseos-fotos', LEIDO = 'pdli_paseos_privacidad';
 const marco = () => document.getElementById('ps-marco');
@@ -42,7 +42,7 @@ window.PdliPaseos = {
     // Con la Manada, la pestaña es de las dos: abre la parte que toque (js/manada-fotos.js).
     abre() { if (window.PdliFotos?.hay()) window.PdliFotos.abre(); else this.marco(); },
     marco() {
-        if (!marco()) (document.getElementById('mn-paseos') || document.getElementById('tab-paseos')).innerHTML = '<iframe id="ps-marco" src="./paseos/index.html?p=t4j" title="Paseos Seguros" allow="geolocation"></iframe>';
+        if (!marco()) (document.getElementById('mn-paseos') || document.getElementById('tab-paseos')).innerHTML = '<iframe id="ps-marco" src="./paseos/index.html?p=t4k" title="Paseos Seguros" allow="geolocation"></iframe>';
         // La política promete avisar antes de aplicar un cambio importante: se dice aquí, antes de que nadie publique nada.
         if (!localStorage.getItem(LEIDO) && !document.getElementById('ps-priv')) {
             marco().insertAdjacentHTML('beforebegin', '<div id="ps-priv" role="note"><p>Lo que publiques en Paseos lo ven los demás clientes con tu nombre, sin apellidos, y el de tu perro. Puedes ocultarlo en tu perfil de Paseos. Lo hemos sumado a la política de privacidad.</p><div><button type="button" data-privacidad>Leerla</button><button type="button" id="ps-priv-ok">Entendido</button></div></div>');

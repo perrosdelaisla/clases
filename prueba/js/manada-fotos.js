@@ -1,15 +1,15 @@
 // La Manada: el muro de fotos y momentos, dentro de la pestaña que antes era solo Paseos (tanda 4, 30/12/2026).
 // Mientras la base diga que esta cuenta no la tiene (manada_mi_cuenta → «no»), aquí no se dibuja nada y la pestaña
 // sigue siendo la de Paseos. Con la Manada, la pestaña lleva dos botones arriba: Fotos y Paseos.
-import { caratula } from './caratula.js?v=t4j';
-import * as C from './cumple.js?v=t4j';
-import * as V from './manada-avisos.js?v=t4j';
-import * as M from './manada-momentos.js?v=t4j';
-import * as S from './manada-social.js?v=t4j';
-import * as R from './ver.js?v=t4j';
-import { sale, imagen } from './manada-fuera.js?v=t4j';
-import { D, esc, dentro, listo, cuenta, carga, cargaMas, una, pon, quita, publica, prepara, portada, MAX_VIDEO, rpc, falla, tira } from './manada-datos.js?v=t4j';
-import { hoja } from './manada-hoja.js?v=t4j';
+import { caratula } from './caratula.js?v=t4k';
+import * as C from './cumple.js?v=t4k';
+import * as V from './manada-avisos.js?v=t4k';
+import * as M from './manada-momentos.js?v=t4k';
+import * as S from './manada-social.js?v=t4k';
+import * as R from './ver.js?v=t4k';
+import { sale, imagen } from './manada-fuera.js?v=t4k';
+import { D, esc, dentro, listo, cuenta, carga, cargaMas, una, pon, quita, publica, prepara, portada, MAX_VIDEO, rpc, falla, tira } from './manada-datos.js?v=t4k';
+import { hoja } from './manada-hoja.js?v=t4k';
 const A = () => window.PdliApp, CARA = './img/india-cara.webp';
 let vista = 'fotos', trayendo = null;
 const caja = () => document.getElementById('mn-muro');
@@ -231,7 +231,8 @@ async function empieza() {
     monta(); if (A().state.currentTab === 'paseos') abre();
     if (dentro()) { try { await carga(); } catch (_e) { return; } window.PdliManada?.pintaMenu(); S.marca(); if (A().state.currentTab === 'paseos') pinta(); setTimeout(S.mira, 3500); }
 }
-setInterval(() => { if (!document.hidden) S.mira(); }, 60000);
+// Con la Manada delante se mira cada 12 segundos; en el resto de la app, cada minuto.
+let vuelta = 0; setInterval(() => { vuelta += 1; if (!document.hidden && (A().state.currentTab === 'paseos' || vuelta % 5 === 0)) S.mira(); }, 12000);
 document.addEventListener('visibilitychange', () => { if (!document.hidden) S.mira(); });
 window.PdliFotos = { hay, abre, arranca, atras: () => false, listo, ver, enPaseos: () => vista === 'paseos', perfil: () => (listo() ? S.familia(D.yo.id) : ver('fotos')), compartirCumple, cumpleCompartido, presentar, paso, progreso, fin, compartePaseo, compartido: (ref) => D.fotos.some((f) => f.propia && f.aviso?.ref === ref), finPuesto: () => D.fotos.some((f) => f.propia && f.hito?.tipo === 'fin' && f.perroId === perro()?.id) };
 if (A()?.state.cliente) arranca();
