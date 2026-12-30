@@ -1,14 +1,14 @@
 // La Manada: el muro de fotos y momentos, dentro de la pestaña que antes era solo Paseos (tanda 4, 30/12/2026).
 // Mientras la base diga que esta cuenta no la tiene (manada_mi_cuenta → «no»), aquí no se dibuja nada y la pestaña
 // sigue siendo la de Paseos. Con la Manada, la pestaña lleva dos botones arriba: Fotos y Paseos.
-import { caratula } from './caratula.js?v=t4a';
-import * as C from './cumple.js?v=t4a';
-import * as V from './manada-avisos.js?v=t4a';
-import * as M from './manada-momentos.js?v=t4a';
-import * as S from './manada-social.js?v=t4a';
-import * as R from './ver.js?v=t4a';
-import { D, esc, dentro, listo, cuenta, carga, cargaMas, una, pon, quita, publica, prepara, rpc, falla, tira } from './manada-datos.js?v=t4a';
-import { hoja } from './manada-hoja.js?v=t4a';
+import { caratula } from './caratula.js?v=t4b';
+import * as C from './cumple.js?v=t4b';
+import * as V from './manada-avisos.js?v=t4b';
+import * as M from './manada-momentos.js?v=t4b';
+import * as S from './manada-social.js?v=t4b';
+import * as R from './ver.js?v=t4b';
+import { D, esc, dentro, listo, cuenta, carga, cargaMas, una, pon, quita, publica, prepara, rpc, falla, tira } from './manada-datos.js?v=t4b';
+import { hoja } from './manada-hoja.js?v=t4b';
 const A = () => window.PdliApp, CARA = './img/india-cara.webp';
 let vista = 'fotos', trayendo = null;
 const caja = () => document.getElementById('mn-muro');
@@ -38,7 +38,7 @@ const tarjeta = (f) => `<article class="fm-c" data-id="${f.id}">
 const enOrden = () => { const l = D.fotos.filter(V.sigue), c = l.find((f) => f.hito?.tipo === 'consejo'); return c ? [c, ...l.filter((f) => f !== c)] : l; };
 
 // ── La pestaña ──
-const NORMAS = ['Con respeto: aquí hay perros y familias en momentos muy distintos.', 'Las fotos, mejor sin otras personas ni el portal de casa. Nada de teléfonos ni direcciones.', 'Sin ventas, adopciones ni perros perdidos.', 'Para las dudas de tu perro, escribe al equipo: cada perro lleva su propio plan.', 'Si ves algo que no está bien, toca «Avisar al equipo» y lo revisamos.'];
+const NORMAS = ['Con respeto: aquí hay perros y familias en momentos muy distintos.', 'Las fotos, mejor sin otras personas ni el portal de casa. Nada de teléfonos ni direcciones.', 'Sin ventas ni adopciones.', 'Si se pierde tu perro, publícalo con una foto y dónde lo viste por última vez: la manada te ayuda a buscarlo.', 'Para las dudas de tu perro, escribe al equipo: cada perro lleva su propio plan.', 'Si ves algo que no está bien, toca «Avisar al equipo» y lo revisamos.'];
 const normas = () => `<ul class="fm-no">${NORMAS.map((n) => `<li>${n}</li>`).join('')}</ul>`;
 const entrada = () => { const n = D.nombre || '', con = A().state.perros.map((p) => p.nombre?.trim().split(' ')[0]).filter(Boolean).join(' y ');
     return `<section class="mv-pa fm-en"><pdli-india class="india-d" animo="encantada"></pdli-india><h2>Bienvenidos a la manada</h2><p>Fotos, rutas y avisos de las familias que entrenan con Perros de la Isla. Solo la ven ellas.</p>
