@@ -16,14 +16,14 @@
 // lo suyo en perros, planes_caso, ejercicios_asignados, citas, etc.
 // =====================================================================
 
-import { supabase, getSessionConTimeout, recuperarSesionDeStorage } from './supabase.js?v=t4r';
-import { initSwipeTabs } from './swipe-tabs.js?v=t4r';
+import { supabase, getSessionConTimeout, recuperarSesionDeStorage } from './supabase.js?v=t4s';
+import { initSwipeTabs } from './swipe-tabs.js?v=t4s';
 import {
     estadoChipFrecuencia,
     COLOR_CHIP_FRECUENCIA,
     textoChipFrecuencia,
-    textoObjetivoBajoNombre, esEntreno, pasosSuperados, calcularCumplimiento, lunesDe } from './frecuencia.js?v=t4r';
-import { activarNotificaciones, desactivarNotificaciones, estadoNotificaciones } from './push-cliente.js?v=t4r';
+    textoObjetivoBajoNombre, esEntreno, pasosSuperados, calcularCumplimiento, lunesDe } from './frecuencia.js?v=t4s';
+import { activarNotificaciones, desactivarNotificaciones, estadoNotificaciones } from './push-cliente.js?v=t4s';
 
 // Intro UCM: duración mínima del telón de arranque para que la animación se
 // vea entera aunque los datos carguen rápido.

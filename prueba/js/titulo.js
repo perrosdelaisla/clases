@@ -1,6 +1,6 @@
 // El título «Soy un Perro de la Isla» (Charly, 27/12/2026): se gana al completar las 8 clases del protocolo. No es una
 // categoría aparte. Se ve cuánto falta desde la primera clase, sin avisos al abrir. Solo se dibuja con la Manada abierta.
-import { indiaHTML } from './india.js?v=t4r';
+import { indiaHTML } from './india.js?v=t4s';
 const META = 8, A = () => window.PdliApp, F = () => window.PdliFotos;
 const esc = (t) => String(t ?? '').replace(/[<>&"]/g, '');
 const hechas = () => Math.min(META, (A().state.citas || []).filter((c) => c.estado === 'realizada').length);

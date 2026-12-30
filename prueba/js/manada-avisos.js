@@ -1,7 +1,7 @@
 // Peligros y rutas de Paseos compartidos en la Manada. Al feed solo llega el municipio: ni coordenadas, ni calle, ni
 // mapa, para no mostrar dónde vive nadie. «¿Sigue ahí?» se contesta aquí o en Paseos y es el mismo voto.
-import { esc, prepara } from './manada-datos.js?v=t4r';
-import { hoja as abre } from './manada-hoja.js?v=t4r';
+import { esc, prepara } from './manada-datos.js?v=t4s';
+import { hoja as abre } from './manada-hoja.js?v=t4s';
 const ICO = {
     peligro: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3.5 2.5 20h19L12 3.5Z"/><path d="M12 10v4.500M12 17.500v.01"/></svg>',
     ruta: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="6" cy="18.500" r="2.500"/><circle cx="18" cy="5.500" r="2.500"/><path d="M8.500 18.500H16a3.250 3.250 0 0 0 0-6.500H8a3.250 3.250 0 0 1 0-6.500h7.500"/></svg>',

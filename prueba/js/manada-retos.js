@@ -43,9 +43,16 @@ export const reto = (d) => { const r = RETOS[clave(d.codigo, d.com)] || { t: '',
 export const valor = (r, v) => { const x = Number(r.voto ? v.votos : r.seg ? v.s : v.n) || 0; return r.tope ? Math.min(x, r.tope) : x; };
 export const marca = (r, v) => (r.seg ? reloj(valor(r, v)) : r.m(valor(r, v)));
 export const mejor = (r) => (a, b) => (r.menos ? valor(r, a) - valor(r, b) : valor(r, b) - valor(r, a));
-// Los puestos según los resultados: el mismo resultado, el mismo puesto. casa(v) dice de qué familia es: cada una ocupa un puesto, con su mejor vídeo.
+// Los puestos según los resultados: el mismo resultado, el mismo puesto. casa(v) dice de qué familia es: primero entra cada una con su mejor vídeo.
+// Si sobra sitio en el podio, lo ocupa el siguiente vídeo de una familia que ya está (Charly, 31/12), siempre detrás de las demás familias.
 export function puestos(r, l, casa) {
-    const vistas = new Set(), g = [];
-    [...l].sort(mejor(r)).forEach((v) => { const c = casa(v); if (vistas.has(c)) return; vistas.add(c); const u = g[g.length - 1]; if (u && valor(r, u[0]) === valor(r, v)) u.push(v); else g.push([v]); });
+    const vistas = new Set(), g = [], resto = [];
+    [...l].sort(mejor(r)).forEach((v) => { const c = casa(v); if (vistas.has(c)) return resto.push(v); vistas.add(c); const u = g[g.length - 1]; if (u && valor(r, u[0]) === valor(r, v)) u.push(v); else g.push([v]); });
+    return rellena(r, g, resto);
+}
+// g: los puestos que ya hay. resto: los vídeos que esperan sitio.
+export function rellena(r, g, resto) {
+    const n = g.length;
+    [...resto].sort(mejor(r)).forEach((v) => { const u = g[g.length - 1]; if (g.length > n && valor(r, u[0]) === valor(r, v)) u.push(v); else if (g.length < 3) g.push([v]); });
     return g;
 }

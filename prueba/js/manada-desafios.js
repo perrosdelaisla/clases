@@ -2,9 +2,9 @@
 // Un desafío en marcha por ejercicio; dura siete días y las subidas cierran 24 horas antes. Lo ve quien trabaja ese ejercicio.
 // Los resultados no llegan aquí hasta que el equipo publica el podio: la base solo manda los de casa. Cada vídeo se guarda tres
 // veces: el original con sonido, que solo ve el equipo; entero y acelerado, con el reloj; y un adelanto de cuatro segundos.
-import { D, esc, rpc, falla, firma, url, sube, tira, caraDe, listo } from './manada-datos.js?v=t4r';
-import { hoja } from './manada-hoja.js?v=t4r';
-import { RETOS, COMIDA, COMUNES, reto, reloj, marca, plural } from './manada-retos.js?v=t4r';
+import { D, esc, rpc, falla, firma, url, sube, tira, caraDe, listo } from './manada-datos.js?v=t4s';
+import { hoja } from './manada-hoja.js?v=t4s';
+import { RETOS, COMIDA, COMUNES, reto, reloj, marca, plural } from './manada-retos.js?v=t4s';
 const A = () => window.PdliApp, ADEL = 4, DIA = 864e5, SEMANA = 7 * DIA, MAX_SEG = 625, CARA = './img/india-cara.webp';
 let R = { puede: false }, abierto = null, cuando = 0, repinta = () => {};
 export const inicia = (o) => { repinta = o.repinta; };
@@ -63,7 +63,7 @@ const orden = (d) => (d.orden || []).map((g) => g.map((id) => d.videos.find((v) 
 const puesto = (d, v) => orden(d).findIndex((g) => g.includes(v)) + 1;
 function podio(d) {
     const r = reto(d), g = orden(d), m = (v) => marca(r, v), pon = (l) => (l?.length ? l.map((v) => ({ ...v, src: cara(v) })) : null), casa = [...new Set(g.slice(0, 3).flat().filter((v) => v.casa).map((v) => v.perro))];
-    return `<section class="ds-rr ds-pd"><h3>El podio de este desafío</h3><ol>${[1, 2, 3].map((n) => plaza(n, pon(g[n - 1]), m, n === 1 && /^Elegido/.test(d.nota) ? '<small class="ds-el">Elegido por el equipo</small>' : '')).join('')}</ol>${d.nota ? `<p class="ds-eq"><b>${esc(d.nota)}.</b>${d.por ? ` ${esc(d.por)}` : ''}</p>` : ''}<p>${casa.length ? `<b>¡${esc(juntos(casa))} ${casa.length > 1 ? 'están' : 'está'} en el podio!</b> ` : ''}Un puesto por familia, con su mejor vídeo.</p></section>`;
+    return `<section class="ds-rr ds-pd"><h3>El podio de este desafío</h3><ol>${[1, 2, 3].map((n) => plaza(n, pon(g[n - 1]), m, n === 1 && /^Elegido/.test(d.nota) ? '<small class="ds-el">Elegido por el equipo</small>' : '')).join('')}</ol>${d.nota ? `<p class="ds-eq"><b>${esc(d.nota)}.</b>${d.por ? ` ${esc(d.por)}` : ''}</p>` : ''}<p>${casa.length ? `<b>¡${esc(juntos(casa))} ${casa.length > 1 ? 'están' : 'está'} en el podio!</b> ` : ''}Primero entra el mejor vídeo de cada familia. Si sobra un puesto, lo ocupa otro vídeo de una familia que ya está.</p></section>`;
 }
 function mes() {
     const g = []; R.mes.forEach((x) => { const u = g[g.length - 1], y = { ...x, src: caraDe(x) }; if (u && u[0].puntos === x.puntos) u.push(y); else g.push([y]); });
@@ -79,7 +79,7 @@ function bloque(d, p) {
     return `<div><h3>${tit}</h3><p>${txt}</p></div>${mal ? `<p class="ds-no"><b>Este vídeo no cuenta.</b> ${v.motivo ? `${esc(v.motivo)}. ` : ''}${cer ? 'Puedes intentarlo en el próximo desafío.' : 'Puedes subir otro, sin prisa.'}</p>` : v?.vuelto ? `<p class="ds-no"><b>El vídeo nuevo no cuenta.</b> ${v.motivo ? `${esc(v.motivo)}. ` : ''}Sigues en el desafío con el anterior.</p>` : ''}
         ${max ? '<p><b>Ha llegado al tope.</b> Ya no se puede mejorar: no hace falta repetirlo.</p>' : ''}${cer || max ? '' : `<button type="button" class="eg-btn" data-ds="sube" data-p="${p.id}">${!v ? `Subir vídeo con ${n}` : mal ? `Subir otro con ${n}` : `${r.voto ? 'Cambiar' : 'Mejorar'} el de ${n}`}</button>`}`;
 }
-const tuyo = (d) => `<section class="ds-t ds-t2">${(ej(d.codigo)?.perros || []).map((p) => bloque(d, p)).join('')}${fin(d) || cerrado(d) ? '' : `<p>Participa cada persona con cada perro, y en el podio cada familia ocupa un puesto, con su ${reto(d).voto ? 'vídeo más votado' : 'mejor vídeo'}. Puedes ${reto(d).voto ? 'cambiar' : 'mejorar'} tus vídeos hasta el <b>${hora(d.sube)}</b>.</p>`}<button type="button" class="eg-btn eg-btn--b" data-ds="como">Cómo se hace</button></section>`;
+const tuyo = (d) => `<section class="ds-t ds-t2">${(ej(d.codigo)?.perros || []).map((p) => bloque(d, p)).join('')}${fin(d) || cerrado(d) ? '' : `<p>Participa cada persona con cada perro. En el podio entra primero el ${reto(d).voto ? 'vídeo más votado' : 'mejor vídeo'} de cada familia, y si sobra un puesto, lo ocupa otro de una familia que ya está. Puedes ${reto(d).voto ? 'cambiar' : 'mejorar'} tus vídeos hasta el <b>${hora(d.sube)}</b>.</p>`}<button type="button" class="eg-btn eg-btn--b" data-ds="como">Cómo se hace</button></section>`;
 const fila = (d, v) => `<li class="${v.casa ? 'yo' : ''}">${fin(d) ? `<b class="ds-pu">${puesto(d, v) || '–'}</b>` : ''}<span class="fm-av"><img src="${esc(cara(v))}" alt=""></span><span class="ds-n"><b>${esc(v.quien)}</b></span><em>${fin(d) ? marca(reto(d), v) : `<span class="ds-se" role="img" aria-label="Resultado secreto hasta el final">${CAN}${reto(d).seg ? '?:??' : '¿?'}</span>`}</em></li>`;
 const gus = (v) => `<button type="button" class="fm-gu${v.gusta ? ' on' : ''}" data-ds="gusta" aria-pressed="${v.gusta}" aria-label="Me gusta el vídeo de ${esc(v.perro)}">${A().huella}<b>${v.gustan || ''}</b><span>Me gusta</span></button>`;
 const votar = (d, v) => { if (!reto(d).voto || fin(d) || acabo(d) || v.casa) return ''; const on = d.voto === v.id; return `<button type="button" class="fm-gu ds-vt${on ? ' si' : ''}" data-ds="vota" aria-pressed="${on}" aria-label="${on ? 'Tu voto es para' : 'Votar'} ${esc(v.perro)}">${on ? `${SI}<span>Tu voto</span>` : '<span>Votar</span>'}</button>`; };

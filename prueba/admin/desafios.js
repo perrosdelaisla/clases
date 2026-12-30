@@ -1,7 +1,7 @@
 // Los desafíos en el panel (Charly, 30/12/2026): la app ordena los vídeos por su resultado y propone el podio; el equipo los mira,
 // corrige lo que esté mal, cambia el orden si no está de acuerdo y publica. Nada se publica solo. Todo pasa por funciones de la
 // base que comprueban que quien pregunta es del equipo. Las reglas son las mismas que ven las familias: ../js/manada-retos.js.
-import { reto, puestos as ordena, valor, marca, plural, COMUNES } from '../js/manada-retos.js?v=t4r';
+import { reto, puestos as ordena, rellena, valor, marca, plural, COMUNES } from '../js/manada-retos.js?v=t4s';
 const DIA = 864e5, Z = { timeZone: 'Europe/Madrid' }, CARA = '../img/india-cara.webp', $ = (i) => document.getElementById(i);
 const esc = (t) => String(t ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
 let R = null, url = {}, H = {}, seg = 'marcha', abre = null, suyo = {}, por = {}; // suyo: el orden que ha cambiado el equipo, todavía sin publicar. abre: { id, q }, la caja abierta de un vídeo
@@ -25,14 +25,21 @@ const lista = (l) => (l.length < 2 ? l.join('') : `${l.slice(0, -1).join(', ')} 
 // ── El orden ── Si el equipo lo cambia, manda el suyo; si vuelve a quedar como los resultados, deja de ser suyo.
 const ids = (g) => g.map((p) => p.map((v) => v.id)), igual = (a, b) => JSON.stringify(a.map((p) => [...p].sort())) === JSON.stringify(b.map((p) => [...p].sort()));
 const auto = (d) => ordena(reto(d), d.videos.filter((v) => v.estado === 'ok'), casa);
-const cambiado = (d) => (reto(d).voto ? null : suyo[d.id] || (d.publicado && !(d.id in suyo) && !igual(d.orden || [], ids(auto(d))) && entero(d, d.orden) ? d.orden : null));
-// Un orden guardado sirve mientras tenga exactamente un vídeo de cada familia que cuenta.
-const entero = (d, o) => { const l = (o || []).flat().map((id) => d.videos.find((v) => v.id === id && v.estado === 'ok')), c = new Set(l.map((v) => v?.casa)); return l.length && l.every(Boolean) && c.size === l.length && c.size === new Set(d.videos.filter((v) => v.estado === 'ok').map(casa)).size; };
+const cambiado = (d) => { if (reto(d).voto) return null; if (d.id in suyo) return suyo[d.id]; if (!d.publicado || !entero(d, d.orden)) return null; const o = ajusta(d, d.orden); return igual(o, ids(auto(d))) ? null : o; };
+// Un orden sirve si están todas las familias que cuentan. Una familia repite solo mientras quepa en los tres primeros puestos.
+const suCasa = (d, id) => d.videos.find((v) => v.id === id).casa;
+const repes = (d, o) => o.flat().filter((id, i, l) => l.findIndex((x) => suCasa(d, x) === suCasa(d, id)) < i);
+const entero = (d, o) => { const ok = d.videos.filter((v) => v.estado === 'ok'), l = (o || []).flat(); return l.length && new Set(l).size === l.length && l.every((id) => ok.some((v) => v.id === id)) && ok.every((v) => l.some((id) => suCasa(d, id) === v.casa)) && (o.length <= 3 || !repes(d, o).length); };
+function ajusta(d, o) {
+    o = o.map((p) => [...p]); let x;
+    while (o.length > 3 && (x = repes(d, o).pop())) o = o.map((p) => p.filter((id) => id !== x)).filter((p) => p.length);
+    const l = o.flat(); return ids(rellena(reto(d), o.map((p) => p.map((id) => d.videos.find((v) => v.id === id))), d.videos.filter((v) => v.estado === 'ok' && !l.includes(v.id))));
+}
 const puestos = (d) => { const o = cambiado(d); return o ? o.map((p) => p.map((id) => d.videos.find((v) => v.id === id))) : auto(d); };
 function mueve(d, v, hacia) { // -1 sube, 1 baja, 0 al primero. Quien empataba y se mueve, deja de empatar.
-    guardaPor(d); let o = ids(puestos(d)); const deCasa = o.flat().find((id) => d.videos.find((x) => x.id === id).casa === v.casa), i = o.findIndex((p) => p.includes(deCasa)), solo = o[i].length === 1;
+    guardaPor(d); let o = ids(puestos(d)); const deCasa = o.flat().includes(v.id) ? v.id : o.flat().find((id) => suCasa(d, id) === v.casa), i = o.findIndex((p) => p.includes(deCasa)), solo = o[i].length === 1;
     if (solo) o.splice(i, 1); else o[i] = o[i].filter((x) => x !== deCasa);
-    o.splice(!hacia ? 0 : hacia < 0 ? (solo ? Math.max(0, i - 1) : i) : i + 1, 0, [v.id]); suyo[d.id] = igual(o, ids(auto(d))) ? null : o;
+    o.splice(!hacia ? 0 : hacia < 0 ? (solo ? Math.max(0, i - 1) : i) : i + 1, 0, [v.id]); o = ajusta(d, o); suyo[d.id] = igual(o, ids(auto(d))) ? null : o;
 }
 const guardaPor = (d) => { if ($('c-por')) por[d.id] = $('c-por').value; };
 const recalcula = (d) => { const h = !!cambiado(d); suyo[d.id] = null; por[d.id] = ''; return h ? '. El orden vuelve a salir de los resultados' : ''; };
