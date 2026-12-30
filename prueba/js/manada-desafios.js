@@ -2,9 +2,9 @@
 // Un desafío en marcha por ejercicio; dura siete días y las subidas cierran 24 horas antes. Lo ve quien trabaja ese ejercicio.
 // Los resultados no llegan aquí hasta que el equipo publica el podio: la base solo manda los de casa. Cada vídeo se guarda tres
 // veces: el original con sonido, que solo ve el equipo; entero y acelerado, con el reloj; y un adelanto de cuatro segundos.
-import { D, esc, rpc, falla, firma, url, sube, tira, caraDe, listo } from './manada-datos.js?v=t4m';
-import { hoja } from './manada-hoja.js?v=t4m';
-import { RETOS, COMIDA, COMUNES, reto, reloj, marca, plural } from './manada-retos.js?v=t4m';
+import { D, esc, rpc, falla, firma, url, sube, tira, caraDe, listo } from './manada-datos.js?v=t4n';
+import { hoja } from './manada-hoja.js?v=t4n';
+import { RETOS, COMIDA, COMUNES, reto, reloj, marca, plural } from './manada-retos.js?v=t4n';
 const A = () => window.PdliApp, ADEL = 4, DIA = 864e5, SEMANA = 7 * DIA, MAX_SEG = 625, CARA = './img/india-cara.webp';
 let R = { puede: false }, abierto = null, cuando = 0, repinta = () => {};
 export const inicia = (o) => { repinta = o.repinta; };

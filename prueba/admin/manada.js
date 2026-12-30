@@ -1,7 +1,7 @@
 // Moderar la Manada (tanda 4): lo que avisan las familias y lo último que se publicó. Todo pasa por funciones de la
 // base que comprueban que quien pregunta es del equipo. De una conversación privada solo llega lo que alguien avisó.
-import { getSupabase, getSessionConTimeout } from '../js/supabase.js?v=t4m';
-import * as Q from './desafios.js?v=t4m';
+import { getSupabase, getSessionConTimeout } from '../js/supabase.js?v=t4n';
+import * as Q from './desafios.js?v=t4n';
 const supabase = getSupabase('admin'), $ = (i) => document.getElementById(i);
 const esc = (t) => String(t ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
 const dia = (t) => new Date(t).toLocaleString('es-ES', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit', timeZone: 'Europe/Madrid' });
@@ -11,18 +11,20 @@ const rpc = async (n, a) => { const { data, error } = await supabase.rpc(n, a); 
 const TIPO = { foto: 'Foto o vídeo', progreso: 'Entreno', cumple: 'Cumpleaños', paso: 'Paso superado', hola: 'Presentación', fin: '8 clases', consejo: 'Consejo', peligro: 'Peligro', ruta: 'Ruta' };
 const QUE = { publicacion: 'una publicación', comentario: 'un comentario', anuncio: 'un regalo o intercambio', charla: 'una conversación' };
 
-const archivo = (r) => (!r ? '' : !url[r] ? '<small>(el archivo ya no está)</small>' : /\.(mp4|mov|webm)$/.test(r) ? `<video controls playsinline preload="metadata" src="${esc(url[r])}#t=0.1"></video>` : `<img src="${esc(url[r])}" alt="" loading="lazy">`);
-const fotos = (l) => (l?.length ? `<div class="mm-f">${l.map(archivo).join('')}</div>` : '');
+// Un vídeo sale una sola vez, con su foto de portada.
+const archivo = (r, portada) => (!r ? '' : !url[r] ? '<small>(el archivo ya no está)</small>' : /\.(mp4|mov|webm)$/.test(r) ? `<video controls playsinline preload="metadata"${url[portada] ? ` poster="${esc(url[portada])}"` : ''} src="${esc(url[r])}#t=0.1"></video>` : `<img src="${esc(url[r])}" alt="" loading="lazy">`);
+const medio = (x) => (x.video ? archivo(x.video, x.foto) : archivo(x.foto));
+const fotos = (l) => (l?.length ? `<div class="mm-f">${l.map((x) => archivo(x)).join('')}</div>` : '');
 const quitar = (tipo, id, t = 'Borrar') => `<button type="button" class="rojo" data-q="borra" data-t="${tipo}" data-id="${id}">${t}</button>`;
 function copia(r) {
     const c = r.copia || {};
-    if (r.tipo === 'charla') return `<div class="mm-ch">${(c.mensajes || []).map((m) => `<p><b>${esc(m.quien)}</b> ${esc(m.texto)}<small>${dia(m.t)}</small></p>${archivo(m.foto)}${archivo(m.video)}`).join('')}</div>`;
-    return `${c.titulo ? `<p><b>${esc(c.titulo)}</b></p>` : ''}${c.texto ? `<p>«${esc(c.texto)}»</p>` : ''}${archivo(c.foto)}${archivo(c.video)}${fotos(c.fotos)}`;
+    if (r.tipo === 'charla') return `<div class="mm-ch">${(c.mensajes || []).map((m) => `<p><b>${esc(m.quien)}</b> ${esc(m.texto)}<small>${dia(m.t)}</small></p>${medio(m)}`).join('')}</div>`;
+    return `${c.titulo ? `<p><b>${esc(c.titulo)}</b></p>` : ''}${c.texto ? `<p>«${esc(c.texto)}»</p>` : ''}${medio(c)}${fotos(c.fotos)}`;
 }
 const FILA = {
     reportes: (r) => `<li class="mm-c"><h3>Avisan de ${QUE[r.tipo]} de ${esc(r.de || 'una familia')}</h3><small>Avisa ${esc(r.por || 'una familia')} · ${dia(r.t)}${r.tipo === 'comentario' ? ' · ya está oculto para todos' : ''}</small>${copia(r)}
         <div class="mm-b">${quitar(r.tipo, r.ref, r.tipo === 'charla' ? 'Cerrar la conversación' : 'Borrar')}<button type="button" data-q="bien" data-id="${r.id}">Está bien, dejarlo</button>${r.cliente ? `<a href="./cliente.html?id=${encodeURIComponent(r.cliente)}">Ver su ficha</a>` : ''}</div></li>`,
-    publicaciones: (b) => `<li class="mm-c"><h3>${esc(b.quien)}</h3><small>${TIPO[b.tipo] || esc(b.tipo)} · ${dia(b.t)}</small>${b.texto ? `<p>${esc(b.texto)}</p>` : ''}${archivo(b.foto)}${archivo(b.video)}<div class="mm-b">${quitar('publicacion', b.id)}</div></li>`,
+    publicaciones: (b) => `<li class="mm-c"><h3>${esc(b.quien)}</h3><small>${TIPO[b.tipo] || esc(b.tipo)} · ${dia(b.t)}</small>${b.texto ? `<p>${esc(b.texto)}</p>` : ''}${medio(b)}<div class="mm-b">${quitar('publicacion', b.id)}</div></li>`,
     comentarios: (k) => `<li class="mm-c"><h3>${esc(k.quien)}</h3><small>${dia(k.t)}${k.oculto ? ' · oculto' : ''}</small><p>${esc(k.texto)}</p><div class="mm-b">${quitar('comentario', k.id)}</div></li>`,
     anuncios: (n) => `<li class="mm-c"><h3>${esc(n.titulo)}</h3><small>${esc(n.quien)} · ${n.trato === 'regalo' ? 'Lo regala' : 'Lo cambia'} · ${dia(n.t)}${n.entregado ? ' · entregado' : ''}</small>${n.texto ? `<p>${esc(n.texto)}</p>` : ''}${fotos(n.fotos)}<div class="mm-b">${quitar('anuncio', n.id)}</div></li>`,
 };
