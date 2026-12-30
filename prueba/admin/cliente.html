@@ -1,0 +1,242 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+    <meta name="theme-color" content="#111111">
+    <title>Cliente — Admin Perros de la Isla</title>
+    <link rel="stylesheet" href="./styles.css?v=t3a">
+    <link rel="preload" as="image" href="../img/jaime.png" fetchpriority="high">
+    <link rel="stylesheet" href="./jaime.css?v=t3a">
+    <meta name="robots" content="noindex, nofollow">
+</head>
+<body>
+
+    <section class="screen" id="screen-loading" aria-busy="true">
+        <main class="centered">
+            <div class="logo">
+                <div class="logo-circle"><img src="../img/logo.png" alt="" class="logo-circle__img"></div>
+                <span class="logo-text">PDLI</span>
+            </div>
+            <p class="muted">Cargando…</p>
+        </main>
+    </section>
+
+    <section class="screen" id="screen-error" hidden>
+        <header class="header header--with-back">
+            <a class="btn-back" href="/clases/admin/index.html" aria-label="Volver a la lista">← Volver</a>
+            <h2 class="header-title">Cliente</h2>
+            <span class="header-spacer"></span>
+        </header>
+        <main class="centered">
+            <p class="error-state" id="error-message">No se pudo cargar el cliente.</p>
+            <a class="btn btn-primary" href="/clases/admin/index.html">Volver a la lista</a>
+        </main>
+    </section>
+
+    <section class="screen" id="screen-cliente" hidden>
+        <header class="header header--with-back">
+            <a class="btn-back" href="/clases/admin/index.html" aria-label="Volver a la lista">← Volver</a>
+            <h2 class="header-title">Cliente</h2>
+            <span class="header-spacer"></span>
+        </header>
+        <main class="detalle-main">
+            <h1 class="detalle-nombre" id="cliente-nombre">…</h1>
+
+            <!-- ── 1) EL CLIENTE: quién es ───────────────────────────── -->
+            <section class="a-card" aria-labelledby="tit-cliente">
+                <div class="a-sec">
+                    <h2 class="a-sec__t" id="tit-cliente">El cliente</h2>
+                    <em class="a-sec__meta">desde <span id="cliente-desde">—</span></em>
+                </div>
+
+                <div class="estado-selector" id="estado-selector" role="radiogroup" aria-label="Estado del cliente">
+                    <button type="button" class="estado-pill" data-estado="consulta" role="radio" aria-checked="false">
+                        <span class="estado-pill__dot"></span>
+                        <span class="estado-pill__label">Consulta</span>
+                    </button>
+                    <button type="button" class="estado-pill" data-estado="activo" role="radio" aria-checked="false">
+                        <span class="estado-pill__dot"></span>
+                        <span class="estado-pill__label">Activo</span>
+                    </button>
+                    <button type="button" class="estado-pill" data-estado="inactivo" role="radio" aria-checked="false">
+                        <span class="estado-pill__dot"></span>
+                        <span class="estado-pill__label">Inactivo</span>
+                    </button>
+                    <button type="button" class="estado-pill" data-estado="veterano" role="radio" aria-checked="false">
+                        <span class="estado-pill__dot"></span>
+                        <span class="estado-pill__label">Veterano</span>
+                    </button>
+                    <button type="button" class="estado-pill" data-estado="ex_cliente" role="radio" aria-checked="false">
+                        <span class="estado-pill__dot"></span>
+                        <span class="estado-pill__label">Ex cliente</span>
+                    </button>
+                </div>
+
+                <dl class="detalle-campos">
+                    <div class="campo"><dt>Teléfono</dt><dd id="cliente-telefono">—</dd></div>
+                    <div class="campo"><dt>Email</dt><dd id="cliente-email">—</dd></div>
+                    <div class="campo"><dt>Zona</dt><dd id="cliente-zona">—</dd></div>
+                    <div class="campo"><dt>Dirección</dt><dd id="cliente-direccion">—</dd></div>
+                </dl>
+
+                <div id="cli-maps-view" class="a-acc">
+                    <button type="button" class="btn-secondary" id="cli-maps-abrir" hidden>📍 Abrir en Maps</button>
+                    <button type="button" class="btn-secondary" id="cli-maps-editar" hidden>Editar ubicación</button>
+                    <button type="button" class="btn-secondary" id="cli-maps-anadir" hidden>Añadir ubicación</button>
+                </div>
+                <div id="cli-maps-edit" class="a-maps-edit" hidden>
+                    <input type="text" id="cli-maps-input" maxlength="500" placeholder="Pega aquí el enlace de Compartir de Google Maps">
+                    <div class="a-acc">
+                        <button type="button" class="btn-secondary" id="cli-maps-guardar">Guardar</button>
+                        <button type="button" class="btn-secondary" id="cli-maps-cancelar">Cancelar</button>
+                    </div>
+                </div>
+            </section>
+
+            <!-- ── 2) SU PACK: las cifras y la seña ──────────────────── -->
+            <section class="a-card" aria-labelledby="tit-pack">
+                <div class="a-sec">
+                    <h2 class="a-sec__t" id="tit-pack">Su pack</h2>
+                    <em class="a-sec__meta"><span id="cliente-clases-restantes">—</span> restantes</em>
+                </div>
+
+                <div class="a-kpi">
+                    <div class="a-kpi__i">
+                        <input type="number" id="cliente-pack-actual" min="0" step="1" placeholder="—"
+                               aria-label="Clases pagadas en el pack actual">
+                        <small>Pagadas</small>
+                    </div>
+                    <div class="a-kpi__i a-kpi__i--ok">
+                        <b id="cliente-clases-realizadas">—</b>
+                        <small>Realizadas</small>
+                    </div>
+                </div>
+                <div class="a-acc">
+                    <button type="button" class="btn-secondary" id="cliente-pack-guardar">Guardar el pack</button>
+                </div>
+                <p class="a-hint pack-plazo" id="pack-plazo" hidden></p>
+                <p class="a-hint">Clases que pagó en su pack actual. Vacío = sin pack registrado.</p>
+
+                <label class="a-tog" for="cli-clase-extra">
+                    <span class="a-tog__l">Habilitar próxima clase
+                        <i>seña recibida</i>
+                        <span id="cli-clase-extra-feedback" class="a-tog__fb"></span>
+                    </span>
+                    <input type="checkbox" id="cli-clase-extra">
+                    <span class="a-sw" aria-hidden="true"></span>
+                </label>
+                <p class="a-hint">Le deja elegir UNA clase más. Se limpia solo cuando esa clase pase a realizada.</p>
+            </section>
+
+            <!-- ── 3) SUS PERROS ─────────────────────────────────────── -->
+            <section class="a-card" aria-labelledby="tit-perros">
+                <div class="a-sec">
+                    <h2 class="a-sec__t" id="tit-perros">Sus perros</h2>
+                </div>
+                <ul id="perros-lista" class="perros-lista"></ul>
+                <p class="empty-state" id="perros-empty" hidden>Aún no hay perros registrados.</p>
+            </section>
+
+            <!-- ── 4) CONTACTO Y ACCESO ──────────────────────────────── -->
+            <section class="a-card" aria-labelledby="tit-acceso">
+                <div class="a-sec">
+                    <h2 class="a-sec__t" id="tit-acceso">Contacto y acceso</h2>
+                </div>
+
+                <ul id="miembros-lista" class="miembros-lista"></ul>
+                <p class="empty-state" id="miembros-empty" hidden>Esta cuenta aún no tiene a nadie con acceso a la app.</p>
+
+                <div class="a-row a-row--grab">
+                    <span>Permiso de grabación</span>
+                    <span class="a-row__v">
+                        <span id="cli-grab-chip" class="grab-chip">—</span>
+                        <button type="button" class="btn-secondary btn-secondary--mini" id="cli-grab-btn" hidden>Pedir</button>
+                    </span>
+                </div>
+                <p class="a-hint" id="cli-grab-fecha" hidden></p>
+                <p class="a-hint">Graba solo tu voz, vía Jaime, para generar el resumen de la clase. Solo lo acepta el titular.</p>
+
+                <div class="a-acc">
+                    <button type="button" class="btn-invitar" id="btn-invitar">Invitar a la app</button>
+                </div>
+            </section>
+
+            <!-- ── 5) MENSAJES ───────────────────────────────────────── -->
+            <section class="a-card admin-mensajes" id="admin-mensajes" hidden>
+                <div class="a-sec">
+                    <h2 class="a-sec__t admin-mensajes__titulo">Mensajes</h2>
+                    <em class="a-sec__meta admin-mensajes__count" id="admin-mensajes-count">
+                        <span class="num is-cero">0</span> nuevos
+                    </em>
+                </div>
+                <div id="admin-mensajes-feed">
+                    <!-- Renderiza JS -->
+                </div>
+                <div class="admin-responder">
+                    <textarea id="admin-responder-texto" class="admin-responder__texto" rows="2" placeholder="Escribir un mensaje al cliente…"></textarea>
+                    <button type="button" id="admin-responder-btn" class="admin-responder__btn">Enviar mensaje</button>
+                </div>
+            </section>
+        </main>
+    </section>
+
+    <div class="modal" id="modal-invitar" hidden aria-hidden="true">
+        <div class="modal__overlay" data-close></div>
+        <div class="modal__panel" role="dialog" aria-modal="true" aria-labelledby="modal-invitar-titulo">
+            <button type="button" class="modal__close" data-close aria-label="Cerrar">
+                <svg viewBox="0 0 24 24" stroke="currentColor" fill="none" stroke-width="2" stroke-linecap="round" aria-hidden="true">
+                    <line x1="6" y1="6" x2="18" y2="18"/>
+                    <line x1="18" y1="6" x2="6" y2="18"/>
+                </svg>
+            </button>
+
+            <div class="modal__step" data-step="form">
+                <h2 id="modal-invitar-titulo">Invitar a la app</h2>
+                <p class="modal__lead">Le mandamos un mail con un link mágico para que entre a la app.</p>
+                <label class="field">
+                    <span>Email del cliente</span>
+                    <input type="email" id="invitar-email" autocomplete="email" required>
+                </label>
+                <p class="error-message" id="invitar-error" hidden></p>
+                <div class="modal__actions">
+                    <button type="button" class="btn-link" data-close>Cancelar</button>
+                    <button type="button" class="btn btn-primary" id="invitar-enviar">Enviar invitación</button>
+                </div>
+            </div>
+
+            <div class="modal__step" data-step="success" hidden>
+                <h2>Invitación enviada</h2>
+                <p class="modal__lead">Le mandamos un mail a <strong id="invitar-email-enviado"></strong> con el código de acceso.</p>
+                <div class="modal__actions modal__actions--column">
+                    <a class="btn btn-primary btn-whatsapp" id="invitar-whatsapp" target="_blank" rel="noopener">Compartir por WhatsApp</a>
+                    <button type="button" class="btn-link" data-close>Cerrar</button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Visor de la foto del perro: se abre al tocar la miniatura de la
+         lista. La X está fija arriba a la derecha, el fondo también cierra. -->
+    <div class="visor-foto" id="visor-foto" hidden aria-hidden="true">
+        <div class="visor-foto__overlay" data-cerrar-visor></div>
+        <button type="button" class="visor-foto__close" data-cerrar-visor aria-label="Cerrar la foto">
+            <svg viewBox="0 0 24 24" stroke="currentColor" fill="none" stroke-width="2" stroke-linecap="round" aria-hidden="true">
+                <line x1="6" y1="6" x2="18" y2="18"/>
+                <line x1="18" y1="6" x2="6" y2="18"/>
+            </svg>
+        </button>
+        <div class="visor-foto__panel" role="dialog" aria-modal="true" aria-label="Foto del perro">
+            <img class="visor-foto__img" id="visor-foto-img" alt="">
+            <p class="visor-foto__nombre" id="visor-foto-nombre"></p>
+        </div>
+    </div>
+
+    <div class="toast" id="toast" hidden role="status" aria-live="polite"></div>
+
+    <script src="../js/vendor/supabase.umd.js?v=t3a"></script>
+    <script type="module" src="./cliente.js?v=t3a"></script>
+    <!-- Copia de prueba: la de verdad está en /clases/. -->
+    <div style="position:fixed;left:0;top:45%;z-index:99999;writing-mode:vertical-rl;padding:8px 2px;border-radius:0 6px 6px 0;background:#1A1A1A;color:#F5EFE0;font:600 10px Inter,sans-serif;opacity:.6;pointer-events:none">PRUEBA</div>
+</body>
+</html>
