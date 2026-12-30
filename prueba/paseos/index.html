@@ -1,0 +1,598 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="robots" content="noindex">
+<title>Paseos Seguros</title>
+<script src="tema.js?v=t4a"></script>
+<script src="lib/leaflet.js?v=t4a"></script>
+<link rel="stylesheet" href="lib/leaflet.css?v=t4a">
+<link rel="stylesheet" href="lib/tabler.css?v=t4a">
+<style>@font-face{font-family:"Bebas Neue";src:url(../fonts/bebas.ttf)}@font-face{font-family:Inter;font-weight:100 900;src:url(../fonts/inter.woff2)}#importModal .imp-apps{display:flex;flex-wrap:wrap;gap:6px;margin:0 0 16px}#importModal .imp-apps span{padding:7px 11px;background:var(--bg-surface-2);font-size:14px;font-weight:600}#importModal ol{margin:0 0 16px;padding-left:22px;line-height:1.5;font-size:15px}#importModal li{margin-bottom:8px}#impError{color:var(--pdli-coral);font-weight:600;font-size:14px;min-height:0;margin:0 0 10px}#impError:empty{display:none}.imp-fila{display:flex;gap:10px;align-items:stretch}.imp-fila>*{flex:1}.imp-file{position:relative;display:flex;align-items:center;justify-content:center;gap:8px;cursor:pointer}.imp-file input{position:absolute;inset:0;opacity:0;width:100%;height:100%;cursor:pointer}.imp-card{display:flex;align-items:center;gap:14px;width:100%;margin:0 0 14px;padding:14px;border:1px solid var(--pdli-oliva);background:none;color:var(--text-primary);text-align:left;cursor:pointer}.imp-card>i{font-size:26px;color:var(--pdli-oliva)}.imp-card b{display:block;font:400 20px/1.1 "Bebas Neue",sans-serif;letter-spacing:.8px}.imp-card small{display:block;margin-top:4px;font:500 13px/1.35 Inter,sans-serif;opacity:.8}.profile-stats{grid-template-columns:repeat(3,1fr)!important}.ini-cta-ranking{grid-column:1/-1!important}
+.capa-calle{filter:saturate(.75)}html[data-tema="oscuro"] .capa-calle{filter:invert(1) hue-rotate(180deg) saturate(.5) brightness(.95) contrast(.88)}
+.toast{white-space:normal!important;width:max-content;max-width:calc(100% - 32px)!important;box-sizing:border-box;text-align:center;line-height:1.35}#profileModal .modal-actions{grid-template-columns:1fr}.prof-ver{display:flex;align-items:center;justify-content:space-between;gap:14px;margin:18px 0 16px;text-align:left;font:600 15px/1.35 Inter,sans-serif;color:var(--text-primary)}.prof-ver small{display:block;margin-top:3px;font-weight:400;font-size:13px;color:var(--text-secondary)}
+.gu-ir{display:block;width:calc(100% - 32px);min-height:52px;margin:14px 16px;border:1px solid var(--linea);border-radius:14px;background:#1A1A1A;color:#fff;font:400 20px "Bebas Neue",sans-serif;letter-spacing:1px;cursor:pointer}#si-la-toca{scroll-margin-top:134px}.ruta-actions{flex-wrap:wrap}.fuentes{padding:0 22px 18px;font:400 12px/1.5 Inter,sans-serif;color:var(--text-tertiary)}.fuentes a{color:inherit}</style>
+<link rel="stylesheet" href="styles.css?v=t4a">
+</head>
+<body>
+
+<!-- PERFIL MODAL -->
+<div class="profile-modal" id="profileModal">
+  <div class="profile-card">
+    <div class="profile-eyebrow">TU PERFIL</div>
+    <div class="profile-avatar" id="prof-avatar">?</div>
+    <h2 class="profile-name" id="prof-name">—</h2>
+    <div class="profile-meta">
+      <div class="profile-meta-row"><i class="ti ti-dog"></i><span id="prof-dog">—</span></div>
+    </div>
+    <div class="profile-divider"></div>
+    <div class="profile-stats">
+      <div class="profile-stat"><i class="ti ti-alert-triangle"></i><div class="profile-stat-num" id="prof-reports">0</div><div class="profile-stat-label">Alertas</div></div>
+      <div class="profile-stat"><i class="ti ti-thumb-up"></i><div class="profile-stat-num" id="prof-confirms">0</div><div class="profile-stat-label">Votos</div></div>
+      <div class="profile-stat"><i class="ti ti-map-2"></i><div class="profile-stat-num" id="prof-rutas">0</div><div class="profile-stat-label">Rutas</div></div>
+    </div>
+    <button id="btn-mis-reportes" class="btn-mis-reportes" onclick="openMisReportes()"><i class="ti ti-list-details"></i> MIS REPORTES <span id="mis-reportes-count">(0)</span></button>
+    <div class="prof-ver"><span>Mostrar mi nombre en mis avisos y rutas<small id="prof-firma"></small></span><label class="toggle"><input type="checkbox" id="prof-visible" onchange="cambiaFirma(this)"><span class="toggle-slider"></span></label></div>
+    <div class="modal-actions">
+      <button class="btn-cancel" onclick="closeProfile()">CERRAR</button>
+    </div>
+  </div>
+</div>
+
+<!-- APP -->
+<div class="app">
+  <header>
+    <div class="logo-circle" onclick="showTabByName('inicio')" role="button" aria-label="Volver a inicio"><img src="assets/logo-paseos-seguros-icon.png" alt="Paseos Seguros"/></div>
+    <div class="header-text"><h1>PASEOS SEGUROS</h1><p>POR PERROS DE LA ISLA</p></div>
+    <div class="profile-btn" id="headerProfileBtn" onclick="openProfile()">👤</div>
+  </header>
+  <nav class="nav">
+    <button class="nav-inicio-btn active" onclick="showTab('inicio',this)"><i class="ti ti-home"></i>Inicio</button>
+    <button onclick="showTab('info',this)"><i class="ti ti-info-circle"></i>Guía</button>
+    <button onclick="showTab('mapa',this)"><i class="ti ti-map-2"></i>Mapa</button>
+    <button onclick="showTab('vets',this)"><i class="ti ti-stethoscope"></i>Urgencias</button>
+  </nav>
+
+  <div id="inicio" class="section section-inicio active">
+
+    <!-- Clima inline de Palma (MET Norway, una hora en memoria) -->
+    <div class="ini-clima" id="iniClima" style="display:none">
+      <i class="ti ti-sun ini-clima-icon"></i>
+      <div class="ini-clima-info">
+        <div class="ini-clima-temp" id="iniClimaTemp">--</div>
+        <div class="ini-clima-desc" id="iniClimaDesc">Cargando clima…</div>
+      </div>
+      <div class="ini-clima-uv">
+        <div class="ini-clima-uv-num" id="iniClimaUVNum">--</div>
+        <div class="ini-clima-uv-label">UV</div>
+      </div>
+    </div>
+
+    <div class="ini-eyebrow-hoy">HOY EN MALLORCA</div>
+
+    <!-- Bloque protagonista: foto + medallón -->
+    <div class="ini-perfil-protag">
+      <div class="ini-perfil-foto" id="iniPerfilFoto"></div>
+    </div>
+
+    <!-- Saludo dinámico (lo puebla JS) -->
+    <div class="ini-saludo-wrap">
+      <div class="ini-saludo-hola" id="iniHola">Hola, tutor</div>
+      <div class="ini-saludo-pregunta" id="iniPregunta">¿qué hacemos hoy?</div>
+    </div>
+
+    <p class="ini-microcopy">Avisa de peligros y descubre rutas seguras con las demás familias de Perros de la Isla.</p>
+
+    <div class="ini-section-label">¿QUÉ HACEMOS HOY?</div>
+
+    <div class="ini-grid">
+      <button class="ini-cta ini-cta-alertas" onclick="showTabByName('info')" aria-label="Abrir la guía de peligros">
+        <div class="ini-cta-circle"></div>
+        <i class="ti ti-info-circle"></i>
+        <div class="ini-cta-titulo">GUÍA</div>
+        <div class="ini-cta-sub">Peligros y qué hacer</div>
+      </button>
+      <button class="ini-cta ini-cta-mapa" onclick="showTabByName('mapa')" aria-label="Abrir mapa">
+        <div class="ini-cta-circle"></div>
+        <i class="ti ti-map-2"></i>
+        <div class="ini-cta-titulo">MAPA</div>
+        <div class="ini-cta-sub" id="iniCtaMapaSub">cargando...</div>
+      </button>
+      <button class="ini-cta ini-cta-urgencias" onclick="showTabByName('vets')" aria-label="Urgencias veterinarias">
+        <div class="ini-cta-circle"></div>
+        <i class="ti ti-stethoscope"></i>
+        <div class="ini-cta-titulo">URGENCIAS</div>
+        <div class="ini-cta-sub">Veterinarios 24h</div>
+      </button>
+      <button class="ini-cta ini-cta-rutas" onclick="showTabByName('mapa');setTimeout(()=>switchMapModeByName('rutas'),200)" aria-label="Ver rutas seguras">
+        <div class="ini-cta-circle"></div>
+        <i class="ti ti-route"></i>
+        <div class="ini-cta-titulo">RUTAS</div>
+        <div class="ini-cta-sub">Paseos verificados</div>
+      </button>
+      <button class="ini-cta ini-cta-ranking" onclick="parent.PdliPaseos.podio()" aria-label="Ver el podio de ayudas">
+        <div class="ini-cta-circle"></div>
+        <i class="ti ti-trophy"></i>
+        <div class="ini-cta-titulo">PODIO DE AYUDAS</div>
+        <div class="ini-cta-sub">Quién más ayuda en los paseos</div>
+      </button>
+    </div>
+
+    <div id="ini-videos"></div>
+
+    <p class="fuentes">El tiempo: MET Norway, CC BY 4.0. El mapa: Instituto Geográfico Nacional, CC BY 4.0 scne.es.</p>
+
+  </div>
+
+  <div id="info" class="section">
+
+    <!-- 1. HERO DINÁMICO (data-state cambia por mes vía renderAlertaHero) -->
+    <button type="button" class="gu-ir" onclick="document.getElementById('si-la-toca').scrollIntoView({behavior:'smooth',block:'start'})">MI PERRO LA HA TOCADO: QUÉ HAGO</button>
+    <div class="alerta-hero" id="alertaHero" data-state="alto">
+      <div class="alerta-hero-eyebrow bebas">ESTADO ACTUAL · MALLORCA</div>
+      <h1 class="alerta-hero-title bebas" id="alertaHeroTitle"></h1>
+      <p class="alerta-hero-text" id="alertaHeroText"></p>
+      <div class="alerta-hero-footer">
+        <i class="ti ti-calendar"></i>
+        <span class="bebas" id="alertaHeroFooter"></span>
+      </div>
+    </div>
+
+    <!-- 2. CALENDARIO RIESGO POR MESES (cells generadas por renderAlertaMeses) -->
+    <div class="alerta-section">
+      <div class="alerta-section-head">
+        <div class="eyebrow muted">RIESGO POR MESES</div>
+        <div class="bebas alerta-section-tag" id="alertaMesActualLabel"></div>
+      </div>
+      <div class="alerta-meses" id="alertaMeses"></div>
+      <div class="alerta-leyenda">
+        <span><i></i> Alto</span>
+        <span><i></i> Moderado</span>
+        <span><i></i> Bajo</span>
+      </div>
+      <p class="alerta-meses-nota">Procesionaria: más riesgo de enero a marzo. Puede adelantarse si hace calor.</p>
+    </div>
+
+    <div class="divider"></div>
+
+    <!-- 3. FICHA · 01 — Qué es la procesionaria -->
+    <div class="alerta-section">
+      <div class="eyebrow">FICHA · 01</div>
+      <h2 class="bebas alerta-ficha-title">QUÉ ES LA PROCESIONARIA</h2>
+      <p class="alerta-ficha-body">La oruga <em>Thaumetopoea pityocampa</em> vive en bolsones blancos sobre los pinos de toda Mallorca. Al descender en fila india buscando suelo blando, queda al alcance del perro. <strong>El contacto con sus pelos urticantes provoca una reacción tóxica grave</strong> en pocos minutos.</p>
+      <div id="ficha-que"></div>
+      <div class="alerta-quote">
+        <i class="ti ti-clock-hour-3"></i>
+        <p class="bebas">Cada minuto cuenta. Acude al veterinario sin esperar.</p>
+      </div>
+    </div>
+
+    <!-- 5. FICHA · 02 — Cómo reconocerla -->
+    <div class="alerta-section">
+      <div class="eyebrow">FICHA · 02</div>
+      <h2 class="bebas alerta-ficha-title">CÓMO RECONOCERLA</h2>
+      <p class="alerta-ficha-body">Dos formas visibles. <strong>Bolsones de seda blanca</strong> en las copas durante el invierno: las orugas están dentro y bajarán pronto. <strong>Procesión en el suelo</strong>: orugas en fila bajando del árbol o cruzando caminos. Máximo peligro inminente.</p>
+    </div>
+
+    <!-- 6. IMAGEN bolsón (mantiene clickable-img + onclick openImage) -->
+    <div class="alerta-img-wrap">
+      <img src="fotos/alerta-46b.jpg" alt="Bolsón de procesionaria en la rama de un pino" class="clickable-img" loading="lazy" style="display:block;width:100%;height:230px;object-fit:cover" onclick="openImage(this.src)">
+      <div class="alerta-img-caption">
+        <div class="eyebrow alerta-eyebrow-amarillo">BOLSONES EN LOS ÁRBOLES</div>
+        <p class="alerta-img-caption-text">Nidos de seda blanca en las copas de los pinos. Las orugas están dentro y bajarán pronto.</p>
+      </div>
+    </div>
+
+    <!-- 7. AVISO microcopy con borde rojo lateral -->
+    <div class="alerta-section">
+      <div class="alerta-note">
+        <p>Aviso: aunque las orugas estén muertas o secas, sus pelos urticantes siguen siendo peligrosos durante meses.</p>
+      </div>
+    </div>
+
+    <div class="divider"></div>
+
+    <!-- 8. FICHA · 03 — Síntomas (grid 2 col con dividers) -->
+    <div class="alerta-section">
+      <div class="eyebrow">FICHA · 03</div>
+      <h2 class="bebas alerta-ficha-title">SÍNTOMAS EN TU PERRO</h2>
+      <p class="alerta-ficha-body">Si tu perro entra en contacto con la procesionaria, puede presentar de inmediato cualquiera de estos signos:</p>
+      <div class="alerta-sintomas-grid">
+        <div class="alerta-sintoma"><i class="ti ti-droplet"></i><span>Babeo intenso</span></div>
+        <div class="alerta-sintoma"><i class="ti ti-zoom-in"></i><span>Inflamación de la lengua</span></div>
+        <div class="alerta-sintoma"><i class="ti ti-mood-confuzed"></i><span>Rascado intenso de boca</span></div>
+        <div class="alerta-sintoma"><i class="ti ti-arrow-up"></i><span>Vómitos</span></div>
+        <div class="alerta-sintoma"><i class="ti ti-lungs"></i><span>Dificultad al respirar</span></div>
+        <div class="alerta-sintoma"><i class="ti ti-circle-half"></i><span>Lengua morada</span></div>
+      </div>
+    </div>
+
+    <div class="divider"></div>
+
+    <!-- 9. FICHA · 04 — Protocolo emergencia (4 pasos verticales) -->
+    <div class="alerta-section" id="si-la-toca">
+      <div class="eyebrow">FICHA · 04</div>
+      <h2 class="bebas alerta-ficha-title">SI TU PERRO LA TOCA</h2>
+      <div id="ficha-video"></div>
+      <div class="alerta-pasos">
+        <div class="alerta-paso"><div class="alerta-paso-num bebas">1</div><div class="alerta-paso-text">Apártalo de las orugas y ponte guantes antes de tocarlo.</div></div>
+        <div class="alerta-paso"><div class="alerta-paso-num bebas">2</div><div class="alerta-paso-text">Lava con agua templada abundante durante 5 a 10 minutos, sin frotar. Cabeza hacia abajo y el agua hacia fuera, para que no la trague.</div></div>
+        <div class="alerta-paso"><div class="alerta-paso-num bebas">3</div><div class="alerta-paso-text">Llama y ve al veterinario de urgencias de inmediato, aunque parezca que mejora.</div></div>
+        <div class="alerta-paso"><div class="alerta-paso-num bebas">4</div><div class="alerta-paso-text">Usa la pestaña Urgencias para encontrar la clínica más cercana.</div></div>
+      </div>
+    </div>
+
+    <div class="divider"></div>
+
+    <!-- 10. FICHA · 05 — Zonas mayor riesgo -->
+    <div class="alerta-section">
+      <div class="eyebrow">FICHA · 05</div>
+      <h2 class="bebas alerta-ficha-title">ZONAS DE MAYOR RIESGO EN MALLORCA</h2>
+      <div class="alerta-zonas-list">
+        <div class="alerta-zona-item"><i class="ti ti-trees"></i><span>Serra de Tramuntana — Sóller, Valldemossa, Deià</span></div>
+        <div class="alerta-zona-item"><i class="ti ti-trees"></i><span>Bosques de Calvià y Andratx</span></div>
+        <div class="alerta-zona-item"><i class="ti ti-trees"></i><span>Pinares de Llucmajor y Campos</span></div>
+        <div class="alerta-zona-item"><i class="ti ti-trees"></i><span>Zona norte — Alcúdia, Pollença, Formentor</span></div>
+        <div class="alerta-zona-item"><i class="ti ti-trees"></i><span>Cualquier pinar en toda la isla</span></div>
+      </div>
+    </div>
+
+    <div class="divider"></div>
+
+    <!-- 11. CARRUSEL OTROS PELIGROS (mantiene data-horizontal-scroll para no romper swipe) -->
+    <div class="alerta-section">
+      <div class="eyebrow muted">OTROS PELIGROS QUE TAMBIÉN CUBRIMOS</div>
+      <p class="alerta-peligros-sub">La app cubre cualquier amenaza que veas en el paseo, no solo procesionaria.</p>
+    </div>
+    <div class="alerta-peligros-grid" data-horizontal-scroll="true">
+      <div class="alerta-peligro-card"><i class="ti ti-triangles"></i><div class="bebas alerta-peligro-card-titulo">CRISTALES</div><div class="alerta-peligro-card-sub">Vidrios y objetos cortantes</div></div>
+      <div class="alerta-peligro-card"><i class="ti ti-virus"></i><div class="bebas alerta-peligro-card-titulo">GARRAPATAS</div><div class="alerta-peligro-card-sub">Parásitos del campo y casa</div></div>
+      <div class="alerta-peligro-card"><i class="ti ti-skull"></i><div class="bebas alerta-peligro-card-titulo">VENENO</div><div class="alerta-peligro-card-sub">Comida envenenada o tóxicos</div></div>
+      <div class="alerta-peligro-card"><i class="ti ti-alert-triangle"></i><div class="bebas alerta-peligro-card-titulo">OTROS</div><div class="alerta-peligro-card-sub">Cualquier amenaza al paseo</div></div>
+    </div>
+
+    <!-- 12. FOOTER SLOGAN COMÚN -->
+    <div class="footer-slogan">
+      <div class="footer-line"></div>
+      <div class="footer-main bebas">TU PERRO MERECE SER FELIZ HOY</div>
+      <div class="footer-sub bebas">PERROS DE LA ISLA · MALLORCA</div>
+    </div>
+
+  </div>
+
+  <div id="mapa" class="section">
+
+    <!-- TOGGLE MODO (avistamientos / rutas) -->
+    <div class="map-toggle">
+      <button class="toggle-avistamientos active" onclick="switchMapMode('avistamientos',this)"><i class="ti ti-alert-triangle"></i> Avistamientos</button>
+      <button class="toggle-rutas" onclick="switchMapMode('rutas',this)"><i class="ti ti-route"></i> Rutas seguras</button>
+    </div>
+
+    <!-- MAPA Leaflet con FABs flotantes -->
+    <div id="map">
+      <button id="exitFullBtn" onclick="toggleMapFull(event)"><i class="ti ti-x"></i> SALIR</button>
+      <button class="map-layer-btn" id="layerToggleBtn" onclick="toggleMapLayer(event)" aria-label="Cambiar capa del mapa"></button>
+      <div class="map-fab-stack">
+        <button class="map-fab" onclick="goToUserLocation()" aria-label="Usar mi ubicación"><i class="ti ti-current-location"></i></button>
+        <button class="map-fab" onclick="toggleMapFull(event)" aria-label="Ver el mapa a pantalla completa"><i class="ti ti-arrows-maximize"></i></button>
+      </div>
+    </div>
+
+    <!-- HOT ZONE BOX (lo puebla checkHotZone() vía classList + textContent) -->
+    <div id="hotZoneBox" style="display:none">
+      <i class="ti ti-flame"></i>
+      <strong id="hotZoneText"></strong>
+    </div>
+
+    <!-- CONTENIDO MODO AVISTAMIENTOS -->
+    <div class="avistamientos-content active" id="avistamientos-content">
+      <button class="reportar-btn reportar-btn--arriba" onclick="activateReportMode()"><i class="ti ti-plus"></i>REPORTAR PELIGRO</button>
+      <div class="map-section-head"><div class="eyebrow muted">ALERTAS RECIENTES</div></div>
+      <div id="avist-container"><div class="skeleton-feed"><div class="skeleton-card"><div class="skeleton-icon"></div><div class="skeleton-body"><div class="skeleton-bar skeleton-title"></div><div class="skeleton-bar skeleton-desc"></div></div></div><div class="skeleton-card"><div class="skeleton-icon"></div><div class="skeleton-body"><div class="skeleton-bar skeleton-title"></div><div class="skeleton-bar skeleton-desc"></div></div></div><div class="skeleton-card"><div class="skeleton-icon"></div><div class="skeleton-body"><div class="skeleton-bar skeleton-title"></div><div class="skeleton-bar skeleton-desc"></div></div></div></div></div>
+      <button class="reportar-btn" onclick="activateReportMode()"><i class="ti ti-plus"></i>REPORTAR PELIGRO</button>
+    </div>
+
+    <!-- CONTENIDO MODO RUTAS -->
+    <div class="rutas-content" id="rutas-content">
+      <div class="rutas-arriba">
+        <button type="button" class="imp-card imp-card--trazar" onclick="openRutaModal()"><i class="ti ti-pencil"></i><b>TRAZAR RUTA</b></button>
+        <button type="button" class="imp-card" onclick="abrirImportar()"><i class="ti ti-route"></i><b>TRAER UNA RUTA DE OTRA APP</b></button>
+      </div>
+      <p class="rutas-arriba-nota">Puedes traerla de Wikiloc, Strava, Komoot, Garmin Connect o AllTrails.</p>
+      <div class="rutas-filtros">
+        <button class="rutas-filtro active" onclick="filterRutas('all',this)">TODAS</button>
+        <button class="rutas-filtro" onclick="filterRutas('verificada',this)"><i class="ti ti-circle-check"></i>VERIFICADAS</button>
+        <button class="rutas-filtro" onclick="filterRutas('corta',this)">CORTA</button>
+        <button class="rutas-filtro" onclick="filterRutas('media',this)">MEDIA</button>
+        <button class="rutas-filtro" onclick="filterRutas('larga',this)">LARGA</button>
+        <button class="rutas-filtro" onclick="filterRutas('facil',this)">FÁCIL</button>
+      </div>
+      <div class="map-section-head"><div class="eyebrow muted">RUTAS DE PASEO</div></div>
+      <div id="rutas-container"><p style="color:var(--text-tertiary);font-family:'Inter',sans-serif;font-size:13px;padding:22px">Cargando rutas...</p></div>
+      <div class="rutas-fab-container">
+        <button class="rutas-fab rutas-fab-trazar" onclick="openRutaModal()"><i class="ti ti-route"></i>TRAZAR RUTA</button>
+      </div>
+    </div>
+
+    <!-- FOOTER SLOGAN COMÚN -->
+    <div class="footer-slogan">
+      <div class="footer-line"></div>
+      <div class="footer-main bebas">TU PERRO MERECE SER FELIZ HOY</div>
+      <div class="footer-sub bebas">PERROS DE LA ISLA · MALLORCA</div>
+    </div>
+
+  </div>
+
+  <div id="vets" class="section">
+
+    <!-- HERO INTRODUCTORIO -->
+    <div class="urg-hero">
+      <div class="eyebrow muted">VETERINARIAS DE URGENCIA · MALLORCA</div>
+      <h2 class="bebas urg-hero-title">SI HAY EMERGENCIA</h2>
+      <p class="urg-hero-text">Llama directamente a la clínica más cercana. Estos teléfonos van a la veterinaria, no a Perros de la Isla.</p>
+    </div>
+
+    <!-- FILTROS CHIPS (mantiene .filtro / .active / onclicks intactos) -->
+    <div class="filtros">
+      <button class="filtro active" onclick="filterVets('all',this)">TODAS</button>
+      <button class="filtro" onclick="filterVets('palma',this)">PALMA</button>
+      <button class="filtro" onclick="filterVets('inca',this)">INCA</button>
+      <button class="filtro" onclick="filterVets('manacor',this)">MANACOR</button>
+    </div>
+
+    <!-- LISTA DE VETS (poblada por renderVets) -->
+    <div id="vet-list"></div>
+
+    <!-- FOOTER SLOGAN COMÚN -->
+    <div class="footer-slogan">
+      <div class="footer-line"></div>
+      <div class="footer-main bebas">TU PERRO MERECE SER FELIZ HOY</div>
+      <div class="footer-sub bebas">PERROS DE LA ISLA · MALLORCA</div>
+    </div>
+
+  </div>
+
+</div>
+
+<!-- MODAL REPORTAR AVISTAMIENTO -->
+<div class="modal" id="modal">
+  <div class="modal-box">
+    <div class="modal-eyebrow">REPORTAR PELIGRO</div>
+    <h2>Marca un punto en el mapa</h2>
+    <p class="modal-hint">
+      <i class="ti ti-map-pin"></i>
+      Primero toca el mapa para marcar la ubicación exacta
+    </p>
+
+    <div class="form-group">
+      <label>Tipo de peligro</label>
+      <select id="inp-tipo" onchange="updateRiesgoOptions()">
+        <option value="Procesionaria">Procesionaria del pino</option>
+        <option value="Garrapatas">Garrapatas o pulgas</option>
+        <option value="Cristales">Cristales u objetos cortantes</option>
+        <option value="Veneno">Comida envenenada o sospechosa</option>
+        <option value="Otro">Otro peligro</option>
+      </select>
+    </div>
+
+    <div class="form-group" id="otro-peligro-group" style="display:none">
+      <label>Describe el peligro</label>
+      <input type="text" id="inp-otro-peligro" placeholder="Ej: alambre suelto, nido de avispas...">
+    </div>
+
+    <div class="form-group">
+      <label>Ubicación</label>
+      <input type="text" id="inp-ubicacion" placeholder="Ej.: Pinar de Gènova, junto al camino principal">
+    </div>
+
+    <div class="form-group">
+      <label>Nivel de riesgo</label>
+      <select id="inp-riesgo">
+        <option value="Alto">Alto — peligro activo e inmediato</option>
+        <option value="Medio">Medio — visible, requiere precaución</option>
+        <option value="Bajo">Bajo — indicios o rastros</option>
+      </select>
+    </div>
+
+    <div class="form-group">
+      <label>Descripción</label>
+      <textarea id="inp-descripcion" placeholder="¿Qué viste? ¿Es un camino frecuentado por perros?"></textarea>
+    </div>
+
+    <div class="form-group">
+      <label>Fotos <span class="form-label-aux">(opcional, hasta 4)</span></label>
+      <input type="file" id="foto" accept="image/*" multiple onchange="previewPhotos(event)" style="display:none">
+      <div class="form-photo-actions">
+        <button type="button" class="form-photo-btn form-photo-btn--primary" onclick="abrirCamara()">
+          <i class="ti ti-camera"></i> CÁMARA
+        </button>
+        <button type="button" class="form-photo-btn form-photo-btn--secondary" onclick="abrirGaleria()">
+          <i class="ti ti-photo"></i> GALERÍA
+        </button>
+      </div>
+      <p class="form-photo-hint">
+        <span id="photoCount">0</span>/4 fotos · se comprimen automáticamente
+      </p>
+      <div id="previewWrap" style="display:none">
+        <div id="previewList"></div>
+      </div>
+    </div>
+
+    <div class="modal-actions">
+      <button class="btn-cancel" onclick="closeModal()">CANCELAR</button>
+      <button class="btn-submit" id="btn-submit" onclick="dispatchSubmit()">
+        <i class="ti ti-send"></i> ENVIAR ALERTA
+      </button>
+    </div>
+
+    <button id="btn-delete-own" class="btn-delete-own" onclick="deleteOwnReport()" style="display:none">
+      <i class="ti ti-trash"></i> ELIMINAR MI REPORTE
+    </button>
+  </div>
+</div>
+
+<!-- MODAL SUGERIR RUTA -->
+<div class="modal" id="importModal">
+  <div class="modal-box">
+    <div class="modal-eyebrow">TRAER UNA RUTA</div>
+    <h2>¿La tienes en otra app?</h2>
+    <div class="imp-apps"><span>Wikiloc</span><span>Strava</span><span>Komoot</span><span>Garmin Connect</span><span>AllTrails</span></div>
+    <ol><li>Abre la ruta en esa app y busca <strong>Exportar</strong> o <strong>Descargar</strong>. En Strava se hace desde su web.</li><li>Si te pide un formato, elige <strong>GPX</strong>: es el archivo que guarda el recorrido.</li><li>Vuelve aquí y elige ese archivo.</li></ol>
+    <p id="impError" role="alert"></p>
+    <div class="imp-fila"><button class="btn-cancel" onclick="cerrarImportar()">CANCELAR</button><label class="btn-submit imp-file">ELEGIR ARCHIVO<input type="file" id="impFile" onchange="importarArchivo(event)"></label></div>
+  </div>
+</div>
+
+<div class="modal" id="rutaModal">
+  <div class="modal-box">
+    <div class="modal-eyebrow">SUGERIR RUTA</div>
+    <h2>Detalles de la ruta</h2>
+    <p class="modal-hint">
+      <i class="ti ti-route"></i>
+      Has trazado una ruta en el mapa. Completa los detalles abajo.
+    </p>
+
+    <div class="form-group">
+      <label>Nombre de la ruta</label>
+      <input type="text" id="ruta-nombre" placeholder="Ej: Paseo del Molinar, Ruta Son Hugo...">
+    </div>
+
+    <div class="form-group">
+      <label>Descripción</label>
+      <textarea id="ruta-descripcion" placeholder="Describe el recorrido, paisaje, puntos de interés..."></textarea>
+    </div>
+
+    <div class="form-group">
+      <label>Distancia aproximada</label>
+      <select id="ruta-distancia">
+        <option value="Corta (< 2 km)">Corta (menos de 2 km)</option>
+        <option value="Media (2-5 km)" selected>Media (2 a 5 km)</option>
+        <option value="Larga (> 5 km)">Larga (más de 5 km)</option>
+      </select>
+    </div>
+
+    <div class="form-group">
+      <label>Dificultad</label>
+      <select id="ruta-dificultad">
+        <option value="Fácil">Fácil — llano, accesible</option>
+        <option value="Moderada" selected>Moderada — algo de desnivel</option>
+        <option value="Difícil">Difícil — montaña o terreno técnico</option>
+      </select>
+    </div>
+
+    <div class="form-group">
+      <label>Tipo de suelo predominante</label>
+      <select id="ruta-suelo">
+        <option value="Tierra">Tierra</option>
+        <option value="Asfalto">Asfalto</option>
+        <option value="Piedra">Piedra o roca</option>
+        <option value="Arena">Arena</option>
+        <option value="Mixto" selected>Mixto</option>
+      </select>
+    </div>
+
+    <div class="form-row">
+      <div class="form-group">
+        <label>Sombra</label>
+        <select id="ruta-sombra">
+          <option value="Mucha">Mucha</option>
+          <option value="Parcial" selected>Parcial</option>
+          <option value="Poca">Poca</option>
+          <option value="Nula">Nula</option>
+        </select>
+      </div>
+      <div class="form-group">
+        <label>Agua disponible</label>
+        <select id="ruta-agua">
+          <option value="Sí">Sí, fuentes</option>
+          <option value="Natural">Torrente o mar</option>
+          <option value="No" selected>No</option>
+        </select>
+      </div>
+    </div>
+
+    <div class="form-group">
+      <label>Ideal para</label>
+      <select id="ruta-tipo-perro">
+        <option value="Todos" selected>Todos los perros</option>
+        <option value="Cachorros">Cachorros (suave, corta)</option>
+        <option value="Activos">Perros activos o deportistas</option>
+        <option value="Seniors">Perros senior (fácil, sin obstáculos)</option>
+        <option value="Reactivos">Perros reactivos (poca afluencia)</option>
+      </select>
+    </div>
+
+    <div class="modal-info-box">
+      <i class="ti ti-info-circle"></i>
+      <p><strong>Tu sugerencia será revisada por Perros de la Isla</strong> antes de recibir el sello de verificación. Mientras tanto ya aparece en el mapa como pendiente. No se guardan los primeros ni los últimos 200 metros, para que no se vea de dónde salís.</p>
+    </div>
+
+    <div class="modal-actions">
+      <button class="btn-cancel" onclick="closeRutaModal()">CANCELAR</button>
+      <button class="btn-submit" id="btn-submit-ruta" onclick="submitRuta()">
+        <i class="ti ti-send"></i> ENVIAR SUGERENCIA
+      </button>
+    </div>
+  </div>
+</div>
+
+<!-- MIS REPORTES MODAL -->
+<div id="misReportesModal" class="mis-reportes-modal">
+  <div class="mis-reportes-card">
+    <div class="mis-reportes-header">
+      <div class="mis-reportes-header-left">
+        <div class="mis-reportes-eyebrow">HISTORIAL</div>
+        <h2 class="mis-reportes-title bebas">MIS REPORTES</h2>
+      </div>
+      <button class="mis-reportes-close" onclick="closeMisReportes()" aria-label="Cerrar">
+        <i class="ti ti-x"></i>
+      </button>
+    </div>
+    <div class="mis-reportes-line"></div>
+    <div id="mis-reportes-container" class="mis-reportes-container">
+      <p class="mis-reportes-loading">Cargando...</p>
+    </div>
+  </div>
+</div>
+
+<!-- BARRA DE TRAZADO DE RUTA -->
+<div class="trace-toolbar" id="traceToolbar">
+  <div class="trace-header"><h4><i class="ti ti-route"></i> Trazando ruta</h4><span class="trace-count" id="traceCount">0 puntos</span></div>
+  <div class="trace-hint" id="traceHint"><strong>Toca el mapa</strong> para marcar el punto de inicio de tu ruta.</div>
+  <div class="trace-actions">
+    <button class="btn-trace-undo" id="btnTraceUndo" onclick="traceUndo()" disabled><i class="ti ti-arrow-back-up"></i> Deshacer</button>
+    <button class="btn-trace-cancel" onclick="traceCancel()"><i class="ti ti-x"></i> Cancelar</button>
+    <button class="btn-trace-done" id="btnTraceDone" onclick="traceDone()" disabled><i class="ti ti-check"></i> Listo</button>
+  </div>
+</div>
+
+<!-- LOCATION PICKER TOOLBAR (modo cambiar ubicación al editar) -->
+<div id="locationPickerToolbar" class="location-picker-toolbar">
+  <div class="location-picker-hint"><i class="ti ti-map-pin"></i><span>Toca o arrastra el marcador para mover la ubicación</span></div>
+  <button class="location-picker-done" onclick="finishLocationPicker()"><i class="ti ti-check"></i> Listo</button>
+</div>
+
+<div class="toast" id="toast"></div>
+<!-- MINI PERFIL PÚBLICO -->
+<div id="miniPerfilModal">
+  <div id="miniPerfilContent"></div>
+</div>
+
+<!-- MODAL DE IMAGEN -->
+<div id="imgModal">
+  <button class="img-close" onclick="closeImage()" aria-label="Cerrar imagen">
+    <i class="ti ti-x"></i>
+  </button>
+  <div class="img-wrap" id="imgModalWrap">
+    <img id="imgModalContent" alt="Foto">
+  </div>
+</div>
+
+<script src="mapa.js?v=t4a"></script>
+<script src="datos.js?v=t4a"></script>
+<script src="app.js?v=t4a"></script>
+<script src="video.js?v=t4a"></script>
+<script src="importar.js?v=t4a"></script>
+</body>
+</html>
