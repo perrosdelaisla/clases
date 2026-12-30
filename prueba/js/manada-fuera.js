@@ -3,7 +3,7 @@
 // Los vídeos, todavía no: hay que ponerles el logo antes.
 // No salen: consejos, rutas, notas de la evaluación ni nada de otra familia. El peligro sí, con el lugar exacto que se
 // marcó en Paseos: es el del peligro, no el de la persona.
-import * as C from './cumple.js?v=t4l';
+import * as C from './cumple.js?v=t4m';
 const TIPOS = ['foto', 'cumple', 'hola', 'paso', 'progreso', 'fin', 'peligro'];
 export const sale = (f) => !!f.propia && TIPOS.includes(f.tipo) && (f.tipo !== 'foto' || (!!f.src && !f.video && f.rutas?.length === 1));
 

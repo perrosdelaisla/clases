@@ -2,7 +2,7 @@
 // Las cuatro de pago siguen en la tienda: sus textos y vídeos no pueden estar aquí, este repositorio es público.
 // Quien ya compró una la abre desde aquí con su enlace personal, que va en su cuenta (mis_guias).
 // El calendario de caricias se guarda en este móvil; todavía no se une al «Seguimiento de conductas» de la app.
-import { supabase } from './supabase.js?v=t4l';
+import { supabase } from './supabase.js?v=t4m';
 const GRATIS = { 'tu-perro-te-habla': 'Tu perro te habla', 'educar-sin-miedo': 'Educar sin miedo' }, ID = 'gu-marco';
 let antes, consume = false;
 const quita = () => { document.getElementById(ID)?.remove(); antes?.isConnected && antes.focus({ preventScroll: true }); };

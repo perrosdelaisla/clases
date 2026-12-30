@@ -1,6 +1,7 @@
 // Moderar la Manada (tanda 4): lo que avisan las familias y lo último que se publicó. Todo pasa por funciones de la
 // base que comprueban que quien pregunta es del equipo. De una conversación privada solo llega lo que alguien avisó.
-import { getSupabase, getSessionConTimeout } from '../js/supabase.js?v=t4l';
+import { getSupabase, getSessionConTimeout } from '../js/supabase.js?v=t4m';
+import * as Q from './desafios.js?v=t4m';
 const supabase = getSupabase('admin'), $ = (i) => document.getElementById(i);
 const esc = (t) => String(t ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
 const dia = (t) => new Date(t).toLocaleString('es-ES', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit', timeZone: 'Europe/Madrid' });
@@ -25,10 +26,13 @@ const FILA = {
     comentarios: (k) => `<li class="mm-c"><h3>${esc(k.quien)}</h3><small>${dia(k.t)}${k.oculto ? ' · oculto' : ''}</small><p>${esc(k.texto)}</p><div class="mm-b">${quitar('comentario', k.id)}</div></li>`,
     anuncios: (n) => `<li class="mm-c"><h3>${esc(n.titulo)}</h3><small>${esc(n.quien)} · ${n.trato === 'regalo' ? 'Lo regala' : 'Lo cambia'} · ${dia(n.t)}${n.entregado ? ' · entregado' : ''}</small>${n.texto ? `<p>${esc(n.texto)}</p>` : ''}${fotos(n.fotos)}<div class="mm-b">${quitar('anuncio', n.id)}</div></li>`,
 };
-const TABS = [['reportes', 'Por revisar'], ['publicaciones', 'Publicaciones'], ['comentarios', 'Comentarios'], ['anuncios', 'Regalos']];
+const TABS = [['reportes', 'Por revisar'], ['publicaciones', 'Publicaciones'], ['comentarios', 'Comentarios'], ['anuncios', 'Regalos'], ['desafios', 'Desafíos']];
 const VACIO = { reportes: 'No hay nada por revisar.', publicaciones: 'Todavía no hay publicaciones.', comentarios: 'Todavía no hay comentarios.', anuncios: 'Todavía no hay regalos ni intercambios.' };
 function pinta() {
-    $('mm-tabs').innerHTML = TABS.map(([k, t]) => `<button type="button" class="chip${k === ver ? ' is-active' : ''}" data-ver="${k}" aria-pressed="${k === ver}">${t}${k === 'reportes' && d.reportes.length ? ` (${d.reportes.length})` : ''}</button>`).join('');
+    const uno = ver === 'desafios' && Q.actual(); $('mm-tit').textContent = uno ? 'Desafío' : 'La manada'; $('mm-tabs').hidden = !!uno;
+    $('mm-tabs').innerHTML = TABS.map(([k, t]) => `<button type="button" class="chip${k === ver ? ' is-active' : ''}" data-ver="${k}" aria-pressed="${k === ver}">${t}${k === 'reportes' && d.reportes.length ? ` (${d.reportes.length})` : ''}${k === 'desafios' && Q.cuenta() ? ` (${Q.cuenta()})` : ''}</button>`).join('');
+    const a = $('mm-tabs').querySelector('.is-active'); $('mm-tabs').scrollLeft = a.offsetLeft - 20;
+    if (ver === 'desafios') { $('mm').innerHTML = Q.html(); return; }
     $('mm').innerHTML = `<p class="mm-v" style="padding:0 0 12px">${d.personas} ${d.personas === 1 ? 'persona ha entrado' : 'personas han entrado'} · ${d.abierta ? 'abierta a las familias' : 'cerrada: solo cuentas de prueba'}</p>${d[ver].length ? `<ul class="mm-l">${d[ver].map(FILA[ver]).join('')}</ul>` : `<p class="mm-v">${VACIO[ver]}</p>`}`;
 }
 async function carga() {
@@ -36,10 +40,18 @@ async function carga() {
     const rutas = [...new Set([...d.reportes.flatMap((r) => [r.copia?.foto, r.copia?.video, ...(r.copia?.fotos || []), ...(r.copia?.mensajes || []).flatMap((m) => [m.foto, m.video])]), ...d.publicaciones.flatMap((b) => [b.foto, b.video]), ...d.anuncios.flatMap((n) => n.fotos || [])].filter(Boolean))];
     url = {};
     for (let i = 0; i < rutas.length; i += 100) { const { data } = await supabase.storage.from('manada').createSignedUrls(rutas.slice(i, i + 100), 3600); (data || []).forEach((x) => { if (x.signedUrl) url[x.path] = x.signedUrl; }); }
+    // Los desafíos van aparte: si fallan, lo demás se puede moderar igual.
+    try { await Q.trae(); } catch (e) { console.error('[desafíos]', e); }
     pinta();
 }
+Q.inicia({ rpc, supabase, toast, repinta: () => { const y = scrollY; pinta(); scrollTo(0, y); } });
+// #desafio-<id> abre ese desafío: es la dirección del aviso de las 12. «Volver» sale primero a la lista.
+const lee = () => { if (location.hash.startsWith('#desafio')) ver = 'desafios'; };
+addEventListener('hashchange', () => { lee(); if (d) { pinta(); scrollTo(0, 0); } });
+document.querySelector('.btn-back').addEventListener('click', (e) => { if (ver === 'desafios' && Q.actual()) { e.preventDefault(); location.hash = 'desafios'; } });
 document.addEventListener('click', async (e) => {
-    const v = e.target.closest('[data-ver]'); if (v) { ver = v.dataset.ver; pinta(); return; }
+    const v = e.target.closest('[data-ver]'); if (v) { ver = v.dataset.ver; history.replaceState(null, '', ver === 'desafios' ? '#desafios' : location.pathname); pinta(); return; }
+    const x = e.target.closest('#mm button'); if (ver === 'desafios' && x) { await Q.toca(x); return; }
     const b = e.target.closest('[data-q]'); if (!b || b.disabled) return;
     const { q, t, id } = b.dataset;
     if (q === 'borra' && !confirm(t === 'charla' ? '¿Cerrar esta conversación? Dejarán de poder escribirse.' : '¿Borrarlo para todas las familias? No se puede recuperar.')) return;
@@ -48,6 +60,6 @@ document.addEventListener('click', async (e) => {
     catch (er) { console.error('[manada]', er); toast('No se ha podido. Inténtalo de nuevo.'); b.disabled = false; }
 });
 (async () => {
-    try { const { data: { session } } = await getSessionConTimeout(8000, 'admin'); if (!session) return location.replace('/clases/admin/index.html'); await carga(); }
+    try { const { data: { session } } = await getSessionConTimeout(8000, 'admin'); if (!session) return location.replace('/clases/admin/index.html'); lee(); await carga(); Q.limpia().catch((e) => console.warn('[desafíos] limpieza:', e?.message || e)); }
     catch (e) { console.error('[manada]', e); $('mm').innerHTML = `<p class="mm-v">${e?.code === 'P0001' ? esc(e.message) : 'No se ha podido cargar. Vuelve a abrir la página.'}</p>`; }
 })();

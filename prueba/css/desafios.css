@@ -38,3 +38,4 @@
 .ds-c .ds-pv{ display:block; } .fm-hj .ds-pv{ max-height:40dvh; object-fit:contain; } .fm-hj .ds-cu legend{ font-size:16px; } .ds-t .eg-btn + .eg-btn{ margin-top:0; }
 .fm-seg--3 button{ padding:0 4px; }
 @media (prefers-reduced-motion:reduce){ .ds-cf{ animation:none; } .ds-an .v{ transition:none; } }
+.ds-es{ margin-bottom:16px; }
