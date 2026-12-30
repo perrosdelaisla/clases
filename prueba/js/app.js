@@ -16,14 +16,14 @@
 // lo suyo en perros, planes_caso, ejercicios_asignados, citas, etc.
 // =====================================================================
 
-import { supabase, getSessionConTimeout, recuperarSesionDeStorage } from './supabase.js?v=t4d';
-import { initSwipeTabs } from './swipe-tabs.js?v=t4d';
+import { supabase, getSessionConTimeout, recuperarSesionDeStorage } from './supabase.js?v=t4e';
+import { initSwipeTabs } from './swipe-tabs.js?v=t4e';
 import {
     estadoChipFrecuencia,
     COLOR_CHIP_FRECUENCIA,
     textoChipFrecuencia,
-    textoObjetivoBajoNombre, esEntreno, pasosSuperados, calcularCumplimiento, lunesDe } from './frecuencia.js?v=t4d';
-import { activarNotificaciones, desactivarNotificaciones, estadoNotificaciones } from './push-cliente.js?v=t4d';
+    textoObjetivoBajoNombre, esEntreno, pasosSuperados, calcularCumplimiento, lunesDe } from './frecuencia.js?v=t4e';
+import { activarNotificaciones, desactivarNotificaciones, estadoNotificaciones } from './push-cliente.js?v=t4e';
 
 // Intro UCM: duración mínima del telón de arranque para que la animación se
 // vea entera aunque los datos carguen rápido.
@@ -4488,7 +4488,7 @@ function renderManada() {
             </div>
             <div class="mn-card" role="button" tabindex="0" data-mn-card="guias">
                 <span class="mn-card__ic">${IC_GUIAS}</span>
-                <span class="mn-card__tx"><span class="mn-card__t">Guías para entender a tu perro</span><span class="mn-card__s">${window.PdliManada?.hay() ? 'Las gratuitas, y el resto a mitad de su valor' : 'Las gratuitas, y ventaja de la Manada en el resto'}</span></span>
+                <span class="mn-card__tx"><span class="mn-card__t">Guías para entender a tu perro</span><span class="mn-card__s">${window.PdliManada?.prestadas() ? 'Las seis, abiertas durante dos meses' : window.PdliManada?.hay() ? 'Las gratuitas, y el resto a mitad de su valor' : 'Las gratuitas, y ventaja de la Manada en el resto'}</span></span>
                 <span class="mn-card__arr" aria-hidden="true">${IC_ARROW}</span>
             </div>
         </div>

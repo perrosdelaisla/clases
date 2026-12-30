@@ -6,11 +6,13 @@
 //   Cliente de antes, cargado del 28/12/2026 al 31/01/2027: figura inactivo, con dos meses como si fuera activo.
 //   Terminó las 8 clases: la manada y el podio, para siempre.
 // Los desafíos y el apoyo a la manada llegan después: hasta entonces no se nombran.
-import { indiaHTML } from './india.js?v=t4d';
-import { D } from './manada-datos.js?v=t4d';
+import { indiaHTML } from './india.js?v=t4e';
+import { D } from './manada-datos.js?v=t4e';
 const A = () => window.PdliApp, c = () => D.cuenta;
 const hay = () => c().nivel !== 'no', muro = () => c().nivel === 'muro', bienvenida = () => !!c().bienvenida;
 const cerrado = () => hay() && c().estado === 'inactivo' && !bienvenida();
+// Quien terminó las 8 clases lee las cuatro guías de pago durante dos meses, sin que pasen a ser suyas.
+const prestadas = () => hay() && c().estado === 'veterano' && new Date(c().fin) > new Date();
 const dia = (t) => new Date(t).toLocaleDateString('es-ES', { day: 'numeric', month: 'long', timeZone: 'Europe/Madrid' });
 
 const FL = '<span class="mn-card__arr" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 18l6-6-6-6"/></svg></span>';
@@ -40,7 +42,7 @@ const base = [['Entrenar con India', 'Tus ejercicios, uno a uno y con su ayuda']
     ['Mensajes con el equipo', 'Para lo que necesites contarnos'], ['Su salud y su bienestar', 'Recordatorios y evaluación'], ['Paseos', 'Rutas y avisos de peligros']];
 const MANADA = ['La manada', 'Fotos, comentarios y mensajes con otras familias'], PODIO = ['El podio', 'Los perros que más entrenan y las familias que más ayudan'], MITAD = ['Guías', 'Las dos gratuitas, y las otras cuatro a mitad de su valor'];
 const incluye = (k) => k === 'inactivo' && bienvenida() ? [['Todo abierto', `Como en clases, hasta el ${dia(c().fin)}`], ...incluye('activo')] : ({
-    activo: [...base, MANADA, PODIO, MITAD], veterano: [...base, ['La manada', 'Vuestra para siempre'], PODIO, MITAD],
+    activo: [...base, MANADA, PODIO, MITAD], veterano: [...base, ['La manada', 'Vuestra para siempre'], PODIO, prestadas() ? ['Guías', `Las seis, abiertas hasta el ${dia(c().fin)}`] : c().estado === 'veterano' ? MITAD : ['Guías', 'Las seis, abiertas durante dos meses']],
     inactivo: [...base, ['La manada', cerrado() ? muro() ? 'Se abre al volver a las clases' : `Abierta hasta el ${dia(c().fin)}` : 'Dos semanas más'], ['Guías', 'Las dos gratuitas. Las otras cuatro se consiguen aparte']],
 })[k];
 const categoria = (k) => hay() && incluye(k) ? `<details class="cat-ac"><summary>Qué incluye</summary><ul>${incluye(k).map(([a, b]) => `<li><b>${a}</b>${b}</li>`).join('')}</ul></details>` : '';
@@ -50,6 +52,7 @@ const ENTERO = '5,90 €';
 function guias() {
     if (!hay()) return;
     document.getElementById('btn-guias-clasica')?.removeAttribute('hidden');
+    if (prestadas()) { const s = document.querySelector('#btn-guias-clasica .hs'); if (s) s.textContent = `Las seis, abiertas hasta el ${dia(c().fin)}`; }
     if (!cerrado()) return;
     const s = document.querySelector('#btn-guias-clasica .hs'), t = document.querySelector('#guias-pago .guias-seccion__titulo'); if (s) s.textContent = 'Dos gratuitas y cuatro más'; if (t) t.textContent = 'Las otras cuatro guías';
     document.querySelectorAll('#guias-pago [data-pago]:not([data-mia])').forEach((a) => { a.href = a.href.split('?')[0]; const v = a.closest('.guia-item').querySelector('.guia-item__precio'); if (v) v.innerHTML = `<strong>${ENTERO}</strong>`; });
@@ -59,4 +62,4 @@ const pintaMenu = () => document.getElementById('manada-perfil-btn')?.toggleAttr
 function pinta() { if (!hay()) return; document.body.classList.add('con-cats'); A().categorias(); guias(); pintaMenu(); }
 
 document.addEventListener('click', (e) => { if (e.target.closest('[data-mn-volver]')) A().escribeEquipo('Hola, nos gustaría volver a las clases. ¿Cuándo podríamos empezar?'); });
-window.PdliManada = { hay, cerrado, muro, bienvenida, guias, bloque, CARTAS, abre, panel, categoria, pinta, pintaMenu };
+window.PdliManada = { hay, prestadas, dia, cerrado, muro, bienvenida, guias, bloque, CARTAS, abre, panel, categoria, pinta, pintaMenu };

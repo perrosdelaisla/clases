@@ -1,8 +1,8 @@
 // Las dos guías gratuitas, en su versión interactiva, dentro de la app (Charly, 29/12/2026: «si, pone abrir»).
-// Las cuatro completas siguen en la tienda: sus textos y vídeos no pueden estar aquí, este repositorio es público.
+// Las cuatro de pago siguen en la tienda: sus textos y vídeos no pueden estar aquí, este repositorio es público.
 // Quien ya compró una la abre desde aquí con su enlace personal, que va en su cuenta (mis_guias).
 // El calendario de caricias se guarda en este móvil; todavía no se une al «Seguimiento de conductas» de la app.
-import { supabase } from './supabase.js?v=t4d';
+import { supabase } from './supabase.js?v=t4e';
 const GRATIS = { 'tu-perro-te-habla': 'Tu perro te habla', 'educar-sin-miedo': 'Educar sin miedo' }, ID = 'gu-marco';
 let antes, consume = false;
 const quita = () => { document.getElementById(ID)?.remove(); antes?.isConnected && antes.focus({ preventScroll: true }); };
@@ -33,10 +33,15 @@ let mirando = 0;
 async function compradas() {
     const P = [...document.querySelectorAll('[data-pago]')]; if (!P.length) return;
     const yo = ++mirando; P.forEach((a) => { if (!a.dataset.mia) a.classList.add('is-mirando'); });
-    let mias = null;
+    let mias = null, prestadas = [];
     try {
         const r = await Promise.race([supabase.rpc('mis_guias'), new Promise((_ok, ko) => setTimeout(() => ko(new Error('tarda demasiado')), 5000))]);
         if (r.error) throw r.error; mias = r.data || [];
+        // Quien terminó las 8 clases tiene las demás abiertas dos meses: no son suyas y no se mezclan con las compradas.
+        if (window.PdliManada?.prestadas()) {
+            const q = await Promise.race([supabase.rpc('manada_guias'), new Promise((_ok, ko) => setTimeout(() => ko(new Error('tarda demasiado')), 5000))]);
+            if (q.error) throw q.error; prestadas = q.data || []; mias = mias.filter((g) => !prestadas.some((x) => x.enlace === g.enlace));
+        }
     } catch (e) { console.warn('[guias] sin compras:', e?.message || e); }
     if (yo !== mirando) return;
     P.forEach((a) => a.classList.remove('is-mirando'));
@@ -47,6 +52,13 @@ async function compradas() {
         if (suyas && !suyas.contains(fila)) { suyas.querySelector('.guias-list').append(fila); suyas.hidden = false; }
         a.href = LEE + encodeURIComponent(g.enlace); a.dataset.mia = '1'; a.textContent = 'Abrir'; a.classList.add('guia-item__cta--free');
         if (valor) { valor.className = 'guia-item__tuya'; valor.textContent = 'Ya es tuya'; }
+    });
+    prestadas.forEach((g) => {
+        const a = P.find((x) => x.dataset.pago === g.guia); if (!a) return;
+        const valor = a.closest('.guia-item').querySelector('.guia-item__precio, .guia-item__tuya');
+        a.href = LEE + encodeURIComponent(g.enlace); a.dataset.mia = '1'; a.textContent = 'Abrir'; a.classList.add('guia-item__cta--free');
+        if (valor) { valor.className = 'guia-item__tuya'; valor.textContent = `Hasta el ${window.PdliManada.dia(g.fin)}`; }
+        document.querySelector('#guias-pago .guias-seccion__titulo').textContent = 'Abiertas por ser un Perro de la Isla';
     });
     const pago = document.getElementById('guias-pago'); if (pago) pago.hidden = !pago.querySelector('.guia-item');
 }
