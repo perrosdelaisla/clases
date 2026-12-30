@@ -2,9 +2,9 @@
 // Un desafío en marcha por ejercicio; dura siete días y las subidas cierran 24 horas antes. Lo ve quien trabaja ese ejercicio.
 // Los resultados no llegan aquí hasta que el equipo publica el podio: la base solo manda los de casa. Cada vídeo se guarda tres
 // veces: el original con sonido, que solo ve el equipo; entero y acelerado, con el reloj; y un adelanto de cuatro segundos.
-import { D, esc, rpc, falla, firma, url, sube, tira, caraDe, listo } from './manada-datos.js?v=t4q';
-import { hoja } from './manada-hoja.js?v=t4q';
-import { RETOS, COMIDA, COMUNES, reto, reloj, marca, plural } from './manada-retos.js?v=t4q';
+import { D, esc, rpc, falla, firma, url, sube, tira, caraDe, listo } from './manada-datos.js?v=t4r';
+import { hoja } from './manada-hoja.js?v=t4r';
+import { RETOS, COMIDA, COMUNES, reto, reloj, marca, plural } from './manada-retos.js?v=t4r';
 const A = () => window.PdliApp, ADEL = 4, DIA = 864e5, SEMANA = 7 * DIA, MAX_SEG = 625, CARA = './img/india-cara.webp';
 let R = { puede: false }, abierto = null, cuando = 0, repinta = () => {};
 export const inicia = (o) => { repinta = o.repinta; };
@@ -149,14 +149,15 @@ async function graba(file, adelanto, pro) {
         const dur = v.duration; if (!Number.isFinite(dur) || !v.videoWidth) throw new Error('sin datos');
         const fin_ = adelanto ? ADEL : dur, trozo = Math.min(ADEL, dur / 2), k = Math.min(1, 640 / Math.max(v.videoWidth, v.videoHeight)), par = (n) => Math.max(2, Math.round(n * k / 2) * 2), c = document.createElement('canvas'), g = c.getContext('2d'); c.width = par(v.videoWidth); c.height = par(v.videoHeight);
         const z = Math.max(20, Math.round(c.width / 11)), dibuja = () => { g.drawImage(v, 0, 0, c.width, c.height); if (adelanto) return; g.font = `700 ${z}px Inter,sans-serif`; const t = reloj(v.currentTime), w = g.measureText(t).width; g.fillStyle = 'rgba(0,0,0,.6)'; g.fillRect(12, c.height - z * 1.7 - 12, w + z, z * 1.7); g.fillStyle = '#fff'; g.textBaseline = 'middle'; g.fillText(t, 12 + z / 2, c.height - z * .85 - 11); };
-        g.drawImage(v, 0, 0, c.width, c.height); const poster = await new Promise((ok) => c.toBlob(ok, 'image/jpeg', .75));
+        // La portada se saca un poco después de empezar: muchos vídeos arrancan en negro.
+        let poster = null; const foto_ = () => { g.drawImage(v, 0, 0, c.width, c.height); poster = new Promise((ok) => c.toBlob(ok, 'image/jpeg', .75)); }; g.drawImage(v, 0, 0, c.width, c.height);
         // El mp4 de Chrome sin decir el formato no lo abre Safari: por eso va detrás.
         const mime = window.MediaRecorder && c.captureStream && ['video/mp4;codecs=avc1.42E01E', 'video/mp4;codecs=avc1', 'video/webm;codecs=vp8', 'video/webm;codecs=vp9', 'video/webm', 'video/mp4'].find((m) => MediaRecorder.isTypeSupported(m)); if (!mime) throw new Error('sin grabador');
         const st = c.captureStream(24), r = new MediaRecorder(st, { mimeType: mime, videoBitsPerSecond: adelanto ? 8e5 : 1.2e6 }), tr = []; r.ondataavailable = (e) => e.data.size && tr.push(e.data);
         const cierra = new Promise((ok) => { r.onstop = ok; }); v.playbackRate = adelanto ? 1 : Math.min(16, Math.max(1, dur / 15)); r.start(500); await v.play();
         let quieto = 0, ant = 0, va = 0;
-        await new Promise((ok, no) => { const p = setInterval(() => { dibuja(); va = adelanto ? va + Math.max(0, v.currentTime - ant) : v.currentTime; pro(Math.min(1, va / fin_)); if ((v.ended && !adelanto) || va >= fin_ - .05) { clearInterval(p); ok(); } else if (adelanto && (v.ended || v.currentTime >= trozo)) { ant = 0; v.currentTime = 0; if (v.paused) v.play().catch(() => {}); } else if (v.currentTime === ant) { if (++quieto > 240) { clearInterval(p); no(new Error('parado')); } } else { quieto = 0; ant = v.currentTime; } }, 42); });
-        r.stop(); await cierra; st.getTracks().forEach((t) => t.stop()); const tipo = mime.split(';')[0], b = new Blob(tr, { type: tipo }); if (!b.size) throw new Error('vacío');
+        await new Promise((ok, no) => { const p = setInterval(() => { if (!poster && v.currentTime >= Math.min(1, dur / 3)) foto_(); dibuja(); va = adelanto ? va + Math.max(0, v.currentTime - ant) : v.currentTime; pro(Math.min(1, va / fin_)); if ((v.ended && !adelanto) || va >= fin_ - .05) { clearInterval(p); ok(); } else if (adelanto && (v.ended || v.currentTime >= trozo)) { ant = 0; v.currentTime = 0; if (v.paused) v.play().catch(() => {}); } else if (v.currentTime === ant) { if (++quieto > 240) { clearInterval(p); no(new Error('parado')); } } else { quieto = 0; ant = v.currentTime; } }, 42); });
+        r.stop(); await cierra; if (!poster) foto_(); poster = await poster; st.getTracks().forEach((t) => t.stop()); const tipo = mime.split(';')[0], b = new Blob(tr, { type: tipo }); if (!b.size) throw new Error('vacío');
         return { dur, poster: poster && new File([poster], 'portada.jpg', { type: 'image/jpeg' }), file: new File([b], `video.${tipo.slice(6)}`, { type: tipo }) };
     } finally { v.pause(); v.removeAttribute('src'); URL.revokeObjectURL(u); }
 }
