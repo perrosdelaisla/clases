@@ -2,7 +2,7 @@
 // el equipo no. Aquí se arma la imagen, siempre con el logo y «Perros de la Isla» debajo.
 // No salen: consejos, rutas, notas de la evaluación ni nada de otra familia. El peligro sí, con el lugar exacto que se
 // marcó en Paseos: es el del peligro, no el de la persona.
-import * as C from './cumple.js?v=t4e';
+import * as C from './cumple.js?v=t4f';
 const TIPOS = ['foto', 'cumple', 'hola', 'paso', 'progreso', 'fin', 'peligro'];
 export const sale = (f) => !!f.propia && TIPOS.includes(f.tipo) && (f.tipo !== 'foto' || !!f.src);
 

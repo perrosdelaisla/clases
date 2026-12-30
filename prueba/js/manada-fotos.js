@@ -1,15 +1,15 @@
 // La Manada: el muro de fotos y momentos, dentro de la pestaña que antes era solo Paseos (tanda 4, 30/12/2026).
 // Mientras la base diga que esta cuenta no la tiene (manada_mi_cuenta → «no»), aquí no se dibuja nada y la pestaña
 // sigue siendo la de Paseos. Con la Manada, la pestaña lleva dos botones arriba: Fotos y Paseos.
-import { caratula } from './caratula.js?v=t4e';
-import * as C from './cumple.js?v=t4e';
-import * as V from './manada-avisos.js?v=t4e';
-import * as M from './manada-momentos.js?v=t4e';
-import * as S from './manada-social.js?v=t4e';
-import * as R from './ver.js?v=t4e';
-import { sale, imagen } from './manada-fuera.js?v=t4e';
-import { D, esc, dentro, listo, cuenta, carga, cargaMas, una, pon, quita, publica, prepara, rpc, falla, tira } from './manada-datos.js?v=t4e';
-import { hoja } from './manada-hoja.js?v=t4e';
+import { caratula } from './caratula.js?v=t4f';
+import * as C from './cumple.js?v=t4f';
+import * as V from './manada-avisos.js?v=t4f';
+import * as M from './manada-momentos.js?v=t4f';
+import * as S from './manada-social.js?v=t4f';
+import * as R from './ver.js?v=t4f';
+import { sale, imagen } from './manada-fuera.js?v=t4f';
+import { D, esc, dentro, listo, cuenta, carga, cargaMas, una, pon, quita, publica, prepara, rpc, falla, tira } from './manada-datos.js?v=t4f';
+import { hoja } from './manada-hoja.js?v=t4f';
 const A = () => window.PdliApp, CARA = './img/india-cara.webp';
 let vista = 'fotos', trayendo = null;
 const caja = () => document.getElementById('mn-muro');
