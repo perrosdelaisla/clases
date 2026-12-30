@@ -23,6 +23,8 @@ self.addEventListener('notificationclick', (event) => {
   const url = (event.notification.data && event.notification.data.url) || '/clases/admin/';
   event.waitUntil(
     clients.matchAll({ type: 'window', includeUncontrolled: true }).then((list) => {
+      // La Manada es otra página del panel: se abre siempre, aunque haya una ventana en otra parte.
+      if (/manada\.html/.test(url) && clients.openWindow) return clients.openWindow(url);
       for (const c of list) {
         if (c.url.includes('/admin') && 'focus' in c) {
           // Ventana ya abierta: enfocar Y decirle a dónde navegar
