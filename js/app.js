@@ -3363,7 +3363,7 @@ async function llamarPuedeReservar() {
 const TAB_KEY      = 'pdli_tab';
 const TAB_TS_KEY   = 'pdli_tab_ts';
 const TAB_VIVE_MS  = 30 * 60 * 1000;
-const TABS_VALIDAS = ['rutina', 'reservar', 'mis-citas', 'salud', 'mensajes'];
+const TABS_VALIDAS = ['rutina', 'reservar', 'mis-citas', 'salud', 'paseos', 'mensajes'];
 
 function recordarTab(name) {
     try {
@@ -3387,6 +3387,7 @@ function tabRecordada() {
 function showTab(name) {
     if (!name) return;
     if (name === 'reservar' && !esPrincipal()) name = 'rutina';
+    if (name === 'paseos' && !window.PdliPaseos?.puede()) name = 'rutina';
     const prev = state.currentTab;
     state.currentTab = name;
     recordarTab(name);
@@ -3408,7 +3409,7 @@ function showTab(name) {
     // Animación de entrada direccional sobre el panel ya visible: entra desde
     // la derecha (tab posterior) o la izquierda (tab anterior). No anima en el
     // primer load, en la misma tab, ni si la tab está fuera del orden.
-    const orden = ['rutina', 'reservar', 'mis-citas', 'salud', 'mensajes'];
+    const orden = ['rutina', 'reservar', 'mis-citas', 'salud', 'paseos', 'mensajes'];
     document.querySelectorAll('.tab-panel').forEach((p) =>
         p.classList.remove('tab-enter-right', 'tab-enter-left'));
     const oldIdx = orden.indexOf(prev);
@@ -3430,6 +3431,7 @@ function showTab(name) {
     if (name === 'reservar') renderTabReservar();
     if (name === 'mis-citas') renderTabMisCitas();
     if (name === 'salud') cargarTabSalud();
+    if (name === 'paseos') window.PdliPaseos.abre();
     if (name === 'mensajes') {
         // El composer debe quedar a la vista al entrar. Lo hacemos de inmediato
         // (sin esperar al fetch del feed, que en frío tarda y dejaba el scroll
@@ -4302,6 +4304,7 @@ function renderHeader() {
     }
 
     document.body.classList.toggle('es-secundario', !esPrincipal());
+    document.body.classList.toggle('sin-paseos', !window.PdliPaseos?.puede()); // solo clientes
 }
 
 function renderSelectorPerros() {
@@ -6447,8 +6450,24 @@ function stBienestar() {
 // cliente no puede leer las filas de los demás, solo recibe los tres
 // nombres y su propia posición.
 
-const _podioCache = new Map();   // periodo → respuesta de la RPC
+const _podioCache = new Map();   // periodo, perro y tipo → respuesta de la RPC
 let _podioOculto = false;
+
+// Tres podios en la misma tarjeta: entrenos (por perro), ayudas en Paseos (cuentan para
+// todos los perros de la casa) y todo junto. Los puntos los suma la base.
+let _podioTipo = 'entreno';
+const _pdU = (n, u) => `${n} ${n === 1 ? u : u + 's'}`;
+const PODIO_TIPOS = {
+    entreno: { que: 'Los tres que más días entrenan. Entran todos los perros de la manada, estén dando clases o no.', uni: (n) => _pdU(n, 'día'), en: (n) => `${_pdU(n, 'día')} entrenando. ¡Seguid así!`, falta: (n) => `Con ${n === 1 ? 'un día más' : n + ' días más'} de entreno entráis.` },
+    ayuda: { que: 'Un punto por cada ruta que compartís en Paseos y otro por cada peligro que avisáis y otra familia confirma.', uni: (n) => _pdU(n, 'punto'), en: (n) => `${_pdU(n, 'punto')} ayudando a los demás. ¡Gracias!`, falta: (n) => `Con ${n === 1 ? 'un punto más' : n + ' puntos más'} de ayuda entráis.` },
+    junto: { que: 'Un punto por cada día que entrenáis, uno por cada ruta que compartís y uno por cada peligro que avisáis y otra familia confirma.', uni: (n) => _pdU(n, 'punto'), en: (n) => `${_pdU(n, 'punto')} entre entrenos y ayudas. ¡Seguid así!`, falta: (n) => `Con ${n === 1 ? 'un punto más' : n + ' puntos más'} entráis.` },
+};
+document.addEventListener('click', (e) => {
+    const b = e.target.closest('[data-pd]'); if (!b) return;
+    _podioTipo = b.dataset.pd;
+    document.querySelectorAll('[data-pd]').forEach((x) => x.setAttribute('aria-pressed', String(x === b)));
+    stPodio();
+});
 
 const PERRO_SILUETA = '<svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 12.8c-2.6 0-5.4 2.3-5.4 4.8 0 1.5 1.1 2.5 2.6 2.5 1 0 1.9-.5 2.8-.5s1.8.5 2.8.5c1.5 0 2.6-1 2.6-2.5 0-2.5-2.8-4.8-5.4-4.8zM6.1 8.3c-1.1.3-1.7 1.7-1.4 3 .3 1.3 1.5 2.2 2.6 1.9 1.1-.3 1.7-1.7 1.4-3-.3-1.3-1.5-2.2-2.6-1.9zm11.8 0c-1.1-.3-2.3.6-2.6 1.9-.3 1.3.3 2.7 1.4 3 1.1.3 2.3-.6 2.6-1.9.3-1.3-.3-2.7-1.4-3zM9.7 4c-1.2.2-2 1.6-1.8 3 .2 1.4 1.4 2.4 2.6 2.2 1.2-.2 2-1.6 1.8-3-.2-1.4-1.4-2.4-2.6-2.2zm4.6 0c-1.2-.2-2.4.8-2.6 2.2-.2 1.4.6 2.8 1.8 3 1.2.2 2.4-.8 2.6-2.2.2-1.4-.6-2.8-1.8-3z"/></svg>';
 
@@ -6472,7 +6491,7 @@ function stPlaza(pos, d, nombrePerro) {
     return `<div class="st-plaza st-plaza--${pos}${d.es_tuyo ? ' st-plaza--tuyo' : ''}">${foto}
         <span class="st-plaza__perro">${escapeHTML(d.perro || nombrePerro || 'Un perro')}</span>
         <span class="st-plaza__tutor">con ${escapeHTML(d.tutor || '')}</span>
-        <span class="st-plaza__dias">${dias} ${dias === 1 ? 'día' : 'días'}</span>
+        <span class="st-plaza__dias">${PODIO_TIPOS[_podioTipo].uni(dias)}</span>
         <span class="st-plaza__base">${pos}</span></div>`;
 }
 
@@ -6484,8 +6503,11 @@ function stRenderPodio(data, perro) {
 
     const top = Array.isArray(data.top) ? data.top : [];
     // Nadie ha entrenado todavía en este periodo: un podio vacío del todo no
-    // dice nada, así que la tarjeta no se enseña.
-    if (top.length === 0) { card.hidden = true; return; }
+    // dice nada, así que la tarjeta no se enseña. En ayudas y todo junto sí: si
+    // se escondiera, no habría cómo volver a entrenos.
+    if (top.length === 0 && _podioTipo === 'entreno') { card.hidden = true; return; }
+    const que = document.getElementById('st-podio-s');
+    if (que) que.textContent = PODIO_TIPOS[_podioTipo].que;
 
     card.hidden = false;
     const t = document.getElementById('st-podio-t');
@@ -6506,17 +6528,12 @@ function stRenderPodio(data, perro) {
     const dias = Number(yo.dias) || 0;
     const pos = Number(yo.pos) || 0;
     if (fila) {
-        const enPodio = pos > 0 && pos <= 3;
+        const enPodio = pos > 0 && pos <= 3 && dias > 0;
         const ord = { 1: '1º', 2: '2º', 3: '3º' };
         const titulo = enPodio
             ? `${nombre} está en el podio`
             : `${nombre} todavía no está en el podio`;
-        const sub = enPodio
-            ? `${dias} ${dias === 1 ? 'día' : 'días'} entrenando. ¡Seguid así!`
-            : (() => {
-                const faltan = Number(yo.faltan) || 1;
-                return `Con ${faltan === 1 ? 'un día más' : faltan + ' días más'} de entreno entráis.`;
-              })();
+        const sub = enPodio ? PODIO_TIPOS[_podioTipo].en(dias) : PODIO_TIPOS[_podioTipo].falta(Number(yo.faltan) || 1);
         fila.innerHTML = `<span class="st-tuyo__av">${PERRO_SILUETA}</span>
             <span class="st-tuyo__tx"><b>${titulo}</b><span>${escapeHTML(sub)}</span></span>
             <span class="st-tuyo__pos">${enPodio ? ord[pos] : ''}</span>`;
@@ -6540,12 +6557,11 @@ function stPintarInterruptorPodio() {
 
 async function stCargarPodio(perroId) {
     if (!perroId) return null;
-    const clave = `${_statsPeriodo}|${perroId}`;
+    const tipo = _podioTipo, clave = `${_statsPeriodo}|${perroId}|${tipo}`;
     if (_podioCache.has(clave)) return _podioCache.get(clave);
-    const { data, error } = await supabase.rpc('get_podio', {
-        p_periodo: _statsPeriodo,
-        p_perro_id: perroId,
-    });
+    const args = { p_periodo: _statsPeriodo, p_perro_id: perroId };
+    // El de entrenos sigue pidiéndose como siempre; los otros dos llevan el tipo.
+    const { data, error } = await supabase.rpc('get_podio', tipo === 'entreno' ? args : { ...args, p_tipo: tipo });
     if (error) throw error;
     _podioCache.set(clave, data || null);
     return data || null;
@@ -6556,10 +6572,12 @@ async function stCargarPodio(perroId) {
 async function stPodio() {
     const perro = state.perros.find((p) => p.id === state.perroSeleccionadoId);
     try {
-        const data = await stCargarPodio(state.perroSeleccionadoId);
+        const tipo = _podioTipo, data = await stCargarPodio(state.perroSeleccionadoId);
+        if (tipo !== _podioTipo) return; // ya ha elegido otro
         stRenderPodio(data, perro);
     } catch (e) {
         console.error('[podio]', e);
+        if (_podioTipo !== 'entreno') { toast('No hemos podido cargar este podio. Inténtalo de nuevo.', 'error'); document.querySelector('[data-pd="entreno"]')?.click(); return; }
         const card = document.getElementById('st-card-podio');
         if (card) card.hidden = true;
     }
@@ -9187,6 +9205,12 @@ function bindBackNavigation() {
             history.pushState({ pdli: 'anchor' }, '');
             navegandoPorPopstate = true;
             try { cambiarRutinaModo('rutina'); } finally { navegandoPorPopstate = false; }
+            return;
+        }
+
+        // Paseos cierra primero lo que tenga abierto dentro (ficha, foto, formulario, su propia pestaña).
+        if (tabActual === 'paseos' && window.PdliPaseos?.atras()) {
+            history.pushState({ pdli: 'anchor' }, '');
             return;
         }
 
@@ -12473,6 +12497,11 @@ window.PdliApp = {
         v.dataset.t = t; v.classList.remove('ok'); v.textContent = 'Volver a la rutina'; v.hidden = false;
         if (!ta.value.trim()) ta.value = t; // si ya tenía algo escrito, no se pisa
         ta.dispatchEvent(new Event('input')); ta.style.height = 'auto'; ta.style.height = Math.min(ta.scrollHeight, 170) + 'px'; ta.scrollTop = ta.scrollHeight; ta.focus({ preventScroll: true }); ta.setSelectionRange(ta.value.length, ta.value.length);
+    },
+    // Desde Paseos: abre Mi progreso en el podio de ayudas.
+    verPodio: (tipo) => {
+        _podioCache.clear(); showTab('rutina'); cambiarRutinaModo('progreso'); document.querySelector(`[data-pd="${tipo}"]`)?.click();
+        setTimeout(() => document.getElementById('st-card-podio')?.scrollIntoView({ block: 'center' }), 400);
     },
     repinta: renderRutinaPerroSeleccionado, irA: showTab, chat: () => abrirChatJaime(), tutor: primerNombreTutor,
     chatIndia: { abre: () => abrirChatJaime(true), pinta: pintarMsgJaime, escribe: mostrarEscribiendoJaime, calla: quitarEscribiendoJaime, botones: botonesChatJaime },

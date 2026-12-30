@@ -177,3 +177,5 @@ pdli-india{ display:block; position:relative; cursor:pointer; -webkit-tap-highli
 .marca-donde{ margin:1.25rem 0; padding:.85rem 1rem; border-radius:14px; font:500 14.5px/1.5 Inter,sans-serif; color:var(--color-text); background:rgba(107,122,58,.14); } .marca-donde[hidden]{ display:none; }
 .eg-quita{ display:block; margin:6px auto 0; padding:12px 16px; border:0; background:none; font:600 15px Inter,sans-serif; color:inherit; text-decoration:underline; text-underline-offset:3px; cursor:pointer; }
 .mientreno-item.is-buscado{ outline:2px solid #6B7A3A; outline-offset:3px; border-radius:8px; }
+/* Tres podios: entrenos, ayudas y todo junto. */
+.pd-seg{ display:flex; gap:4px; margin:10px 0 12px; padding:4px; border-radius:14px; background:var(--c-field); } .pd-seg button{ flex:1; min-height:44px; padding:0 4px; border:0; border-radius:10px; background:none; color:var(--c-text-2); font:600 14px Inter,sans-serif; cursor:pointer; } .pd-seg button[aria-pressed="true"]{ background:var(--c-surface); color:var(--c-text); box-shadow:0 1px 4px rgba(0,0,0,.16); } .home[data-theme="oscuro"] .pd-seg button[aria-pressed="true"]{ background:#45433A; }

@@ -18,7 +18,7 @@
     <link rel="stylesheet" href="./css/home.css?v=38">
     <link rel="stylesheet" href="./css/home-bridge.css?v=54">
     <link rel="stylesheet" href="./css/seguimiento.css?v=5">
-    <link rel="stylesheet" href="./css/entreno.css?v=7">
+    <link rel="stylesheet" href="./css/entreno.css?v=8">
 </head>
 <body class="app-cliente">
 
@@ -580,7 +580,8 @@
                              es SECURITY DEFINER: el cliente no lee las filas de nadie. -->
                         <section class="st-card" id="st-card-podio" hidden>
                             <h3 class="st-card__t" id="st-podio-t">EL PODIO DE LA SEMANA</h3>
-                            <p class="st-card__s">Los tres que más días entrenan. Entran todos los perros de la manada, estén dando clases o no.</p>
+                            <div class="pd-seg" id="pd-seg" role="group" aria-label="Qué podio ver"><button type="button" data-pd="entreno" aria-pressed="true">Entrenos</button><button type="button" data-pd="ayuda" aria-pressed="false">Ayudas</button><button type="button" data-pd="junto" aria-pressed="false">Todo junto</button></div>
+                            <p class="st-card__s" id="st-podio-s">Los tres que más días entrenan. Entran todos los perros de la manada, estén dando clases o no.</p>
                             <div class="st-podio" id="st-podio"></div>
                             <div class="st-tuyo" id="st-tuyo" hidden></div>
                             <div class="st-permiso">
@@ -949,6 +950,9 @@
                 </div>
             </section>
 
+            <!-- ── PANEL PASEOS: Paseos Seguros, solo para clientes. Se carga al abrirlo (js/paseos.js). ── -->
+            <section class="tab-panel" id="tab-paseos" data-tab="paseos" hidden></section>
+
         </main>
 
         <nav class="bottom-nav" aria-label="Navegación principal">
@@ -986,6 +990,13 @@
                     <path d="M2 21c0-3 1.85-5.36 5.08-6"/>
                 </svg>
                 <span class="bottom-nav__label">Salud</span>
+            </button>
+            <button type="button" class="bottom-nav__btn" data-tab-target="paseos">
+                <svg class="bottom-nav__icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                    <path d="M9 4 3 6.500v13.500l6-2.500 6 2.500 6-2.500V4l-6 2.500L9 4Z"/>
+                    <path d="M9 4v13.500M15 6.500V20"/>
+                </svg>
+                <span class="bottom-nav__label">Paseos</span>
             </button>
             <button type="button" class="bottom-nav__btn" data-tab-target="mensajes">
                 <svg class="bottom-nav__icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
@@ -1951,7 +1962,7 @@
          inicialice. Ambos son scripts clásicos (no módulos) a propósito. -->
     <script src="./js/tutorial-pasos.js?v=9"></script>
     <script src="./js/tutorial.js?v=5"></script>
-    <script type="module" src="./js/app.js?v=221"></script>
+    <script type="module" src="./js/app.js?v=222"></script>
     <script src="./js/gira-yt.js?v=2"></script>
     <script type="module" src="./js/novedades.js?v=1"></script>
     <script type="module" src="./js/india.js"></script>
@@ -1959,7 +1970,8 @@
     <script type="module" src="./js/charla.js?v=1"></script>
     <script type="module" src="./js/cumple.js?v=1"></script>
     <script type="module" src="./js/pack.js?v=1"></script>
-    <script type="module" src="./js/privacidad.js?v=1"></script>
+    <script type="module" src="./js/privacidad.js?v=2"></script>
     <script type="module" src="./js/guias.js?v=4"></script>
+    <script type="module" src="./js/paseos.js?v=1"></script>
 </body>
 </html>
