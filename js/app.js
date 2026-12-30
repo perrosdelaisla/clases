@@ -8266,8 +8266,9 @@ function abrirModalEjercicio(ej, ejercicioAsignadoId) {
     }
     const videoBox = document.getElementById('modal-ejercicio-video');
     const ytIds = extraerYouTubeIds(ej.video_url);
+    const ytVertical = (id) => String(ej.video_url).includes(`shorts/${id}`) ? 'data-vertical="1" ' : '';
     if (ytIds.length) {
-        videoBox.innerHTML = ytIds.map((ytId, i) => `<div class="modal-ejercicio__video-marco"><iframe src="https://www.youtube-nocookie.com/embed/${ytId}" title="Video del ejercicio${i ? ` ${i + 1}` : ''}" loading="${i ? 'lazy' : 'eager'}" frameborder="0" allow="accelerometer; encrypted-media; gyroscope; picture-in-picture" allowfullscreen></iframe></div>`).join('');
+        videoBox.innerHTML = ytIds.map((ytId, i) => `<div class="modal-ejercicio__video-marco"><iframe ${ytVertical(ytId)}src="https://www.youtube-nocookie.com/embed/${ytId}?enablejsapi=1" title="Video del ejercicio${i ? ` ${i + 1}` : ''}" loading="${i ? 'lazy' : 'eager'}" frameborder="0" allow="accelerometer; encrypted-media; gyroscope; picture-in-picture" allowfullscreen></iframe></div>`).join('');
         videoBox.removeAttribute('hidden');
     } else {
         videoBox.innerHTML = '';

@@ -150,7 +150,7 @@ function ejercicio() {
     // El vídeo se pide a YouTube solo si lo abren, y al cerrarlo deja de sonar.
     $('.eg-vid', raiz)?.addEventListener('toggle', (e) => {
         const d = e.currentTarget; d.querySelector('.eg-yt')?.remove(); if (!d.open) return;
-        d.insertAdjacentHTML('beforeend', `<div class="eg-yt"><iframe src="https://www.youtube-nocookie.com/embed/${d.dataset.yt}?playsinline=1&rel=0" title="Vídeo del ejercicio" referrerpolicy="strict-origin-when-cross-origin" allow="accelerometer; encrypted-media; gyroscope; picture-in-picture; fullscreen" allowfullscreen></iframe></div>`);
+        d.insertAdjacentHTML('beforeend', `<div class="eg-yt"><iframe ${String(f.ejercicios.video_url).includes(`shorts/${d.dataset.yt}`) ? 'data-vertical="1" ' : ''}src="https://www.youtube-nocookie.com/embed/${d.dataset.yt}?playsinline=1&rel=0&enablejsapi=1" title="Vídeo del ejercicio" referrerpolicy="strict-origin-when-cross-origin" allow="accelerometer; encrypted-media; gyroscope; picture-in-picture; fullscreen" allowfullscreen></iframe></div>`);
     });
 }
 
