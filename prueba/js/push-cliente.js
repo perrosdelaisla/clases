@@ -7,7 +7,7 @@
    registración del SW de caché (service-worker.js, scope /clases/): un scope
    solo admite una registración, y /clases/ ya es del SW de caché. */
 
-import { getSupabase } from './supabase.js?v=t4b';
+import { getSupabase } from './supabase.js?v=t4c';
 const supabase = getSupabase('cliente');
 
 const VAPID_PUBLIC = 'BJUH9P-NqieRIGgq71z2E1NcyxVZDquadmLJ7rSfYX1KoSnoKIXOafWTQWEY1z2JXy1lNjmDqexwoyjPR43mGms';

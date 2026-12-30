@@ -1,14 +1,14 @@
 // La Manada: el muro de fotos y momentos, dentro de la pestaña que antes era solo Paseos (tanda 4, 30/12/2026).
 // Mientras la base diga que esta cuenta no la tiene (manada_mi_cuenta → «no»), aquí no se dibuja nada y la pestaña
 // sigue siendo la de Paseos. Con la Manada, la pestaña lleva dos botones arriba: Fotos y Paseos.
-import { caratula } from './caratula.js?v=t4b';
-import * as C from './cumple.js?v=t4b';
-import * as V from './manada-avisos.js?v=t4b';
-import * as M from './manada-momentos.js?v=t4b';
-import * as S from './manada-social.js?v=t4b';
-import * as R from './ver.js?v=t4b';
-import { D, esc, dentro, listo, cuenta, carga, cargaMas, una, pon, quita, publica, prepara, rpc, falla, tira } from './manada-datos.js?v=t4b';
-import { hoja } from './manada-hoja.js?v=t4b';
+import { caratula } from './caratula.js?v=t4c';
+import * as C from './cumple.js?v=t4c';
+import * as V from './manada-avisos.js?v=t4c';
+import * as M from './manada-momentos.js?v=t4c';
+import * as S from './manada-social.js?v=t4c';
+import * as R from './ver.js?v=t4c';
+import { D, esc, dentro, listo, cuenta, carga, cargaMas, una, pon, quita, publica, prepara, rpc, falla, tira } from './manada-datos.js?v=t4c';
+import { hoja } from './manada-hoja.js?v=t4c';
 const A = () => window.PdliApp, CARA = './img/india-cara.webp';
 let vista = 'fotos', trayendo = null;
 const caja = () => document.getElementById('mn-muro');
@@ -31,7 +31,7 @@ const cuerpo = (f) => f.hito ? M.cuerpo(f) : f.aviso ? V.cuerpo(f) : f.cumple ? 
 const tarjeta = (f) => `<article class="fm-c" data-id="${f.id}">
     <header><span class="fm-av" data-so="familia" data-k="${f.autor}"><img src="${esc(f.avatar)}" alt=""></span><span class="fm-q" role="button" tabindex="0" data-so="familia" data-k="${f.autor}"><b>${esc(f.quien)}</b><small>${cuando(f.t)}</small></span>
     <button type="button" class="fm-m" data-fm="menu" aria-label="Opciones de esta publicación" aria-expanded="false"><i></i><i></i><i></i></button></header>
-    <div class="fm-op" hidden>${f.propia ? '<button type="button" data-fm="borra">Borrar</button>' : '<button type="button" data-fm="avisa">Avisar al equipo</button>'}<button type="button" data-so="familia" data-k="${f.autor}">Ver perfil</button></div>
+    <div class="fm-op" hidden>${f.propia ? '<button type="button" data-fm="edita">Editar</button><button type="button" data-fm="borra">Borrar</button>' : '<button type="button" data-fm="avisa">Avisar al equipo</button>'}<button type="button" data-so="familia" data-k="${f.autor}">Ver perfil</button></div>
     <div class="fm-f">${cuerpo(f)}</div>
     <footer>${pie(f)}</footer>${f.texto ? `<p>${esc(f.texto)}</p>` : ''}${S.bloque(f)}</article>`;
 // El consejo más nuevo va arriba del todo; el resto, por fecha.
@@ -92,7 +92,7 @@ const envio = { get quien() { return miFirma(); }, publica: comparte };
 const base = (hito) => { const p = perro(); return { perro: C.corto(p), cara: p?.foto_url || CARA, hito }; };
 function hojaFoto(file) {
     const p = perro(); hoja(`<h2 id="fm-ht">Compartir con la manada</h2>
-        <img src="${URL.createObjectURL(file)}" alt="Tu foto"><label>¿Qué estaba haciendo? <em>(si quieres)</em><input id="fm-tx" maxlength="90" autocomplete="off" placeholder="Escribe algo corto"></label>
+        <img src="${URL.createObjectURL(file)}" alt="Tu foto"><label>¿Qué estaba haciendo? <em>(si quieres)</em><textarea id="fm-tx" maxlength="200" rows="2" placeholder="Escribe algo corto"></textarea></label>
         <p>La verán otras familias como <b>${esc(miFirma())}</b>. Mejor sin personas ni el portal de casa.</p>
         <button type="button" class="eg-btn" data-h="si">Compartir</button><button type="button" class="eg-btn eg-btn--b" data-h="no">Ahora no</button>`,
     (_b, h) => comparte({ tipo: 'foto', perroId: p?.id, foto: file, texto: h.querySelector('#fm-tx').value.trim() }));
@@ -136,6 +136,15 @@ const HACER = {
         A().toast(x ? si ? 'Gracias por confirmar' : 'Gracias por avisar' : 'Ya son tres «Ya no está»: aviso retirado', 'success');
     },
     async saluda(f, c, b) { const i = Number(b.dataset.i); await rpc('manada_saludar', { p_id: f.id, p_cual: i }); f.saludos = [...f.saludos.filter((s) => !s.mio), { de: D.yo.id, quien: miFirma(), cual: i, mio: true }]; pieDeNuevo(f); salta(c); },
+    // Solo el texto, como en Instagram: para cambiar la foto se borra y se sube otra (Charly, 30/12).
+    edita(f, c) {
+        const h = hoja(`<h2 id="fm-ht">Editar</h2><label>Texto<textarea id="fm-tx" maxlength="${f.tipo === 'consejo' ? 400 : 200}" rows="4">${esc(f.texto)}</textarea></label><p>La foto no se puede cambiar: para poner otra, borra la publicación y súbela de nuevo.</p>
+        <button type="button" class="eg-btn" data-h="si">Guardar</button><button type="button" class="eg-btn eg-btn--b" data-h="no">Cancelar</button>`, async (_b, x) => {
+            const t = x.querySelector('#fm-tx').value.trim(); await rpc('manada_corregir', { p_id: f.id, p_texto: t });
+            f.texto = t; const v = deId(f.id); if (v) v.texto = t; if (c.isConnected) c.outerHTML = tarjeta(v || f); R.repone(); A().toast('Guardado', 'success');
+        });
+        if (f.tipo !== 'foto' && f.tipo !== 'consejo') h.querySelector('p').remove();
+    },
     async borra(f) { if (!confirm('¿Borrar esta publicación?')) return; await rpc('manada_borrar', { p_tipo: 'publicacion', p_id: f.id }); tira(f.rutas); quita(f.id); pinta(); A().toast('Borrado', 'success'); },
     async avisa(f) { await rpc('manada_reportar', { p_tipo: 'publicacion', p_id: f.id }); quita(f.id); pinta(); A().toast('Gracias. La revisamos y mientras tanto no la verás', 'success'); },
 };
