@@ -2,9 +2,9 @@
 // Un desafío en marcha por ejercicio; dura siete días y las subidas cierran 24 horas antes. Lo ve quien trabaja ese ejercicio.
 // Los resultados no llegan aquí hasta que el equipo publica el podio: la base solo manda los de casa. Cada vídeo se guarda tres
 // veces: el original con sonido, que solo ve el equipo; entero y acelerado, con el reloj; y un adelanto de cuatro segundos.
-import { D, esc, rpc, falla, firma, url, sube, tira, caraDe, listo } from './manada-datos.js?v=t4o';
-import { hoja } from './manada-hoja.js?v=t4o';
-import { RETOS, COMIDA, COMUNES, reto, reloj, marca, plural } from './manada-retos.js?v=t4o';
+import { D, esc, rpc, falla, firma, url, sube, tira, caraDe, listo } from './manada-datos.js?v=t4p';
+import { hoja } from './manada-hoja.js?v=t4p';
+import { RETOS, COMIDA, COMUNES, reto, reloj, marca, plural } from './manada-retos.js?v=t4p';
 const A = () => window.PdliApp, ADEL = 4, DIA = 864e5, SEMANA = 7 * DIA, MAX_SEG = 625, CARA = './img/india-cara.webp';
 let R = { puede: false }, abierto = null, cuando = 0, repinta = () => {};
 export const inicia = (o) => { repinta = o.repinta; };
@@ -120,8 +120,11 @@ function conQuien(cod) {
 }
 const elige = (p) => hoja(`<h2 id="fm-ht">¿Qué reto?</h2>${opciones([['toma', RETOS.ESPACIO_JUEGO.t, RETOS.ESPACIO_JUEGO.c], ['suelta', RETOS.SUELTA.t, RETOS.SUELTA.c]])}<button type="button" class="eg-btn eg-btn--b" data-h="atras">Elegir otro ejercicio</button>`, (k) => luego(() => (k === 'atras' ? propone() : confirma({ codigo: 'ESPACIO_JUEGO', com: k }, p))));
 const comida = (p) => hoja(`<h2 id="fm-ht">¿Con qué comida?</h2><p class="ds-f">De la que menos suele gustar a la que más. Elegid una con la que ${esc(p.nombre)} ya frene bien.</p>${opciones(Object.entries(COMIDA).map(([k, [n]], i) => [k, `${i + 1}. ${n}`]))}<button type="button" class="eg-btn eg-btn--b" data-h="atras">Elegir otro ejercicio</button>`, (k) => luego(() => (k === 'atras' ? propone() : confirma({ codigo: 'DEJALO_ESTAR', com: k }, p))));
+// Igual que manada_nombra en la base: si el nombre ya lleva el del perro, no se repite.
+const llano = (t) => ` ${String(t || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^a-z0-9]+/g, ' ').trim()} `;
+const pareja = (p) => { const n = llano(D.yo.nombre), r = llano(p.nombre).trim(), u = r.split(' ')[0]; return r && (n.includes(` ${r} `) || (u.length > 2 && n.includes(` ${u} `))) ? D.yo.nombre : `${D.yo.nombre} con ${p.nombre}`; };
 function confirma(d, p) {
-    const x = enMarcha(d.codigo), n = (ej(d.codigo).cola || 0) + 1, r = reto(d), ya = Date.now(), yo = `${D.yo.nombre} con ${p.nombre}`;
+    const x = enMarcha(d.codigo), n = (ej(d.codigo).cola || 0) + 1, r = reto(d), ya = Date.now(), yo = pareja(p);
     const h = hoja(`<h2 id="fm-ht">Así saldrá</h2><div class="ds-li ds-li--v">${portada(d, p.foto, yo)}<span class="ds-li3">${esc(r.q)}</span><span class="ds-li3 ds-li3--g">${esc(r.g)}</span><span class="ds-li1"><small>${RELOJ}<span>Una semana</span></small></span></div>
         <p class="ds-f"><b>Para proponerlo, subid vuestro vídeo.</b> Es el que desafía a las demás familias: tiene que verse el ejercicio bien hecho, entero y sin cortes.</p><p class="ds-f">${x ? `Ahora hay otro desafío de ${nombre(d)} en marcha. El vuestro queda en la lista de espera con el <b>número ${n}</b>: empieza solo, hacia el ${turno(x.fin, n)}, y dura una semana entera. Hasta entonces, vuestro vídeo solo lo ve el equipo.` : `El desafío sale en cuanto lo enviéis y dura una semana. Las demás familias pueden subir el suyo hasta el ${dia(ya + 6 * DIA)} y el resultado sale a partir del ${dia(ya + SEMANA)}. ${r.voto ? 'Los vídeos se ven enteros, para poder votar.' : 'Hasta entonces, de cada vídeo solo se ve un trocito.'}`}</p>
         <button type="button" class="eg-btn" data-ds="elige">Subir nuestro vídeo</button><button type="button" class="eg-btn eg-btn--b" data-h="como">Cómo se hace</button><button type="button" class="eg-btn eg-btn--b" data-h="atras">Elegir otra cosa</button><input type="file" accept="video/*" hidden>`, (b) => luego(() => (b === 'como' ? como(d, () => confirma(d, p)) : propone())));
@@ -178,7 +181,7 @@ async function prepara(file, o) {
 }
 function envia(o) {
     const { d, p, orig, ad, todo, s } = o, r = reto(d), ver = ad || todo, u = URL.createObjectURL(ver.file), m = r.seg && marca(r, { s });
-    const h = hoja(`<h2 id="fm-ht">${r.voto ? 'Listo para la votación' : r.cu ? '¿Cómo ha ido?' : r.tope && s >= r.tope ? `${m}: ha llegado al tope` : `${m}, y nadie lo sabe`}</h2><video class="ds-pv" src="${u}" controls muted autoplay loop playsinline></video><p>Esto es lo que verán las otras familias, como <b>${esc(`${D.yo.nombre} con ${p.nombre}`)}</b>. ${r.voto ? 'Los votos se cuentan al final.' : 'El resultado queda en secreto hasta el final.'} El equipo recibe el vídeo entero con sonido, para revisarlo.</p>
+    const h = hoja(`<h2 id="fm-ht">${r.voto ? 'Listo para la votación' : r.cu ? '¿Cómo ha ido?' : r.tope && s >= r.tope ? `${m}: ha llegado al tope` : `${m}, y nadie lo sabe`}</h2><video class="ds-pv" src="${u}" controls muted autoplay loop playsinline></video><p>Esto es lo que verán las otras familias, como <b>${esc(pareja(p))}</b>. ${r.voto ? 'Los votos se cuentan al final.' : 'El resultado queda en secreto hasta el final.'} El equipo recibe el vídeo entero con sonido, para revisarlo.</p>
         ${r.minimo > s ? `<p><b>Tu vídeo dura ${reloj(s)}.</b> La espera tiene que durar ${reloj(r.minimo)} en total. Si no llega, no cuenta.</p>` : ''}${r.cu ? `<fieldset class="ds-cu"><legend>${r.cu[0]}</legend>${r.cu[1].map(([v, n]) => `<label><input type="radio" name="ds-nos" value="${v}"><span>${n}</span></label>`).join('')}</fieldset><p>El equipo lo comprueba en el vídeo.</p>` : ''}<p><b>Antes de enviarlo, comprueba:</b></p>${reglas(d)}<p role="status"></p>
         <button type="button" class="eg-btn" data-h="si"${r.cu ? ' disabled' : ''}>Cumple todo: ${o.x ? 'ponerlo en espera' : o.prop ? 'lanzar el desafío' : 'enviar'}</button><button type="button" class="eg-btn eg-btn--b" data-h="no">Mejor otro vídeo</button>`, async () => {
         const n = r.cu ? Number(h.querySelector('[name=ds-nos]:checked')?.value ?? NaN) : null; if (Number.isNaN(n)) { A().toast('Marca cómo ha ido', 'error'); return false; }

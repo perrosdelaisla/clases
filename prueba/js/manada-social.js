@@ -3,11 +3,11 @@
 // escribirse y mandarse vídeos. Solo se ve el ejercicio en común, nunca el protocolo ni el problema del perro.
 // Reglas: el equipo puede quitar cualquier comentario, cada persona borra los suyos y los de sus publicaciones, y todas
 // pueden avisar; solo se escriben quienes aceptaron la invitación; se puede bloquear. Todo va por persona, no por familia.
-import * as R from './ver.js?v=t4o';
-import * as T from './manada-regalos.js?v=t4o';
-import { D, esc, rpc, falla, listo, firma, caraDe, url, tarjetas, pendientes, sube, prepara, tira, quita, MAX_VIDEO } from './manada-datos.js?v=t4o';
-import { hoja, cierraHoja } from './manada-hoja.js?v=t4o';
-import { video } from './manada-momentos.js?v=t4o';
+import * as R from './ver.js?v=t4p';
+import * as T from './manada-regalos.js?v=t4p';
+import { D, esc, rpc, falla, listo, firma, caraDe, url, tarjetas, pendientes, sube, prepara, tira, quita, MAX_VIDEO } from './manada-datos.js?v=t4p';
+import { hoja, cierraHoja } from './manada-hoja.js?v=t4p';
+import { video } from './manada-momentos.js?v=t4p';
 const A = () => window.PdliApp, MIN = 6e4;
 let app = {};
 export function inicia(x) { app = x; T.inicia({ chat, abrirCharla, marca }); }
