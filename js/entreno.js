@@ -35,6 +35,13 @@ const vigentes = () => {
 // fuera: cada paso lo decide el tutor en su propia tarjeta.
 const entrenables = () => vigentes().filter((f) => !f.ejercicios?.es_escalera && prog(f.id).se_entrena !== false
     && (cat(f) === 'ejercicio' || (cat(f) === 'tarea' && (prog(f.id).tipo_tarea || 'practica') === 'practica')));
+// Lo que pregunta la charla de la semana (js/charla.js).
+const habitos = () => vigentes().filter((f) => cat(f) === 'cambio_rutina' && prog(f.id).se_entrena !== false);
+// Se usa cuando hace falta: sin objetivo. Contra condicionamiento y Espacio de calma lo son siempre (Charly, 26/12).
+const CUANDO_HACE_FALTA = ['Contra condicionamiento de estímulos externos', 'Espacio de calma'];
+const usos = () => vigentes().filter((f) => cat(f) === 'tarea' && prog(f.id).se_usa && (prog(f.id).se_entrena === false || CUANDO_HACE_FALTA.includes(f.ejercicios?.nombre)));
+// Solo se pregunta si ya los tienen en casa.
+const masticables = () => vigentes().filter((f) => f.ejercicios?.nombre === 'Masticables' && prog(f.id).estado_cliente === 'tiene');
 const topado = (f) => App().topeHoy(prog(f.id));
 const cumplido = (f) => { const p = prog(f.id); return p.min_semanal > 0 && Number(p.count_semana) >= Number(p.min_semanal); };
 
@@ -128,16 +135,23 @@ function presentacion() {
 function ejercicio() {
     const f = S.cola[S.i]; S.paso = 'ejercicio';
     const como = (f.ejercicios.como_se_hace || f.ejercicios.instrucciones || '').trim();
+    const vid = App().videos(f.ejercicios.video_url)[0]; // el primero de la ficha es el más nuevo
     pinta(`${barra()}
         <div class="eg-carpeta" style="--tab:${App().pestana(f).color}">${pestana(f)}<div class="eg-carpeta__c">
             <h2 class="eg-foco" tabindex="-1">${esc(f.ejercicios.nombre)}</h2>
             <div class="eg-chips">${chips(f).map((c) => `<span>${esc(c)}</span>`).join('')}</div>
             ${f.nota_cliente ? `<p class="eg-nota">${esc(f.nota_cliente)}</p>` : ''}
             ${como ? `<details class="eg-como"><summary>Cómo se hace</summary><div>${esc(como).replace(/\n+/g, '<br><br>')}</div></details>` : ''}
+            ${vid ? `<details class="eg-como eg-vid" data-yt="${vid}"><summary>Ver el vídeo</summary></details>` : ''}
         </div></div>
         <div class="eg-escena eg-escena--s"><div class="eg-india" data-india></div><div class="eg-globo"><p data-globo>${S.i === 0 ? 'Empezamos por este.' : 'Vamos con el siguiente.'}</p></div></div>
         <div class="eg-pie"><button type="button" class="eg-huella" data-eg="hecho" aria-label="Marcar como hecho">${App().huella}</button><p class="eg-huella__t" aria-hidden="true">Toca la huella cuando lo hayáis hecho</p>
         <button type="button" class="eg-btn eg-btn--b" data-eg="saltar">Hoy no</button></div>`, 'atenta');
+    // El vídeo se pide a YouTube solo si lo abren, y al cerrarlo deja de sonar.
+    $('.eg-vid', raiz)?.addEventListener('toggle', (e) => {
+        const d = e.currentTarget; d.querySelector('.eg-yt')?.remove(); if (!d.open) return;
+        d.insertAdjacentHTML('beforeend', `<div class="eg-yt"><iframe src="https://www.youtube-nocookie.com/embed/${d.dataset.yt}?playsinline=1&rel=0" title="Vídeo del ejercicio" referrerpolicy="strict-origin-when-cross-origin" allow="accelerometer; encrypted-media; gyroscope; picture-in-picture; fullscreen" allowfullscreen></iframe></div>`);
+    });
 }
 
 function cara() {
@@ -303,5 +317,5 @@ function tarjeta() {
         <button type="button" class="eg-btn" id="eg-abrir" ${pend.length ? '' : 'disabled'}>${hoy ? 'Seguir entrenando' : 'Empezar'}</button></div>`;
     $('#eg-abrir').onclick = abrir;
 }
-window.PdliEntreno = { abrir, tarjeta };
+window.PdliEntreno = { entra: (id) => entrenables().some((f) => f.id === id), abrir, tarjeta, habitos, usos, masticables };
 if (window.PdliApp?.state.rutinaFilas?.length) tarjeta();

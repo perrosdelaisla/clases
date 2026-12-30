@@ -18,7 +18,7 @@
     <link rel="stylesheet" href="./css/home.css?v=38">
     <link rel="stylesheet" href="./css/home-bridge.css?v=54">
     <link rel="stylesheet" href="./css/seguimiento.css?v=5">
-    <link rel="stylesheet" href="./css/entreno.css?v=5">
+    <link rel="stylesheet" href="./css/entreno.css?v=7">
 </head>
 <body class="app-cliente">
 
@@ -546,7 +546,7 @@
                         <div class="sub-info" id="sub-info" hidden>
                             <p>Aquí está todo lo que trabajáis en casa. Toca una pestaña para ver lo suyo; si no caben todas, desliza la línea con el dedo.</p>
                             <dl>
-                                <div><dt>Ejercicios</dt><dd>Lo que practicáis juntos. Aquí ves cómo se hace cada uno y cuántas veces lleváis esta semana. Para marcarlos, toca <b>Empezar</b>.</dd></div>
+                                <div><dt>Ejercicios</dt><dd>Lo que practicáis juntos. Aquí ves cómo se hace cada uno y cuántas veces lleváis esta semana. Para marcarlos, toca <b>Empezar</b>. Después, si abres el ejercicio, puedes añadir una nota o un vídeo a lo que habéis hecho hoy.</dd></div>
                                 <div><dt>Cambios de rutina</dt><dd>Pequeños cambios en su día a día, como la comida o los paseos. Toca la huella cuando lo hagáis.</dd></div>
                                 <div><dt>Tareas</dt><dd>Unas se hacen una sola vez y se marcan como hechas. Otras se practican, y se marcan desde <b>Empezar</b>. Y otras se usan cuando tu perro lo necesita: tócalas al usarlas.</dd></div>
                                 <div><dt>Herramientas</dt><dd>El material que os recomendamos. Marca lo que ya tienes y, si quieres, sube una foto para que lo confirmemos.</dd></div>
@@ -620,6 +620,19 @@
                             <div id="st-entreno-cuerpo"></div>
                         </section>
 
+                        <!-- Lo que la familia le cuenta a India cada semana (js/charla.js). -->
+                        <section class="st-card" id="st-card-habitos" hidden>
+                            <h3 class="st-card__t">CAMBIOS DE RUTINA</h3>
+                            <p class="st-card__s" id="st-habitos-sub"></p>
+                            <div id="st-habitos-cuerpo"></div>
+                        </section>
+
+                        <section class="st-card" id="st-card-usos" hidden>
+                            <h3 class="st-card__t">CUANDO LO NECESITA</h3>
+                            <p class="st-card__s">Las veces que habéis tenido que usarlo. Aquí no hay objetivo: si no hace falta, mejor.</p>
+                            <div id="st-usos-cuerpo"></div>
+                        </section>
+
                         <section class="st-card" id="st-card-conductas">
                             <h3 class="st-card__t">SEGUIMIENTO DE CONDUCTAS</h3>
                             <p class="st-card__s" id="st-conductas-sub"></p>
@@ -654,7 +667,7 @@
                         </button>
                     </div>
                     <button type="button" class="seg-entry mt mt--negro" id="btn-guias-clasica" hidden>
-                        <span class="htx"><span class="ht">Guías para entender a tu perro</span><span class="hs">Las gratuitas, y un 50 % en el resto por ser cliente</span></span>
+                        <span class="htx"><span class="ht">Guías para entender a tu perro</span><span class="hs">Las gratuitas, y un 50 % en el resto por ser de la manada</span></span>
                         <svg class="mt-d" viewBox="0 0 160 104" aria-hidden="true"><path d="M80 34C60 18 36 16 12 20v74c24-4 48-2 68 12 20-14 44-16 68-12V20c-24-4-48-2-68 14z" fill="#D91B1D"/><path d="M80 32C62 18 42 15 20 17v68c22-2 42 1 60 14z" fill="#F5EFE0"/><path d="M80 32c18-14 38-17 60-15v68c-22-2-42 1-60 14z" fill="#fff"/><path d="M34 34c12 0 22 2 32 7M34 48c12 0 22 2 32 7M34 62c12 0 22 2 32 7" stroke="#C9BFA8" stroke-width="5" fill="none" stroke-linecap="round"/><g transform="translate(110 54)" fill="#D91B1D"><ellipse cy="9" rx="12" ry="10"/><ellipse cx="-13" cy="-4" rx="4.6" ry="6.4"/><ellipse cx="-4.6" cy="-11" rx="4.6" ry="6.6"/><ellipse cx="4.6" cy="-11" rx="4.6" ry="6.6"/><ellipse cx="13" cy="-4" rx="4.6" ry="6.4"/></g><path class="mt-hoja" d="M80 32c18-14 38-17 60-15v68c-22-2-42 1-60 14z" fill="#ECE4D2"/></svg>
                     </button>
                     <a class="seg-entry mt mt--oro" id="btn-productos" href="https://perrosdelaisla.es/recomendados.html" target="_blank" rel="noopener">
@@ -707,6 +720,7 @@
                         <span>L</span><span>M</span><span>X</span><span>J</span><span>V</span><span>S</span><span>D</span>
                     </div>
                     <div class="cal-mes__grid" id="cal-mes-grid"></div>
+                    <p class="cal-ley"><span class="l">Libre</span><span class="o">Completo</span><span class="m">Tu clase</span></p>
                 </div>
 
                 <!-- Panel de horarios del día seleccionado -->
@@ -1104,7 +1118,7 @@
 
             <!-- ── Guías gratuitas ── -->
             <div class="guias-seccion">
-                <p class="guias-seccion__titulo">Gratis <span class="badge badge--ok">2 guías</span></p>
+                <p class="guias-seccion__titulo">Gratuitas <span class="badge badge--ok">2 guías</span></p>
                 <div class="guias-list">
                     <div class="guia-item">
                         <span class="guia-item__nombre">Tu perro te habla (y no lo estás escuchando)</span>
@@ -1123,36 +1137,43 @@
                 </div>
             </div>
 
-            <!-- ── Guías completas (50% ya aplicado en el enlace) ── -->
-            <div class="guias-seccion">
-                <p class="guias-seccion__titulo">Completas <span class="badge badge--off">−50%</span></p>
+            <!-- ── Compradas: js/guias.js pasa aquí las que ya son suyas ── -->
+            <div class="guias-seccion" id="guias-mias" hidden>
+                <p class="guias-seccion__titulo">Ya son tuyas</p>
+                <div class="guias-list"></div>
+            </div>
+
+            <!-- ── Guías de pago (50% ya aplicado en el enlace) ── -->
+            <div class="guias-seccion" id="guias-pago">
+                <p class="guias-seccion__titulo">50 % por ser de la manada</p>
+                <p class="guias-otra"><span id="guias-otra">¿Ya compraste alguna con otro correo?</span> <a href="https://perrosdelaisla.es/guias/abrir.html" target="_blank" rel="noopener">Recuperarla sin volver a pagar</a></p>
                 <div class="guias-list">
                     <div class="guia-item">
                         <span class="guia-item__nombre">Mi cachorro muerde</span>
                         <div class="guia-item__foot">
                             <span class="guia-item__precio"><del>5,90 €</del> <strong>2,95 €</strong></span>
-                            <a class="guia-item__cta" href="https://perrosdelaisla.lemonsqueezy.com/checkout/buy/92cb564d-3d01-446d-88de-833cece7b95d?checkout[discount_code]=MANADA50" target="_blank" rel="noopener">Conseguir</a>
+                            <a class="guia-item__cta" data-pago="mi-cachorro-muerde" href="https://perrosdelaisla.lemonsqueezy.com/checkout/buy/92cb564d-3d01-446d-88de-833cece7b95d?checkout[discount_code]=MANADA50" target="_blank" rel="noopener">Conseguir</a>
                         </div>
                     </div>
                     <div class="guia-item">
                         <span class="guia-item__nombre">Mi perro ladra a otros perros</span>
                         <div class="guia-item__foot">
                             <span class="guia-item__precio"><del>5,90 €</del> <strong>2,95 €</strong></span>
-                            <a class="guia-item__cta" href="https://perrosdelaisla.lemonsqueezy.com/checkout/buy/9ef95553-5d03-4399-bf52-2b94ae326bf8?checkout[discount_code]=MANADA50" target="_blank" rel="noopener">Conseguir</a>
+                            <a class="guia-item__cta" data-pago="mi-perro-ladra-a-otros-perros" href="https://perrosdelaisla.lemonsqueezy.com/checkout/buy/9ef95553-5d03-4399-bf52-2b94ae326bf8?checkout[discount_code]=MANADA50" target="_blank" rel="noopener">Conseguir</a>
                         </div>
                     </div>
                     <div class="guia-item">
                         <span class="guia-item__nombre">Mi perro llora cuando me voy</span>
                         <div class="guia-item__foot">
                             <span class="guia-item__precio"><del>5,90 €</del> <strong>2,95 €</strong></span>
-                            <a class="guia-item__cta" href="https://perrosdelaisla.lemonsqueezy.com/checkout/buy/6fc318c2-af6f-4a59-aaa6-0504d22f820e?checkout[discount_code]=MANADA50" target="_blank" rel="noopener">Conseguir</a>
+                            <a class="guia-item__cta" data-pago="mi-perro-llora-cuando-me-voy" href="https://perrosdelaisla.lemonsqueezy.com/checkout/buy/6fc318c2-af6f-4a59-aaa6-0504d22f820e?checkout[discount_code]=MANADA50" target="_blank" rel="noopener">Conseguir</a>
                         </div>
                     </div>
                     <div class="guia-item">
                         <span class="guia-item__nombre">Mi perro tiene miedo</span>
                         <div class="guia-item__foot">
                             <span class="guia-item__precio"><del>5,90 €</del> <strong>2,95 €</strong></span>
-                            <a class="guia-item__cta" href="https://perrosdelaisla.lemonsqueezy.com/checkout/buy/063ca585-cfc8-44d6-a234-2281ea2f3632?checkout[discount_code]=MANADA50" target="_blank" rel="noopener">Conseguir</a>
+                            <a class="guia-item__cta" data-pago="mi-perro-tiene-miedo" href="https://perrosdelaisla.lemonsqueezy.com/checkout/buy/063ca585-cfc8-44d6-a234-2281ea2f3632?checkout[discount_code]=MANADA50" target="_blank" rel="noopener">Conseguir</a>
                         </div>
                     </div>
                 </div>
@@ -1160,7 +1181,7 @@
 
             <p class="guias-aviso">
                 <span aria-hidden="true">🔄</span>
-                <span>Al conseguir cualquier guía —gratuita o completa— tendrás acceso a <strong>todas sus futuras actualizaciones</strong>, sin volver a pagar.</span>
+                <span>Al conseguir cualquier guía, gratuita o de pago, tendrás acceso a <strong>todas sus futuras actualizaciones</strong>, sin volver a pagar.</span>
             </p>
         </div>
     </div>
@@ -1362,12 +1383,13 @@
                 <h3 class="mientreno__titulo">Mis entrenos</h3>
                 <div id="mientreno-loading" class="mientreno__loading" hidden>Cargando…</div>
                 <div id="mientreno-empty" class="mientreno__empty" hidden>
-                    <p>Todavía no reportaste este ejercicio.</p>
+                    <p>Todavía no hay nada apuntado.</p>
                 </div>
                 <ul id="mientreno-lista" class="mientreno-lista" hidden></ul>
             </div>
 
             <p class="tope-hoy" id="tope-hoy" role="status" hidden>Por hoy ya está. Toca descansar.</p>
+            <p class="marca-donde" id="marca-donde" hidden></p>
             <button type="button"
                     class="btn btn-primary btn-block modal-ejercicio__reportar"
                     id="btn-reportar-entreno">
@@ -1409,7 +1431,7 @@
                 </div>
 
                 <div class="reporte-field">
-                    <label class="reporte-label">¿Cómo lo pasó tu perro?</label>
+                    <label class="reporte-label">¿Cómo lo pasó tu perro?<span id="reporte-trq-op" hidden> (opcional)</span></label>
                     <div class="reporte-pills-wrap">
                         <span class="reporte-pills-label reporte-pills-label--min">Mal</span>
                         <div class="reporte-pills reporte-pills--caras" id="reporte-tranquilidad" role="radiogroup" aria-label="Cómo lo pasó el perro, del 1 al 5">
@@ -1929,13 +1951,14 @@
          inicialice. Ambos son scripts clásicos (no módulos) a propósito. -->
     <script src="./js/tutorial-pasos.js?v=9"></script>
     <script src="./js/tutorial.js?v=5"></script>
-    <script type="module" src="./js/app.js?v=215"></script>
+    <script type="module" src="./js/app.js?v=220"></script>
     <script type="module" src="./js/novedades.js?v=1"></script>
     <script type="module" src="./js/india.js"></script>
-    <script type="module" src="./js/entreno.js?v=5"></script>
+    <script type="module" src="./js/entreno.js?v=6"></script>
+    <script type="module" src="./js/charla.js?v=1"></script>
     <script type="module" src="./js/cumple.js?v=1"></script>
     <script type="module" src="./js/pack.js?v=1"></script>
     <script type="module" src="./js/privacidad.js?v=1"></script>
-    <script type="module" src="./js/guias.js?v=1"></script>
+    <script type="module" src="./js/guias.js?v=4"></script>
 </body>
 </html>

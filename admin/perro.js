@@ -605,6 +605,7 @@ function activarTab(tabRaw, { updateUrl } = {}) {
     if (tab === 'notas' && !state.notasCargado) cargarNotas();
     if (tab === 'clases' && !state.clasesCargado) cargarClasesPerro();
     if (tab === 'progreso' && !state.progresoAdminCargado) cargarProgresoAdmin();
+    if (tab === 'progreso') cargarCharlas();
 }
 
 // ===================== Sub-pestañas (Ejercicios / Cambios / Tareas) =====================
@@ -2930,6 +2931,35 @@ async function cargarSaludPerro(perroId) {
 
     listaEl.innerHTML = html;
     listaEl.removeAttribute('hidden');
+}
+
+// Las respuestas de la charla semanal con India, las cuatro últimas. Va aparte
+// del progreso: si la consulta falla, el resto de la pestaña no se entera.
+const CHARLA_TXT = { casi: 'Casi todos los días', algunos: 'Algunos días', pocas: 'Pocas veces', nada: 'Esta semana no',
+    u0: 'No ha hecho falta', u1: '1 o 2 veces', u3: 'De 3 a 5 veces', u6: 'Más de 5 veces',
+    d0: 'Esta semana no', d2: '1 o 2 días', d4: '3 o 4 días', d6: '5 o 6 días', d7: 'Todos los días' };
+async function cargarCharlas() {
+    const caja = document.getElementById('charlas-admin');
+    if (!caja || !state.perroId) return;
+    try {
+        const { data, error } = await supabase.from('charlas_semana')
+            .select('fecha, motivo, respuestas').eq('perro_id', state.perroId)
+            .order('fecha', { ascending: false }).limit(4);
+        if (error) throw error;
+        caja.hidden = !data?.length;
+        if (!data?.length) return;
+        caja.innerHTML = '<h3 class="charlas-admin__t">Lo que le contaron a India</h3>' + data.map((c, i) => {
+            const filas = (Array.isArray(c.respuestas) ? c.respuestas : []).map((r) => {
+                const falta = r.objetivo && Number(String(r.r).slice(1)) < r.objetivo;
+                const meta = falta ? ` <small>(objetivo: ${r.objetivo >= 7 ? 'todos los días' : `${Number(r.objetivo)} por semana`})</small>` : '';
+                return `<li><span>${escapeHTML(r.nombre || '—')}</span><b>${escapeHTML(CHARLA_TXT[r.r] || '—')}${meta}</b></li>`;
+            }).join('');
+            return `<details${i ? '' : ' open'}><summary>Últimos 7 días, contestado: ${escapeHTML(fmtFechaDia(`${c.fecha}T12:00:00`))}</summary><ul>${filas}</ul></details>`;
+        }).join('');
+    } catch (err) {
+        caja.hidden = true;
+        console.warn('[perro] sin charlas de la semana:', err?.message || err);
+    }
 }
 
 async function cargarNotas() {

@@ -1602,21 +1602,31 @@ function indiaPintaMarca() {
     window.PdliIndia?.trae(window.PdliIndiaTrae);
     document.getElementById('jaime-fab')?.setAttribute('aria-label', p ? 'India tiene un aviso para ti' : 'Abrir asistente India');
 }
-// aviso: { id, texto, ctaLabel, ctaAccion, unBoton, cada, urgente, alegre, soloSiToca, alVer }
+// aviso: { id, texto, ctaLabel, ctaAccion, unBoton, cada, urgente, alegre, soloSiToca, alVer, fijo, insiste, sinTope }
+// sinTope: marca aunque hoy ya hubiera otro aviso (una respuesta de Carlos se espera).
+// insiste: sigue marcando cada día hasta que la abran (no caduca a los tres días).
+// fijo: la marca sigue puesta hasta que se haga lo que pide, y al tocar a India se va
+// directo a ello, sin globo (la charla de la semana).
 function indiaOfrece(aviso) {
+    if (aviso.fijo) {
+        if (_jaimePendiente?.turno === _jaimeTurno) return false;
+        _jaimePendiente = { ...aviso, turno: _jaimeTurno };
+        indiaPintaMarca();
+        return true;
+    }
     if (!_jaimeRespaldo || _jaimeRespaldo.turno !== _jaimeTurno) _jaimeRespaldo = { ...aviso, turno: _jaimeTurno };
     if (aviso.soloSiToca) return false;
     const m = indiaMemo(), hoy = formatearFechaLocal(new Date());
     const visto = m.v[aviso.id];
     if (visto && Math.round((Date.parse(hoy) - Date.parse(visto)) / 86400000) < (aviso.cada || Infinity)) return false;
     const marcado = m.m[aviso.id] || [];
-    if (marcado.length >= 3 && !marcado.includes(hoy)) {
+    if (!aviso.insiste && marcado.length >= 3 && !marcado.includes(hoy)) {
         m.v[aviso.id] = marcado[marcado.length - 1]; delete m.m[aviso.id]; indiaGuarda();
         return false;
     }
-    if (!aviso.urgente && (m.dia === hoy || _jaimePendiente?.turno === _jaimeTurno)) return false;
+    if (!aviso.urgente && ((m.dia === hoy && !aviso.sinTope) || _jaimePendiente?.turno === _jaimeTurno)) return false;
     if (_jaimePendiente?.turno === _jaimeTurno && _jaimePendiente.urgente) return false;
-    if (!marcado.includes(hoy)) { m.m[aviso.id] = [...marcado, hoy]; indiaGuarda(); }
+    if (!aviso.insiste && !marcado.includes(hoy)) { m.m[aviso.id] = [...marcado, hoy]; indiaGuarda(); }
     _jaimePendiente = { ...aviso, turno: _jaimeTurno };
     indiaPintaMarca();
     return true;
@@ -1629,6 +1639,7 @@ function indiaCierraTurno() {
 }
 function indiaAbre() {
     const p = _jaimePendiente;
+    if (p?.fijo) { p.ctaAccion(); return; }
     _jaimeAvisoActual = p || _jaimeRespaldo;
     if (p) {
         const m = indiaMemo();
@@ -2341,6 +2352,9 @@ function jaimeAvisoReclama(data) {
 // algún día las tareas vuelven a guardar historia, habrá que darle su propia
 // regla de ritmo, como la de arriba.
 
+// Se cumple cuando la rutina del perro y su progreso ya están leídos.
+let _rutinaLista = Promise.resolve();
+
 async function cargarAvisoJaime() {
     const fab = document.getElementById('jaime-fab');
     if (!fab) return;
@@ -2386,6 +2400,9 @@ async function cargarAvisoJaime() {
     if (grabacionPendiente()) mostrarAvisoGrabacion();
     // · Cumpleaños o aniversario de llegada (js/cumple.js): es de hoy.
     window.PdliCumple?.aviso();
+    // · Carlos ha respondido a un entreno: va antes que los demás del día.
+    await ofrecerRespuestas(perro, yo);
+    if (yo !== _jaimeTurno) return;
     // · Novedad del registro con la huella: solo a quien venía de antes.
     if (state.usuarioCliente && !novedadRegistroVista()) mostrarNovedadRegistro();
     // · Escalera nueva: Charly la monta en el admin y India la presenta.
@@ -2394,8 +2411,66 @@ async function cargarAvisoJaime() {
 
     await ofrecerAvisoDeLaBase(perro, yo);
     if (yo !== _jaimeTurno) return;   // hubo otro repintado mientras tanto
+    await ofrecerCharla(perro, yo);   // si había un mensaje sin leer y ya lo vieron
+    if (yo !== _jaimeTurno) return;
     window.PdliCumple?.ficha();
     indiaCierraTurno();
+}
+
+// Respuestas del equipo a un entreno (comentario_admin). Una vez por respuesta y
+// por aparato; si la cambian, vuelve a avisar. Varias juntas van en un aviso. Las
+// anteriores a esta función no saltan. Lo leído se guarda en el móvil de cada uno.
+const RESPUESTAS_DESDE = '2026-12-29T22:00:00Z';
+let _respMemo = null, _verRegistroId = null;
+const respClave = (r) => { let h = 5381; for (const c of r.comentario_admin) h = ((h * 33) ^ c.codePointAt(0)) >>> 0; return `resp_${r.id}_${h.toString(36)}`; };
+async function ofrecerRespuestas(perro, yo) {
+    if (_respMemo?.perro !== perro.id || Date.now() - _respMemo.t > 60000) {
+        try {
+            const tope = new Date(Date.now() - 21 * 86400000).toISOString();
+            const { data, error } = await supabase.from('registros_ejercicio')
+                .select('id, comentario_admin, visto_en, ejercicio_asignado_id, ejercicios_asignados!inner(perro_id, activo, ejercicios(nombre))')
+                .eq('ejercicios_asignados.perro_id', perro.id)
+                .not('comentario_admin', 'is', null)
+                .gte('visto_en', tope > RESPUESTAS_DESDE ? tope : RESPUESTAS_DESDE)
+                .order('visto_en', { ascending: false }).limit(20);
+            if (error) throw error;
+            _respMemo = { perro: perro.id, t: Date.now(), L: (data || []).filter((r) => (r.comentario_admin || '').trim()) };
+        } catch (e) { console.warn('[india] sin respuestas:', e?.message || e); return; }
+    }
+    if (yo !== _jaimeTurno) return;
+    const L = _respMemo.L.filter((r) => !indiaMemo().v[respClave(r)]);
+    if (!L.length) return;
+    const nombre = (r) => r.ejercicios_asignados?.ejercicios?.nombre || 'un ejercicio';
+    const cita = (r, n) => { const t = r.comentario_admin.trim().replace(/\s+/g, ' '); return `«${t.length > n ? `${t.slice(0, n).trim()}…` : t}»`; };
+    const sigue = L.find((r) => r.ejercicios_asignados?.activo !== false);
+    indiaOfrece({
+        id: `resp_${L.map(respClave).join('|')}`, alegre: true, insiste: true, sinTope: true, unBoton: !!sigue,
+        alVer: () => { const m = indiaMemo(); L.forEach((r) => { m.v[respClave(r)] = m.dia; }); delete m.v[`resp_${L.map(respClave).join('|')}`]; indiaGuarda(); },
+        texto: L.length === 1 ? `Carlos te ha respondido sobre ${nombre(L[0])}: ${cita(L[0], sigue ? 240 : 2000)}`
+            : `Carlos te ha respondido a ${L.length} entrenos. ${L.slice(0, 3).map((r) => `${nombre(r)}: ${cita(r, 110)}`).join(' ')}${L.length > 3 ? ' Las demás están en cada ejercicio, en «Mis entrenos».' : ''}`,
+        ctaLabel: sigue ? 'Ver el entreno' : '',
+        ctaAccion: sigue ? () => verEntreno(sigue) : null,
+    });
+}
+// Abre la ficha del ejercicio y baja hasta ese entreno.
+async function verEntreno(reg) {
+    showTab('rutina');
+    await Promise.race([_rutinaLista, new Promise((ok) => setTimeout(ok, 5000))]);
+    const fila = (state.rutinaFilas || []).find((f) => f.id === reg.ejercicio_asignado_id);
+    if (!fila) { toast('Ese ejercicio ya no está en la rutina'); return; }
+    _verRegistroId = reg.id;
+    abrirModalEjercicio(fila.ejercicios, fila.id);
+}
+
+// La charla de la semana (js/charla.js): la víspera de clase o el domingo. Solo si
+// hoy toca se espera a saber qué cambios de rutina tiene el perro.
+async function ofrecerCharla(perro, yo) {
+    const charla = window.PdliCharla;
+    if (!charla) return;
+    await charla.carga(perro.id);
+    if (yo !== _jaimeTurno || !charla.cuando()) return;
+    await Promise.race([_rutinaLista, new Promise((ok) => setTimeout(ok, 5000))]);
+    if (yo === _jaimeTurno) charla.aviso();
 }
 
 // Lo que calcula la base (get_avisos_jaime): plazo del pack y aviso del día.
@@ -2426,6 +2501,11 @@ async function ofrecerAvisoDeLaBase(perro, yo) {
     // aunque no haya aviso normal.
     const avisoPack = construirAvisoPack(data && data.pack);
     if (avisoPack) indiaOfrece(avisoPack);
+    // Un mensaje del equipo o un resumen sin leer van antes que la charla; el resto, después.
+    if (!['mensaje', 'informe'].includes(data?.tipo)) {
+        await ofrecerCharla(perro, yo);
+        if (yo !== _jaimeTurno) return;
+    }
     if (!data || !data.tipo) return;
 
     // Las reglas de silencio (ver arriba). Se aplican aquí, después de la RPC y
@@ -2782,7 +2862,7 @@ function ajustarChatJaime() {
     if (cont && panel.offsetHeight < antes) cont.scrollTop = cont.scrollHeight;
 }
 
-function abrirChatJaime() {
+async function abrirChatJaime(charla = false) {
     const panel = document.getElementById('jaime-chat');
     if (!panel) return;
     // El FAB se oculta mientras el chat está abierto (como hasta ahora). Ahora
@@ -2792,13 +2872,32 @@ function abrirChatJaime() {
     panel.removeAttribute('hidden');
     // Primera apertura de la sesión (historial vacío) → cargar la conversación
     // guardada del perro. Reapertura (ya hay mensajes) → mostrar lo que hay.
-    if (_jaimeChatHist.length === 0) {
-        cargarHistorialJaime();
-    }
+    const historial = _jaimeChatHist.length === 0 ? cargarHistorialJaime(charla === true) : null;
     // Sin abrir el teclado: tapaba media conversación nada más entrar.
     ajustarChatJaime();
     const cont = document.getElementById('jaime-chat__msgs');
     if (cont) cont.scrollTop = cont.scrollHeight;
+    await historial;
+}
+
+// Botones de respuesta bajo el último mensaje: [[texto, acción]]; null los quita.
+function botonesChatJaime(lista) {
+    document.getElementById('jaime-chat__chips')?.remove();
+    const cont = document.getElementById('jaime-chat__msgs');
+    if (!cont || !lista) return;
+    const fila = document.createElement('div');
+    fila.id = 'jaime-chat__chips';
+    fila.className = 'jaime-chat__chips';
+    lista.forEach(([texto, accion]) => {
+        const b = document.createElement('button');
+        b.type = 'button';
+        b.className = 'jaime-chat__chip';
+        b.textContent = texto;
+        b.addEventListener('click', accion);
+        fila.appendChild(b);
+    });
+    cont.appendChild(fila);
+    cont.scrollTop = cont.scrollHeight;
 }
 
 // Siembra el saludo/aviso como primer mensaje (comportamiento original).
@@ -2853,7 +2952,7 @@ function mostrarChipsJaime() {
 // RLS limita a los perros del cliente) y los pinta en orden cronológico.
 // Si no hay nada guardado o falla, cae al saludo/aviso de siempre.
 let _jaimeHistCargando = false;
-async function cargarHistorialJaime() {
+async function cargarHistorialJaime(sinSaludo = false) {
     if (_jaimeChatHist.length > 0 || _jaimeHistCargando) return;
     _jaimeHistCargando = true;
     try {
@@ -2883,11 +2982,11 @@ async function cargarHistorialJaime() {
             });
         } else {
             // Sin historial guardado → saludo/aviso como hoy.
-            sembrarSaludoJaime();
+            if (!sinSaludo) sembrarSaludoJaime();
         }
     } catch (e) {
         console.error('[jaime-chat] error cargando historial:', e);
-        sembrarSaludoJaime();
+        if (!sinSaludo) sembrarSaludoJaime();
     } finally {
         _jaimeHistCargando = false;
     }
@@ -3013,6 +3112,11 @@ async function enviarChatJaime() {
     const texto = input.value.trim();
     if (!texto) return;
 
+    // En la charla de la semana, lo escrito puede ser la respuesta a la pregunta.
+    if (window.PdliCharla?.escrito(texto)) { input.value = ''; input.style.height = 'auto'; return; }
+    const preguntaCharla = window.PdliCharla?.enCurso();
+    if (preguntaCharla) _jaimeChatHist.push({ role: 'assistant', content: preguntaCharla });
+
     // Al primer envío (por chip o escribiendo) quitamos los chips de sugerencias.
     document.getElementById('jaime-chat__chips')?.remove();
 
@@ -3053,6 +3157,7 @@ async function enviarChatJaime() {
         setJaimeCara('normal');
         if (enviarBtn) enviarBtn.disabled = false;
         if (escribiendo) input.focus();
+        if (preguntaCharla) window.PdliCharla.sigue();
     }
 }
 
@@ -4530,6 +4635,8 @@ async function renderRutinaPerroSeleccionado() {
 
     // Aviso del día de India: independiente de la rutina y no bloquea el
     // render. Se ocupa solo de mostrarse/ocultarse (incl. cuando no hay perro).
+    let rutinaLista;
+    _rutinaLista = new Promise((ok) => { rutinaLista = ok; });
     cargarAvisoJaime();
 
     if (!perro) {
@@ -4614,6 +4721,7 @@ async function renderRutinaPerroSeleccionado() {
         } catch (e) {
             console.error('[progreso] continuando sin chips:', e);
         }
+        rutinaLista();
 
         // Escaleras del perro. Si falla, sus tarjetas se pintan como un
         // ejercicio normal en vez de romper la rutina entera.
@@ -6080,6 +6188,7 @@ function stRutina(perro) {
 // En la semana, lo mismo que los círculos: lo hecho desde el lunes sobre el
 // mínimo entero. En el mes y el año, lo explica calcularCumplimiento().
 function stEntreno() {
+    window.PdliCharla?.progreso();   // cambios de rutina, en su propia tarjeta
     const cuerpo = document.getElementById('st-entreno-cuerpo');
     const sub    = document.getElementById('st-entreno-sub');
     const tile   = document.getElementById('st-t-cumple');
@@ -7271,7 +7380,11 @@ async function renderTabReservar() {
         ? estado.puede_reservar_desde
         : hoyIso;
 
-    const slotsRaw = await cargarSlotsDisponibles(minIso, hastaIso);
+    const [slotsRaw, completos] = await Promise.all([
+        cargarSlotsDisponibles(minIso, hastaIso),
+        cargarDiasCompletos(minIso, hastaIso),
+    ]);
+    state.calMes.completos = completos;
 
     // Filtro 5 días entre clases del cliente (en cliente — RPC global se mantiene).
     // Si estamos modificando, la cita en proceso NO cuenta para la regla
@@ -8086,26 +8199,45 @@ async function fetchAsignadoParametros(asignadoId) {
     }
 }
 
-// Botón de la ficha. Con el tope del día alcanzado no deja apuntar otro; si el
-// último de hoy está sin nota ni vídeo, sigue dejando completarlo.
+// Los entrenos se marcan en un solo sitio: «Empezar» o la huella de la tarjeta.
+// La ficha solo añade nota o vídeo a uno de hoy (Charly, 30/12/2026). Lo que no
+// se puede marcar en otro lado (un paso anterior, una escalera terminada, o si
+// el entreno guiado no ha cargado) devuelve null y se sigue apuntando desde la ficha.
+function dondeSeMarca(asignadoId) {
+    const filas = state.rutinaFilas || [], fila = filas.find((f) => f.id === asignadoId);
+    if (!fila || filas.some((f) => f.progresa_de === asignadoId)) return null;
+    const prog = _progresoCache.get(asignadoId);
+    if (prog?.se_entrena === false) return prog.se_usa ? 'uso' : null;
+    if (esEscalera(fila) && _escaleraCache.has(asignadoId)) return _escaleraCache.get(asignadoId).completa ? null : 'huella';
+    if (fila.ejercicios?.categoria === 'cambio_rutina') return 'huella';
+    return window.PdliEntreno?.entra(asignadoId) ? 'empezar' : null;
+}
+const MARCA_TXT = {
+    empezar: 'Para marcarlo, toca «Empezar», arriba de la lista. Después podrás añadirle aquí una nota o un vídeo.',
+    huella: 'Para marcarlo, toca la huella de su tarjeta. Después podrás añadirle aquí una nota o un vídeo.',
+    uso: 'Se anota cuando lo usáis, desde su tarjeta.',
+};
+// El último de hoy al que todavía le falta la nota o el vídeo.
 function entrenoSinCompletar() {
     return (_misEntrenosCache || []).find((r) => esDeHoyLocal(r.registrado_en)
-        && r.datos_registro?.tipo !== 'uso' && !r.nota && !r.video_path) || null;
+        && r.datos_registro?.tipo !== 'uso' && (!r.nota || !r.video_path)) || null;
 }
 function pintarBotonReportar(asignadoId) {
-    const btn = document.getElementById('btn-reportar-entreno'), aviso = document.getElementById('tope-hoy');
+    const btn = document.getElementById('btn-reportar-entreno'), aviso = document.getElementById('tope-hoy'), donde = document.getElementById('marca-donde');
     if (!btn || !aviso) return;
-    const row = _progresoCache.get(asignadoId), tope = topeHoy(row);
+    const row = _progresoCache.get(asignadoId), tope = topeHoy(row), modo = dondeSeMarca(asignadoId);
+    const hoy = _progresoDia === formatearFechaLocal(new Date()) && Number(row?.count_dia || 0) > 0;
     aviso.hidden = !tope;
-    btn.classList.toggle('btn-primary', !tope);
-    btn.classList.toggle('btn-secondary', tope);
-    if (tope) {
-        const completa = !['tarea', 'cambio_rutina'].includes(row.categoria) && !!entrenoSinCompletar();
-        btn.hidden = !completa;
-        btn.textContent = 'Añadir nota o vídeo al de hoy';
+    if (donde) { donde.hidden = !modo || hoy || tope; donde.textContent = MARCA_TXT[modo] || ''; }
+    btn.classList.toggle('btn-primary', !modo && !tope);
+    btn.classList.toggle('btn-secondary', !!modo || tope);
+    if (modo || tope) {
+        const sinFicha = !modo && ['tarea', 'cambio_rutina'].includes(row?.categoria);
+        btn.hidden = modo === 'uso' || sinFicha || !entrenoSinCompletar();
+        btn.textContent = 'Añadir nota o vídeo';
     } else {
         btn.hidden = false;
-        btn.textContent = Number(row?.count_dia || 0) > 0 ? 'Reportar otro entreno' : 'Reportar entreno';
+        btn.textContent = hoy ? 'Reportar otro entreno' : 'Reportar entreno';
     }
 }
 
@@ -8152,7 +8284,7 @@ function abrirModalEjercicio(ej, ejercicioAsignadoId) {
 
     // El tipo manda: solo las tareas de tipo "lista" abren la lista de ítems.
     // Las de tipo "montaje" se resuelven enteras en la tarjeta (✓ y fotos), y
-    // las de tipo "práctica" usan el flujo normal de reportar entreno.
+    // las de tipo "práctica" usan el flujo normal.
     const _progModal = _progresoCache.get(ejercicioAsignadoId);
     const _tipoTarea = _progModal?.tipo_tarea
         || ((ej.categoria === 'tarea') ? 'practica' : null);
@@ -8198,11 +8330,11 @@ function abrirModalEjercicio(ej, ejercicioAsignadoId) {
         cargarMisEntrenos(ejercicioAsignadoId);
     }
 
-    if (esTarea || esMontajeModal || esHerramienta) document.getElementById('tope-hoy').hidden = true;
+    if (esTarea || esMontajeModal || esHerramienta) ['tope-hoy', 'marca-donde'].forEach((id) => { document.getElementById(id).hidden = true; });
     renderPautaEjercicio(ejercicioAsignadoId);
     abrirModal('modal-ejercicio-detalle');
     // Las notas del canal "+ Añadir nota" se quitaron; el cliente deja notas
-    // solo al reportar el entreno. Pero el flujo de reporte necesita saber qué
+    // solo al completar un entreno de hoy. Pero el flujo de reporte necesita saber qué
     // ejercicio está abierto, así que conservamos la asignación.
     _ejercicioModalActualId = ejercicioAsignadoId;
 }
@@ -9772,6 +9904,19 @@ function sumarMesesIso(fechaIso, n) {
 
 // ===================== Render del calendario mes =====================
 
+// Días de trabajo sin ningún hueco libre, para pintarlos como «Completo». Si la
+// consulta falla, el calendario queda como siempre: esos días, en gris.
+async function cargarDiasCompletos(desdeIso, hastaIso) {
+    try {
+        const { data, error } = await supabase.rpc('dias_completos', { p_desde: desdeIso, p_hasta: hastaIso });
+        if (error) throw error;
+        return new Set(data || []);
+    } catch (e) {
+        console.warn('[app] sin días completos:', e?.message || e);
+        return null;
+    }
+}
+
 function renderCalMes() {
     const grid = document.getElementById('cal-mes-grid');
     const titulo = document.getElementById('cal-mes-titulo');
@@ -9819,11 +9964,13 @@ function renderCalMes() {
         if (tieneDispo) clases.push('is-disponible');
         if (esSeleccionado) clases.push('is-seleccionado');
         if (esMia) clases.push('is-mia');
+        const lleno = !tieneDispo && !esPasado && !esMia && !!state.calMes.completos?.has(iso);
+        if (lleno) clases.push('is-completo');
 
         const punto = tieneDispo ? '<span class="cal-dia__punto" aria-hidden="true"></span>' : '';
         const disabled = (esPasado || !tieneDispo) ? 'disabled' : '';
         cells.push(`
-            <button type="button" class="${clases.join(' ')}" data-fecha="${iso}" ${disabled}>
+            <button type="button" class="${clases.join(' ')}" data-fecha="${iso}" ${disabled}${lleno ? ` aria-label="${d}, completo"` : ''}>
                 <span>${d}</span>
                 ${punto}
             </button>
@@ -9831,6 +9978,9 @@ function renderCalMes() {
     }
 
     grid.innerHTML = cells.join('');
+    // La leyenda y sus colores solo entran si se sabe qué días están completos.
+    document.getElementById('reservar-calendario-mes')?.classList.toggle('cal--llenos', !!state.calMes.completos);
+    document.getElementById('reservar-dia-panel')?.classList.toggle('cal--llenos', !!state.calMes.completos);
 
     grid.querySelectorAll('.cal-dia.is-disponible').forEach((btn) => {
         btn.addEventListener('click', () => {
@@ -10567,6 +10717,7 @@ function renderReporteControl() {
 // Reporte de entreno por ejercicio (Bloque B)
 // ───────────────────────────────────────────────────────────
 
+let _completaReg = null;   // entreno de hoy al que se añade nota o vídeo
 function abrirModalReporte() {
     if (!_ejercicioModalActualId) {
         toast('Cerrá y reabrí la ficha del ejercicio', 'error');
@@ -10593,9 +10744,13 @@ function abrirModalReporte() {
     const err = document.getElementById('reporte-error');
     if (err) { err.textContent = ''; err.hidden = true; }
 
-    // Con el tope del día solo se completa el de hoy: parte de lo que ya puso.
-    const _completa = topeHoy(_progresoCache.get(_ejercicioModalActualId)) ? entrenoSinCompletar() : null;
-    if (_completa && tituloModal) tituloModal.textContent = 'Completar el entreno de hoy';
+    // Se completa uno de hoy, sin crear otro: parte de lo que ya puso.
+    const _completa = (dondeSeMarca(_ejercicioModalActualId) || topeHoy(_progresoCache.get(_ejercicioModalActualId))) ? entrenoSinCompletar() : null;
+    _completaReg = _completa;
+    if (_completa && tituloModal) tituloModal.textContent = 'Añadir nota o vídeo';
+    if (_completa && notaEl) notaEl.value = _completa.nota || '';
+    if (_completa?.video_path && videoField) videoField.hidden = true;   // el vídeo ya está
+    document.getElementById('reporte-trq-op').hidden = !_completa;
     _reporteTranquilidad = _completa?.tranquilidad != null ? Number(_completa.tranquilidad) : null;
     document.querySelectorAll('#reporte-tranquilidad .reporte-pill').forEach((p) => {
         const activa = Number(p.dataset.valor) === _reporteTranquilidad;
@@ -10629,7 +10784,7 @@ function abrirModalReporte() {
     const _formEl = document.querySelector('#modal-reporte-ejercicio .reporte-form');
     const _tareaEl = document.getElementById('reporte-tarea');
     const _guardarBtn = document.getElementById('reporte-guardar');
-    if (_esTareaOCambio) {
+    if (_esTareaOCambio && !_completa) {
         if (_formEl) _formEl.hidden = true;
         if (_guardarBtn) _guardarBtn.hidden = true;
         if (_tareaEl) {
@@ -10653,6 +10808,8 @@ function abrirModalReporte() {
 function abrirModalReporteEdicion(reg) {
     if (!reg?.id || !_ejercicioModalActualId) return;
     _editandoRegistroId = reg.id;
+    _completaReg = null;
+    document.getElementById('reporte-trq-op').hidden = true;
     _reporteCampos = _progresoCache.get(_ejercicioModalActualId)?.campos || [];
 
     // Modo "editar": título + botón + ocultar el control de video.
@@ -11266,6 +11423,13 @@ async function subirVideoEntreno(file) {
     return path;
 }
 
+// Lo que cambia después de que el equipo lo viera vuelve a sus pendientes. Su
+// comentario y la fecha en que lo vio se quedan: el panel los usa.
+function otraVezPendiente(antes, trq, nota, video = null) {
+    const igual = antes && !video && (antes.nota || null) === nota && (antes.tranquilidad ?? null) === trq;
+    return igual ? {} : { visto_por_admin: false };
+}
+
 async function guardarReporteEjercicio() {
     const errBox = document.getElementById('reporte-error');
     const showErr = (msg) => {
@@ -11280,7 +11444,12 @@ async function guardarReporteEjercicio() {
     // hizo y de cómo lo pasó el perro.
     const datos_registro = { v: 2 };
 
-    if (trq == null) {
+    const completa = _editandoRegistroId == null ? _completaReg : null;
+    if (completa && !nota && !_reporteVideoFile && (trq == null || trq === Number(completa.tranquilidad))) {
+        showErr('Escribe una nota, sube un vídeo o marca cómo lo pasó tu perro.');
+        return;
+    }
+    if (!completa && trq == null) {
         showErr('Marca cómo lo pasó tu perro.');
         return;
     }
@@ -11312,8 +11481,13 @@ async function guardarReporteEjercicio() {
             const hechos = (deHoy || []).filter((r) => r.datos_registro?.tipo !== 'uso');
             const max = Number(_progresoCache.get(asignadoId)?.max_diario) || 0;
             const tope = max > 0 && hechos.length >= max;
-            // Sin tope, «otro entreno» es otro: siempre suma. Con tope, completa.
-            if (tope) marcado = hechos.find((r) => !r.nota && !r.video_path) || null;
+            // Al completar uno de hoy nunca se crea otro.
+            if (completa) marcado = hechos.find((r) => r.id === completa.id) || null;
+            if (completa && !marcado) {
+                showErr('Ese entreno ya no está. Cierra y vuelve a abrir el ejercicio.');
+                if (btn) btn.disabled = false;
+                return;
+            }
             if (tope && !marcado) {
                 showErr('Por hoy ya está: este ejercicio ya tiene todos los entrenos del día.');
                 if (btn) btn.disabled = false;
@@ -11336,6 +11510,7 @@ async function guardarReporteEjercicio() {
             videoPath = await subirVideoEntreno(_reporteVideoFile);
         } catch (e) {
             console.error('[reporte] error subiendo video:', e);
+            if (completa && !nota && trq == null) { showErr('No hemos podido subir el vídeo. Inténtalo de nuevo.'); if (btn) btn.disabled = false; return; }
             // No bloquear: el video es opcional. Aceptar = guardar sin video;
             // Cancelar = volver (el cliente puede reintentar el guardado).
             const guardarSinVideo = window.confirm(
@@ -11350,9 +11525,10 @@ async function guardarReporteEjercicio() {
         if (esEdicion) {
             // EDICIÓN: UPDATE de marca + tranquilidad + nota. NO tocamos
             // practica_id ni video_path.
+            const antes = (_misEntrenosCache || []).find((x) => x.id === _editandoRegistroId);
             const { error } = await supabase
                 .from('registros_ejercicio')
-                .update({ datos_registro, tranquilidad: trq, nota })
+                .update({ datos_registro, tranquilidad: trq, nota, ...otraVezPendiente(antes, trq, nota) })
                 .eq('id', _editandoRegistroId);
             if (error) throw error;
             _editandoRegistroId = null;
@@ -11371,7 +11547,7 @@ async function guardarReporteEjercicio() {
                 insertPayload.video_subido_en = new Date().toISOString();
             }
             if (marcado) {
-                const cambios = { tranquilidad: trq, nota };
+                const cambios = { tranquilidad: trq, nota, ...otraVezPendiente(_completaReg || marcado, trq, nota, videoPath) };
                 if (videoPath) { cambios.video_path = videoPath; cambios.video_subido_en = new Date().toISOString(); }
                 const { error } = await supabase.from('registros_ejercicio').update(cambios).eq('id', marcado.id);
                 if (error) throw error;
@@ -11425,7 +11601,7 @@ async function guardarReporteEjercicio() {
 
         // Si el perro lo pasó mal (tranquilidad <= 2), ofrecemos contárselo
         // al adiestrador. Banner no bloqueante, una vez por registro.
-        if (trqGuardada != null && trqGuardada <= 2) {
+        if (trqGuardada != null && trqGuardada <= 2 && !(completa && Number(completa.tranquilidad) === trqGuardada)) {
             mostrarAvisoTranquilidadBaja(nombrePerroAviso, nombreEjAviso);
         }
 
@@ -11582,6 +11758,11 @@ async function cargarMisEntrenos(asignadoId) {
         lista.innerHTML = data.map(renderMiEntrenoItem).join('');
         lista.hidden = false;
         empty.hidden = true;
+        if (_verRegistroId) {
+            const li = lista.querySelector(`[data-reg="${CSS.escape(_verRegistroId)}"]`); _verRegistroId = null;
+            li?.classList.add('is-buscado');
+            setTimeout(() => (li || cont).scrollIntoView({ behavior: 'smooth', block: 'center' }), 350);
+        }
     } catch (e) {
         console.error('[mientreno] error cargando:', e);
         // Defensivo: ocultar la sección entera para no dejar UI rota.
@@ -11608,7 +11789,7 @@ function renderMiEntrenoItem(reg) {
     const visto = reg.visto_por_admin
         ? '<p class="mientreno-item__visto">✓ Visto por tu adiestrador</p>'
         : '';
-    const comentario = (reg.visto_por_admin && reg.comentario_admin)
+    const comentario = reg.comentario_admin
         ? `<div class="mientreno-item__comentario"><span class="mientreno-item__comentario-label">Tu adiestrador:</span> ${escapeHTML(reg.comentario_admin)}</div>`
         : '';
 
@@ -11620,7 +11801,7 @@ function renderMiEntrenoItem(reg) {
         : '';
 
     return `
-        <li class="mientreno-item">
+        <li class="mientreno-item" data-reg="${escapeHTML(reg.id)}">
             <div class="mientreno-item__cab">
                 <span class="mientreno-item__fecha">${escapeHTML(fecha)}</span>
                 <span class="mientreno-item__hora">${escapeHTML(hora)}</span>
@@ -12283,7 +12464,7 @@ function bindSeguimiento() {
 // Puente para el entrenamiento guiado (js/entreno.js).
 window.PdliApp = {
     state, progreso: _progresoCache, huella: HUELLA_SVG, pestana: pestanaDe, fmtSeg: fmtSegHumano, toast,
-    practicaHoy: obtenerOCrearPracticaHoy, topeHoy, topeHoyEnBase,
+    videos: extraerYouTubeIds, practicaHoy: obtenerOCrearPracticaHoy, topeHoy, topeHoyEnBase,
     recarga: async () => { _podioCache.clear(); await cargarProgresoPerro(state.perroSeleccionadoId); },
     escribeEquipo: (t) => {
         const ta = document.getElementById('mensaje-textarea'), v = document.getElementById('msj-volver');
@@ -12292,7 +12473,10 @@ window.PdliApp = {
         if (!ta.value.trim()) ta.value = t; // si ya tenía algo escrito, no se pisa
         ta.dispatchEvent(new Event('input')); ta.style.height = 'auto'; ta.style.height = Math.min(ta.scrollHeight, 170) + 'px'; ta.scrollTop = ta.scrollHeight; ta.focus({ preventScroll: true }); ta.setSelectionRange(ta.value.length, ta.value.length);
     },
-    repinta: renderRutinaPerroSeleccionado, irA: showTab, chat: abrirChatJaime, estadoPack: () => calcularEstadoPack(state.cliente, state.citas), editarPerro: abrirModalEditarPerro, cierraAviso: cerrarBurbujaJaime, ofreceAviso: indiaOfrece, avisoIndia: (texto, ctaLabel, ctaAccion) => { _jaimeAvisoActual = { texto, ctaLabel, ctaAccion, unBoton: true }; abrirBurbujaJaime(); },
+    repinta: renderRutinaPerroSeleccionado, irA: showTab, chat: () => abrirChatJaime(), tutor: primerNombreTutor,
+    chatIndia: { abre: () => abrirChatJaime(true), pinta: pintarMsgJaime, escribe: mostrarEscribiendoJaime, calla: quitarEscribiendoJaime, botones: botonesChatJaime },
+    // Hecha la charla: fuera la zapatilla, y por hoy ningún otro aviso que no sea urgente.
+    avisoHecho: () => { indiaMemo().dia = formatearFechaLocal(new Date()); indiaGuarda(); cargarAvisoJaime(); }, estadoPack: () => calcularEstadoPack(state.cliente, state.citas), editarPerro: abrirModalEditarPerro, cierraAviso: cerrarBurbujaJaime, ofreceAviso: indiaOfrece, avisoIndia: (texto, ctaLabel, ctaAccion) => { _jaimeAvisoActual = { texto, ctaLabel, ctaAccion, unBoton: true }; abrirBurbujaJaime(); },
 };
 
 document.addEventListener('click', (e) => {

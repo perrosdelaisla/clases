@@ -4295,13 +4295,15 @@ function renderRegistroActividad(r) {
         : '';
 
     let pie;
+    const coment = r.comentario_admin
+        ? `<div class="actividad-comentario"><strong>Tu comentario:</strong> ${escapeHTML(r.comentario_admin)}</div>`
+        : '';
     if (r.visto_por_admin) {
-        const coment = r.comentario_admin
-            ? `<div class="actividad-comentario"><strong>Tu comentario:</strong> ${escapeHTML(r.comentario_admin)}</div>`
-            : '';
         pie = `<div class="actividad-visto">✓ Visto</div>${coment}`;
     } else {
-        pie = `
+        // Ya lo habías visto y el cliente le sumó algo después (30/12/2026).
+        const cambio = r.visto_en ? '<div class="actividad-visto">Lo ha cambiado después de que lo vieras</div>' : '';
+        pie = `${cambio}${coment}
             <div class="actividad-acciones">
                 <button type="button" class="btn-secondary" data-action="visto" data-registro-id="${escapeHTML(r.registro_id)}">Visto ✓</button>
                 <button type="button" class="btn-secondary" data-action="comentar" data-registro-id="${escapeHTML(r.registro_id)}">Comentar</button>

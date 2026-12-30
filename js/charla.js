@@ -9,7 +9,7 @@
 //   · Habla de los últimos siete días. Se guarda en charlas_semana, una por perro y día.
 // Si esa tabla no responde, la charla no se ofrece y el resto de la app sigue igual.
 // =====================================================================
-import { supabase } from './supabase.js?v=t2i';
+import { supabase } from './supabase.js';
 const App = () => window.PdliApp, DIA = 864e5;
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const iso = (d) => d.toLocaleDateString('sv'), masDias = (f, n) => iso(new Date(+new Date(f + 'T12:00') + n * DIA)), entre = (a, b) => Math.round((new Date(b + 'T12:00') - new Date(a + 'T12:00')) / DIA);
@@ -68,9 +68,7 @@ const guardadas = () => memo.get(perroId())?.v ?? null;
 const reciente = () => { const u = guardadas()?.[0]; return !!u && entre(u.fecha, iso(new Date())) < 5; }; // entre dos clases hay cinco días como poco
 
 // 'hoy' y 'clase' (mañana) miran las clases confirmadas; 'semana', el domingo y el lunes si no hay ninguna cerca.
-let hechaPrueba = false;
 function cuando(ahora = new Date()) {
-    if (perroId() === 'dffad0ee-98da-415f-a7d0-a828c7d4ef26') return hechaPrueba || !guardadas() ? null : 'clase';
     if (!activo() || !guardadas() || reciente()) return null;
     const hoy = iso(ahora), hora = ahora.toTimeString().slice(0, 5);
     const C = (App().state.citas || []).filter((c) => c.estado === 'confirmada' && c.fecha), es = (f) => C.some((c) => c.fecha === f);
@@ -130,7 +128,7 @@ async function fin(eco = '') {
     S = null;
     ui().pinta('assistant', `Eso es todo, ¡gracias! ${{ hoy: 'El equipo podrá verlo antes de la clase de hoy.', clase: 'El equipo podrá verlo antes de la clase de mañana.' }[yo.t] || 'El equipo podrá verlo para la próxima clase.'} También lo tenéis en «Mi progreso».`);
     botones([['Me he equivocado, repetir', () => { S = { ...yo, i: 0, r: [], espera: false }; pregunta('Sin problema, empezamos otra vez. Lo que ya me habéis contado sigue guardado: se cambia solo cuando lleguemos al final.'); }]]);
-    hechaPrueba = true; App().avisoHecho(); progreso();
+    App().avisoHecho(); progreso();
 }
 function empieza(t, perro) {
     const L = lista().map((f) => {
