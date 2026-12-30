@@ -955,6 +955,7 @@ document.addEventListener('touchend',e=>{
 // ===== BOTÓN ATRÁS =====
 // La app pregunta primero aquí: true si había algo que cerrar; false si le toca a ella.
 window.atras=()=>{
+  if(window.cerrarVideo&&cerrarVideo()) return true;
   if(document.getElementById('miniPerfilModal').classList.contains('open')){cerrarMiniPerfil();return true;}
   if(document.getElementById('imgModal').style.display==='flex'){closeImage();return true;}
   const preg=document.querySelector('.pregunta');if(preg){preg.click();return true;}
