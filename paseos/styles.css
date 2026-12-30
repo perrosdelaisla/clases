@@ -829,16 +829,9 @@ header{background:var(--bg-base);padding:14px 16px 12px;display:flex;align-items
 /* ===== PESTAÑA INICIO · Fase 2B ===== */
 .section-inicio{padding:0;background:var(--bg-base);color:var(--text-primary);position:relative;overflow-x:hidden}
 
-/* Tab bar oculta solo en INICIO; el botón de Inicio nunca aparece en la nav */
+/* Tab bar oculta solo en INICIO: desde las demás, su primer botón vuelve a la portada */
 body.tab-inicio .nav{display:none}
-.nav .nav-inicio-btn{display:none}
 
-/* Tarjeta bienvenida (display:none por JS hasta que la puebla) */
-.ini-bienvenida{margin:22px 22px 0;padding:18px 20px;background:var(--bg-surface-1);border-left:2px solid var(--pdli-rojo)}
-.ini-bienv-saludo{font-family:'Bebas Neue',sans-serif;font-size:18px;letter-spacing:0.6px;color:var(--text-primary);line-height:1.2}
-.ini-bienv-stat{font-family:'Inter',sans-serif;font-size:12px;color:var(--oliva-t);margin-top:6px;line-height:1.4}
-.ini-bienv-stat.has-alerts{color:var(--rojo-t)}
-.ini-bienv-slogan{font-family:'Inter',sans-serif;font-size:11px;color:var(--text-tertiary);margin-top:8px;line-height:1.4;font-style:italic}
 
 /* Clima inline (Open-Meteo, cache 30min en localStorage) */
 .ini-clima{display:flex;gap:14px;align-items:center;padding:14px 22px;border-top:1px solid var(--linea);border-bottom:1px solid var(--linea);background:transparent;margin:0}
@@ -983,7 +976,6 @@ html[data-tema="claro"]{--oliva-t:#5A6730;--azul-t:#2E6CA8;--medio:#8A6410}html[
 /* Esquinas y tarjetas como en la app */
 .modal-box,.profile-card,.mini-perfil-card,.ranking-card{border-radius:20px}.ranking-item{border-radius:12px;margin-bottom:6px}
 .avist-item,.vet-card,.ruta-card,.mis-rep-item,.imp-card{border:1px solid var(--linea);border-radius:16px;margin-bottom:12px;background:var(--bg-surface-1)}.vet-card{margin-left:16px;margin-right:16px}.avist-item{padding:18px 16px}
-.ini-bienvenida{border:1px solid var(--linea);border-left:4px solid var(--pdli-rojo);border-radius:16px}
 .ini-cta-grid,.alerta-sintomas-grid{border-radius:16px;overflow:hidden}
 .avist-icon,.vet-card-icon,.svc-row-icon,.map-layer-btn,.map-fab,.mis-reportes-close,.mini-perfil-close,.ranking-close-x,#exitFullBtn{border-radius:12px}.map-fab-menu{border-radius:14px;overflow:hidden}
 .reportar-btn,.btn-submit,.btn-cancel,.btn-secondary,.btn-onboarding,.wa-btn,.form-photo-btn,.btn-ruta-nav,.btn-edit-own,.btn-delete-own,.btn-mis-reportes,.btn-reactivar,.rutas-fab,.profile-rank,.gu-f button{border-radius:14px}
@@ -992,7 +984,7 @@ html[data-tema="claro"]{--oliva-t:#5A6730;--azul-t:#2E6CA8;--medio:#8A6410}html[
 .map-toggle{border-radius:14px;overflow:hidden;background:var(--bg-surface-2);border:0;padding:4px;gap:4px}.map-toggle button{border:0;border-radius:10px}
 #map:not(.fullscreen){border-radius:16px;overflow:hidden}
 .vet-card-actions,.modal-actions,.confirm-actions,.avist-item div:has(>.btn-confirm){border-radius:14px;overflow:hidden}.modal-actions .btn-submit,.modal-actions .btn-cancel{border-radius:0}
-.ini-grid{margin:0 16px 20px;border:1px solid var(--linea);border-radius:16px;overflow:hidden}.ini-bienvenida{margin-bottom:16px}#map:not(.fullscreen){margin-bottom:14px}.foto-falta{border-radius:0}.sello-pendiente{border-radius:999px;padding:4px 10px}
+.ini-grid{margin:0 16px 20px;border:1px solid var(--linea);border-radius:16px;overflow:hidden}#map:not(.fullscreen){margin-bottom:14px}.foto-falta{border-radius:0}.sello-pendiente{border-radius:999px;padding:4px 10px}
 .btn-trace-undo,.btn-trace-cancel,.btn-trace-done{min-width:0;padding-left:6px;padding-right:6px}
 .avist-vence{display:flex;align-items:center;gap:6px;margin-top:10px;font-size:12.5px;color:var(--text-secondary)}
 .avist-item.historico{opacity:1}

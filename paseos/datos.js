@@ -45,7 +45,8 @@
             return c;
         },
     };
-    const hecho = async (p) => { const r = await p; cuando = 0; return r; };
+    // También si falla: puede ser porque lo que se ve aquí ya cambió.
+    const hecho = async (p) => { try { return await p; } finally { cuando = 0; } };
     // Si el mapa no llega (sin cobertura o el servicio caído), queda el dibujo de la isla para orientarse.
     let puesto = false;
     function contorno() {

@@ -13,7 +13,7 @@
 .capa-calle{filter:saturate(.75)}html[data-tema="oscuro"] .capa-calle{filter:invert(1) hue-rotate(180deg) saturate(.5) brightness(.95) contrast(.88)}
 .toast{white-space:normal!important;width:max-content;max-width:calc(100% - 32px)!important;box-sizing:border-box;text-align:center;line-height:1.35}#profileModal .modal-actions{grid-template-columns:1fr}.prof-ver{display:flex;align-items:center;justify-content:space-between;gap:14px;margin:18px 0 16px;text-align:left;font:600 15px/1.35 Inter,sans-serif;color:var(--text-primary)}.prof-ver small{display:block;margin-top:3px;font-weight:400;font-size:13px;color:var(--text-secondary)}
 .gu-ir{display:block;width:calc(100% - 32px);min-height:52px;margin:14px 16px;border:1px solid var(--linea);border-radius:14px;background:#1A1A1A;color:#fff;font:400 20px "Bebas Neue",sans-serif;letter-spacing:1px;cursor:pointer}#si-la-toca{scroll-margin-top:134px}.ruta-actions{flex-wrap:wrap}.fuentes{padding:0 22px 18px;font:400 12px/1.5 Inter,sans-serif;color:var(--text-tertiary)}.fuentes a{color:inherit}</style>
-<link rel="stylesheet" href="styles.css?v=2">
+<link rel="stylesheet" href="styles.css?v=3">
 </head>
 <body>
 
@@ -48,20 +48,13 @@
     <div class="profile-btn" id="headerProfileBtn" onclick="openProfile()">👤</div>
   </header>
   <nav class="nav">
-    <button class="nav-inicio-btn active" onclick="showTab('inicio',this)" aria-hidden="true"><i class="ti ti-home"></i>Inicio</button>
-    <button onclick="showTab('info',this)"><i class="ti ti-alert-triangle"></i>Alerta</button>
+    <button class="nav-inicio-btn active" onclick="showTab('inicio',this)"><i class="ti ti-home"></i>Inicio</button>
+    <button onclick="showTab('info',this)"><i class="ti ti-info-circle"></i>Guía</button>
     <button onclick="showTab('mapa',this)"><i class="ti ti-map-2"></i>Mapa</button>
     <button onclick="showTab('vets',this)"><i class="ti ti-stethoscope"></i>Urgencias</button>
   </nav>
 
   <div id="inicio" class="section section-inicio active">
-
-    <!-- Tarjeta bienvenida: saludo según hora + alertas activas en últimas 24h + slogan (display:none por JS) -->
-    <div class="ini-bienvenida" id="iniBienvenida" style="display:none">
-      <div class="ini-bienv-saludo"></div>
-      <div class="ini-bienv-stat"></div>
-      <div class="ini-bienv-slogan">Tu perro merece ser feliz hoy</div>
-    </div>
 
     <!-- Clima inline de Palma (MET Norway, una hora en memoria) -->
     <div class="ini-clima" id="iniClima" style="display:none">
@@ -94,17 +87,17 @@
     <div class="ini-section-label">¿QUÉ HACEMOS HOY?</div>
 
     <div class="ini-grid">
-      <button class="ini-cta ini-cta-alertas" onclick="showTabByName('info')" aria-label="Ver alertas">
+      <button class="ini-cta ini-cta-alertas" onclick="showTabByName('info')" aria-label="Abrir la guía de peligros">
         <div class="ini-cta-circle"></div>
-        <i class="ti ti-alert-triangle"></i>
-        <div class="ini-cta-titulo">ALERTAS</div>
-        <div class="ini-cta-sub" id="iniCtaAlertasSub">cargando...</div>
+        <i class="ti ti-info-circle"></i>
+        <div class="ini-cta-titulo">GUÍA</div>
+        <div class="ini-cta-sub">Peligros y qué hacer</div>
       </button>
       <button class="ini-cta ini-cta-mapa" onclick="showTabByName('mapa')" aria-label="Abrir mapa">
         <div class="ini-cta-circle"></div>
         <i class="ti ti-map-2"></i>
         <div class="ini-cta-titulo">MAPA</div>
-        <div class="ini-cta-sub">Ver toda la isla</div>
+        <div class="ini-cta-sub" id="iniCtaMapaSub">cargando...</div>
       </button>
       <button class="ini-cta ini-cta-urgencias" onclick="showTabByName('vets')" aria-label="Urgencias veterinarias">
         <div class="ini-cta-circle"></div>
@@ -597,8 +590,8 @@
 </div>
 
 <script src="mapa.js?v=1"></script>
-<script src="datos.js?v=2"></script>
-<script src="app.js?v=3"></script>
+<script src="datos.js?v=3"></script>
+<script src="app.js?v=4"></script>
 <script src="video.js?v=2"></script>
 <script src="importar.js?v=1"></script>
 </body>

@@ -495,7 +495,15 @@ async function confirmSighting(id,isConfirm){
   if(isConfirm&&a.casa){showToast('Tu aviso lo tiene que confirmar otra familia','error');return;}
   if(a.mi_voto){showToast('Ya has votado en este avistamiento','error');return;}
   try{await PS.votar(id,isConfirm);await loadAvistamientos();showToast(isConfirm?'✅ Gracias por confirmar':PS.aviso(id)?'🚫 Gracias por avisar':'✅ Ya son tres «Ya no está»: aviso retirado','success');}
-  catch(e){showToast(PS.error(e,'Error al votar'),'error');}
+  catch(e){if(!await siYaNoEsta(e)) showToast(PS.error(e,'Error al votar'),'error');}
+}
+// El reporte se retiró mientras alguien lo tenía delante: se avisa y se pone la lista al día.
+async function siYaNoEsta(e){
+  if(!e?.visible||!/^Este aviso ya no /.test(e.message)) return false;
+  if(editMode) closeEditModal();
+  await loadAvistamientos();
+  showToast('Este reporte ya no está. La lista está actualizada.','error');
+  return true;
 }
 async function quitarRuta(id){
   if(!await pregunta('¿Quitar tu ruta?\n\nDejará de aparecer en el mapa y en la lista.')) return;
@@ -690,7 +698,7 @@ async function submitEdit(){
     await loadAvistamientos();
     showToast(bigMove?'✅ Reporte actualizado (votos reiniciados)':'✅ Reporte actualizado','success');
   }catch(err){
-    showToast(PS.error(err,'Error al guardar los cambios'),'error');
+    if(!await siYaNoEsta(err)) showToast(PS.error(err,'Error al guardar los cambios'),'error');
   }finally{
     isSubmitting=false;
     btn.disabled=false;
@@ -713,6 +721,7 @@ async function deleteOwnReport(){
     await loadAvistamientos();
     showToast('✅ Reporte eliminado','success');
   } catch(err){
+    if(await siYaNoEsta(err)) return;
     showToast(PS.error(err,'Error al eliminar el reporte'),'error');
     if(btn){btn.disabled = false; btn.textContent = '🗑️ Eliminar reporte';}
   }
@@ -1018,8 +1027,8 @@ document.addEventListener('click',e=>{
 });
 
 async function loadInicio(){
-  const subEl=document.getElementById('iniCtaAlertasSub');
-  try{await PS.cargar();}catch(e){console.error('[paseos]',e);if(subEl) subEl.textContent='Ver alertas';return;}
+  const subEl=document.getElementById('iniCtaMapaSub');
+  try{await PS.cargar();}catch(e){console.error('[paseos]',e);if(subEl) subEl.textContent='Ver toda la isla';return;}
   const p=getProfile();
   updateProfileBtn();
   document.getElementById('iniHola').textContent=`Hola ${p.nombre}`;
@@ -1027,27 +1036,8 @@ async function loadInicio(){
   const fotoEl=document.getElementById('iniPerfilFoto');
   if(p.foto){fotoEl.innerHTML=`<img src="${escapeHtml(p.foto)}" alt="">`;fotoEl.classList.add('ini-perfil-clickable');fotoEl.onclick=()=>openImage(p.foto);}
   else{fotoEl.innerHTML=`<span class="ini-perfil-inicial">${escapeHtml(p.nombre.charAt(0).toUpperCase())}</span>`;fotoEl.classList.add('ini-perfil-fallback');}
-  loadIniBienvenida();
   const n=PS.avisos.filter(a=>a.status==='activo'&&vigente(a)).length;
   if(subEl) subEl.textContent=n===0?'Todo tranquilo':`${n} reporte${n===1?'':'s'} activo${n===1?'':'s'}`;
-}
-
-function loadIniBienvenida(){
-  const card=document.getElementById('iniBienvenida');
-  if(!card) return;
-  const saludoEl=card.querySelector('.ini-bienv-saludo');
-  const statEl=card.querySelector('.ini-bienv-stat');
-  const profile=getProfile();
-  const nombre=profile?.nombre?profile.nombre:'tutor';
-  const h=new Date().getHours();
-  const saludoTxt=(h>=5&&h<12)?'Buenos días':(h>=12&&h<20)?'Buenas tardes':'Buenas noches';
-  if(saludoEl) saludoEl.textContent=`${saludoTxt}, ${nombre} 🐾`;
-  if(statEl){
-    const n=PS.avisos.filter(a=>a.status==='activo'&&Date.now()-new Date(a.created_at)<86400000).length;
-    statEl.textContent=n===0?'Hoy todo tranquilo en Mallorca':`Hoy hay ${n} alerta${n===1?'':'s'} activa${n===1?'':'s'} en Mallorca`;
-    statEl.classList.toggle('has-alerts',n>0);
-  }
-  card.style.display='block';
 }
 
 // === Clima inline (MET Norway) — Fase 2B ===
