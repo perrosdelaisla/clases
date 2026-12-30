@@ -2,9 +2,9 @@
 // Un desafío en marcha por ejercicio; dura siete días y las subidas cierran 24 horas antes. Lo ve quien trabaja ese ejercicio.
 // Los resultados no llegan aquí hasta que el equipo publica el podio: la base solo manda los de casa. Cada vídeo se guarda tres
 // veces: el original con sonido, que solo ve el equipo; entero y acelerado, con el reloj; y un adelanto de cuatro segundos.
-import { D, esc, rpc, falla, firma, url, sube, tira, caraDe, listo } from './manada-datos.js?v=t4t';
-import { hoja } from './manada-hoja.js?v=t4t';
-import { RETOS, COMIDA, COMUNES, reto, reloj, marca, plural } from './manada-retos.js?v=t4t';
+import { D, esc, rpc, falla, firma, url, sube, tira, caraDe, listo } from './manada-datos.js?v=t4u';
+import { hoja } from './manada-hoja.js?v=t4u';
+import { RETOS, COMIDA, COMUNES, reto, reloj, marca, plural } from './manada-retos.js?v=t4u';
 const A = () => window.PdliApp, ADEL = 4, DIA = 864e5, SEMANA = 7 * DIA, MAX_SEG = 625, CARA = './img/india-cara.webp';
 let R = { puede: false }, abierto = null, cuando = 0, repinta = () => {}, plegado = true, cabe = 12;
 export const inicia = (o) => { repinta = o.repinta; };
@@ -100,8 +100,8 @@ function dentro(c, d) {
     c.innerHTML = `<div class="fm">${VOLVER}${nada ? `<section class="ds-h"><span>Desafío terminado</span><h2>Esta vez no hay podio</h2><p>${d.videos.length ? 'Ningún vídeo cumplía todas las reglas.' : 'No ha participado nadie.'}</p></section>`
         : `<section class="ds-h">${f ? CONF : ''}<span>${f ? 'Desafío terminado' : cie ? 'Semana terminada' : cer ? 'Subidas cerradas' : nombre(d)}</span><div class="ds-ca2"><img src="${esc(f ? cara(g[0]) : d.foto || CARA)}" alt="${f ? `Foto de ${esc(g[0].perro)}` : `Foto del perro de ${esc(d.quien)}`}"><pdli-india solo animo="${f ? 'encantada' : 'guino'}"></pdli-india></div>${f ? '' : `<em>Propuesto por ${esc(d.quien)}</em>`}<h2>${f ? `¡${g.length > 1 ? 'Empate' : `Gana ${esc(g[0].perro)}`}!` : esc(r.t)}</h2>${f ? `<p>${g.map((v) => esc(v.quien)).join(', ')}: ${marca(r, g[0])}</p>` : pasos(d)}${f ? '' : `<small>${cie ? 'El equipo está revisando los vídeos y preparando el podio. En cuanto lo publique, se ven los resultados' : cer ? `Ya no se puede subir. El resultado sale a partir del ${dia(d.fin)}` : `Puedes subir hasta el ${dia(d.sube)}. El resultado sale a partir del ${dia(d.fin)}`}</small>`}</section>`}
         ${f && !nada ? podio(d) : ''}${tuyo(d)}${f ? '' : `<section class="ds-rr"><h3>Para que cuente</h3>${reglas(d)}<p>El equipo mira cada vídeo. Si algo de esto falla, sale del desafío y, si hay tiempo, puedes subir otro.${r.nota ? ` ${esc(r.nota)}` : ''}</p>${GUIA}</section>`}
-        ${t.length ? `<h3 class="ds-x">${f ? 'Los resultados' : `${cer ? 'Han participado' : 'Ya participan'} ${t.length}`}</h3><ul class="ds-l">${t.map((v) => fila(d, v)).join('')}</ul><h3 class="ds-x">${f ? 'Los vídeos, completos' : r.voto ? 'Los vídeos' : 'Los adelantos'}</h3>${r.voto && !f ? `<p class="ds-na ds-nv">${cie ? 'La votación ha terminado.' : 'Elige el juguete que más te guste. Tienes un voto y puedes cambiarlo hasta el final. Los votos no se ven hasta que termina.'}</p>` : ''}${t.map((v) => video(d, v)).join('')}` : `<p class="ds-na">${cer || f ? 'No ha participado nadie.' : 'Todavía no participa nadie. Puedes ser el primero.'}</p>`}
-        <p class="fm-fin">${f || r.voto ? 'Los vídeos completos se ven acelerados, con el tiempo real encima. ' : ''}Solo los ven las familias que trabajan este ejercicio.</p></div>`;
+        ${t.length ? `<h3 class="ds-x">${f ? 'Los resultados' : `${cer ? 'Han participado' : 'Ya participan'} ${t.length}`}</h3><ul class="ds-l">${t.map((v) => fila(d, v)).join('')}</ul><h3 class="ds-x">${f ? 'Los vídeos, completos' : r.voto ? 'Los vídeos' : 'Los adelantos'}</h3>${r.voto && !f ? `<p class="ds-na ds-nv">${cie ? 'La votación ha terminado.' : 'Elige el juguete que más te guste. Tienes un voto y puedes cambiarlo hasta el final. Los votos no se ven hasta que termina.'}</p>` : ''}${t.filter((v) => !f || v.completo).map((v) => video(d, v)).join('') || '<p class="ds-na">Los vídeos ya no están: se guardan tres meses. El podio y los resultados se quedan.</p>'}` : `<p class="ds-na">${cer || f ? 'No ha participado nadie.' : 'Todavía no participa nadie. Puedes ser el primero.'}</p>`}
+        <p class="fm-fin">${f ? (t.some((v) => v.completo) ? 'Los vídeos completos se ven acelerados, con el tiempo real encima. Se guardan tres meses. ' : '') : r.voto ? 'Los vídeos completos se ven acelerados, con el tiempo real encima. ' : ''}Solo los ven las familias que trabajan este ejercicio.</p></div>`;
 }
 export function pinta(c) {
     if (!cuando) { c.innerHTML = '<div class="fm"><p class="fm-fin">Cargando…</p></div>'; return; }

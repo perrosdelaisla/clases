@@ -1,8 +1,8 @@
 // Momentos que la familia puede compartir en la Manada: paso superado, bienvenida, fin de las 8 clases, y el consejo
 // de la semana, que solo sube el equipo. Siempre decide la familia, y antes ve cómo va a quedar.
-import { supabase } from './supabase.js?v=t4t';
-import { esc, prepara, MAX_VIDEO } from './manada-datos.js?v=t4t';
-import { hoja } from './manada-hoja.js?v=t4t';
+import { supabase } from './supabase.js?v=t4u';
+import { esc, prepara, MAX_VIDEO } from './manada-datos.js?v=t4u';
+import { hoja } from './manada-hoja.js?v=t4u';
 const A = () => window.PdliApp;
 export const SALUDOS = { hola: ['¡Bienvenidos!', '¡Qué alegría veros!', '¡A disfrutar!'], fin: ['¡Enhorabuena!', '¡Qué equipo!', '¡Seguid así!'] };
 const DIMS = [['fisica', 'Física'], ['emocional', 'Emocional'], ['social', 'Social'], ['cognitiva', 'Cognitiva']];

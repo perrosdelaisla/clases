@@ -12,7 +12,7 @@ const LARGO = 350, L1 = 158, L2 = 158, ALTO = 292;
 // orden: delantera cercana, delantera lejana, trasera cercana, trasera lejana
 const ANCLA = [[-18, 48], [52, 44], [-LARGO + 8, 40], [-LARGO + 66, 36]];
 
-import { cara, ANIMOS } from './expresiva.js?v=t4t';
+import { cara, ANIMOS } from './expresiva.js?v=t4u';
 const GESTO = { gx: 5, gy: -5, pu: 1, pl: 0, pr: 0, pa: 0, pi: 0, bl: 0, al: 0, br: 0, ar: 0, mw: 86, mc: 40, mo: 82, mr: 0 };
 
 export function crea(sitio) {

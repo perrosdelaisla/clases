@@ -1,7 +1,7 @@
 // Los desafíos en el panel (Charly, 30/12/2026): la app ordena los vídeos por su resultado y propone el podio; el equipo los mira,
 // corrige lo que esté mal, cambia el orden si no está de acuerdo y publica. Nada se publica solo. Todo pasa por funciones de la
 // base que comprueban que quien pregunta es del equipo. Las reglas son las mismas que ven las familias: ../js/manada-retos.js.
-import { reto, puestos as ordena, rellena, valor, marca, plural, COMUNES } from '../js/manada-retos.js?v=t4t';
+import { reto, puestos as ordena, rellena, valor, marca, plural, COMUNES } from '../js/manada-retos.js?v=t4u';
 const DIA = 864e5, Z = { timeZone: 'Europe/Madrid' }, CARA = '../img/india-cara.webp', $ = (i) => document.getElementById(i);
 const esc = (t) => String(t ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
 let R = null, url = {}, H = {}, seg = 'marcha', abre = null, suyo = {}, por = {}, plegado = true; // suyo: el orden que ha cambiado el equipo, todavía sin publicar. abre: { id, q }, la caja abierta de un vídeo
@@ -18,7 +18,7 @@ export async function trae() {
 }
 // Uno del histórico viene sin sus vídeos: se piden al abrirlo.
 async function busca(id) { if (R.desafios.some((d) => d.id === id)) return; const d = await H.rpc('manada_reto_admin_uno', { p_id: id }); if (!d) return; Object.assign(url, await firma([d])); R.desafios.push({ ...d, vieja: true }); }
-// Los archivos que ya no usa nadie, y los originales a las dos semanas del podio, se borran al abrir el panel.
+// Los archivos que ya no usa nadie, los originales a la semana del podio y los vídeos a los tres meses, se borran al abrir el panel.
 export async function limpia() { const l = await H.rpc('manada_reto_sobran'); for (let i = 0; i < l.length; i += 100) { const t = l.slice(i, i + 100), { error } = await H.supabase.storage.from('manada').remove(t); if (error) throw error; await H.rpc('manada_reto_borrados', { p: t }); } }
 
 const casa = (v) => v.casa, activos = () => R.desafios.filter((d) => d.estado === 'activo'), cola = () => R.desafios.filter((d) => d.estado === 'espera'), hechos = () => R.desafios.filter((d) => d.estado === 'cerrado').sort((a, b) => new Date(b.publicado) - new Date(a.publicado));
@@ -89,7 +89,7 @@ function ficha(d, v, tit, sub, extra = '') {
         : q === 'mal' ? `<div class="caja"><b class="t">¿Qué ha fallado?</b><p class="s">La familia recibe este motivo${d.estado === 'espera' ? ' y puede proponerlo otra vez' : cierra(d) ? '' : ' y puede subir otro'}.</p>${[...r.re, ...COMUNES].map((t) => `<label><input type="checkbox" name="falla" value="${esc(t)}">${esc(t)}</label>`).join('')}<textarea id="c-nota" rows="2" maxlength="150" placeholder="Algo más que quieras decirle (opcional)" aria-label="Nota para la familia"></textarea><div class="mm-b">${bv('mal-si', v, 'No cuenta', 'rojo')}${cancela}</div></div>`
         : `<div class="mm-b">${v.estado === 'ok' ? '' : bv('ok', v, 'Bien hecho', 'verde')}${v.estado === 'mal' ? '' : bv('mal', v, 'No cuenta')}</div>`;
     return `<li class="mm-c vid" id="v-${v.id}"><div class="cab"><div><b class="t">${tit}</b>${alias(v)}<small>${sub}</small></div><span class="et ${{ pend: 'r', ok: 'v', mal: 'n' }[v.estado]}">${{ pend: 'Sin revisar', ok: 'Bien hecho', mal: 'No cuenta' }[v.estado]}</span></div>
-        ${src ? `<video src="${esc(src)}"${url[v.portada] ? ` poster="${esc(url[v.portada])}"` : ''} controls playsinline preload="none" aria-label="Vídeo de ${esc(v.quien)}"></video>${v.original ? '' : '<small>Queda la copia acelerada: el vídeo con sonido se borra a las dos semanas del podio.</small>'}` : '<p>El vídeo ya no está.</p>'}
+        ${src ? `<video src="${esc(src)}"${url[v.portada] ? ` poster="${esc(url[v.portada])}"` : ''} controls playsinline preload="none" aria-label="Vídeo de ${esc(v.quien)}"></video>${v.original ? '' : '<small>Queda la copia acelerada: el vídeo con sonido se borra a la semana del podio.</small>'}` : `${url[v.portada] ? `<img src="${esc(url[v.portada])}" alt="">` : ''}<p>El vídeo ya no está: se guardan tres meses.</p>`}
         <div class="res"><div><strong>${esc(marca(r, v))}</strong><small>${v.corregido ? 'Corregido por el equipo' : r.voto ? 'Votos hasta ahora' : r.seg ? 'Lo que dura el vídeo' : 'Lo que dice la familia'}</small></div>${r.voto ? '' : bv('corrige', v, 'Corregir')}</div>${v.motivo && v.estado === 'mal' ? `<p class="s">Falla: ${esc(v.motivo)}</p>` : ''}${extra}${caja}</li>`;
 }
 function detalle(d) {
