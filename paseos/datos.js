@@ -39,7 +39,8 @@
             const ign = (s, capa, f, x) => L.tileLayer(`https://www.ign.es/wmts/${s}?service=WMTS&request=GetTile&version=1.0.0&format=image/${f}&layer=${capa}&style=default&tilematrixset=GoogleMapsCompatible&TileMatrix={z}&TileRow={y}&TileCol={x}`, { maxZoom: 19, attribution: 'Mapa: IGN España, CC BY 4.0 scne.es', ...x });
             const c = tipo === 'street' ? ign('ign-base', 'IGNBaseTodo', 'jpeg', { className: 'capa-calle' })
                 : L.layerGroup([ign('pnoa-ma', 'OI.OrthoimageCoverage', 'jpeg'), ign('ign-base', 'IGNBaseOrto', 'png')]);
-            const vigila = (t) => { let ok = 0, mal = 0; t.on('tileload', () => { ok++; }); t.on('tileerror', () => { if (++mal === 4 && !ok) contorno(); }); };
+            // Si no llega ninguna imagen, se dibuja el contorno. «load» cubre los mapas bajos, que piden menos de cuatro.
+            const vigila = (t) => { let ok = 0, mal = 0, hecho = false; const mira = () => { if (!hecho && mal && !ok) { hecho = true; contorno(); } }; t.on('tileload', () => { ok++; }); t.on('tileerror', () => { if (++mal === 4) mira(); }); t.on('load', mira); };
             if (tipo === 'street') vigila(c); else vigila(c.getLayers()[0]);
             return c;
         },

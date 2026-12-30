@@ -13,7 +13,7 @@
 .capa-calle{filter:saturate(.75)}html[data-tema="oscuro"] .capa-calle{filter:invert(1) hue-rotate(180deg) saturate(.5) brightness(.95) contrast(.88)}
 .toast{white-space:normal!important;width:max-content;max-width:calc(100% - 32px)!important;box-sizing:border-box;text-align:center;line-height:1.35}#profileModal .modal-actions{grid-template-columns:1fr}.prof-ver{display:flex;align-items:center;justify-content:space-between;gap:14px;margin:18px 0 16px;text-align:left;font:600 15px/1.35 Inter,sans-serif;color:var(--text-primary)}.prof-ver small{display:block;margin-top:3px;font-weight:400;font-size:13px;color:var(--text-secondary)}
 .gu-ir{display:block;width:calc(100% - 32px);min-height:52px;margin:14px 16px;border:1px solid var(--linea);border-radius:14px;background:#1A1A1A;color:#fff;font:400 20px "Bebas Neue",sans-serif;letter-spacing:1px;cursor:pointer}#si-la-toca{scroll-margin-top:134px}.ruta-actions{flex-wrap:wrap}.fuentes{padding:0 22px 18px;font:400 12px/1.5 Inter,sans-serif;color:var(--text-tertiary)}.fuentes a{color:inherit}</style>
-<link rel="stylesheet" href="styles.css?v=1">
+<link rel="stylesheet" href="styles.css?v=2">
 </head>
 <body>
 
@@ -281,11 +281,8 @@
       <button id="exitFullBtn" onclick="toggleMapFull(event)"><i class="ti ti-x"></i> SALIR</button>
       <button class="map-layer-btn" id="layerToggleBtn" onclick="toggleMapLayer(event)" aria-label="Cambiar capa del mapa"></button>
       <div class="map-fab-stack">
-        <div class="map-fab-menu" id="mapFabMenu">
-          <button onclick="toggleMapFull(event);closeMapFabMenu()"><i class="ti ti-arrows-maximize"></i> PANTALLA COMPLETA</button>
-        </div>
         <button class="map-fab" onclick="goToUserLocation()" aria-label="Usar mi ubicación"><i class="ti ti-current-location"></i></button>
-        <button class="map-fab" onclick="toggleMapFabMenu(event)" aria-label="Más opciones"><i class="ti ti-adjustments"></i></button>
+        <button class="map-fab" onclick="toggleMapFull(event)" aria-label="Ver el mapa a pantalla completa"><i class="ti ti-arrows-maximize"></i></button>
       </div>
     </div>
 
@@ -297,6 +294,7 @@
 
     <!-- CONTENIDO MODO AVISTAMIENTOS -->
     <div class="avistamientos-content active" id="avistamientos-content">
+      <button class="reportar-btn reportar-btn--arriba" onclick="activateReportMode()"><i class="ti ti-plus"></i>REPORTAR PELIGRO</button>
       <div class="map-section-head"><div class="eyebrow muted">ALERTAS RECIENTES</div></div>
       <div id="avist-container"><div class="skeleton-feed"><div class="skeleton-card"><div class="skeleton-icon"></div><div class="skeleton-body"><div class="skeleton-bar skeleton-title"></div><div class="skeleton-bar skeleton-desc"></div></div></div><div class="skeleton-card"><div class="skeleton-icon"></div><div class="skeleton-body"><div class="skeleton-bar skeleton-title"></div><div class="skeleton-bar skeleton-desc"></div></div></div><div class="skeleton-card"><div class="skeleton-icon"></div><div class="skeleton-body"><div class="skeleton-bar skeleton-title"></div><div class="skeleton-bar skeleton-desc"></div></div></div></div></div>
       <button class="reportar-btn" onclick="activateReportMode()"><i class="ti ti-plus"></i>REPORTAR PELIGRO</button>
@@ -304,7 +302,11 @@
 
     <!-- CONTENIDO MODO RUTAS -->
     <div class="rutas-content" id="rutas-content">
-      <button type="button" class="imp-card" onclick="abrirImportar()"><i class="ti ti-route"></i><span><b>TRAER UNA RUTA DE OTRA APP</b><small>Wikiloc, Strava, Komoot, Garmin Connect o AllTrails</small></span></button>
+      <div class="rutas-arriba">
+        <button type="button" class="imp-card imp-card--trazar" onclick="openRutaModal()"><i class="ti ti-pencil"></i><b>TRAZAR RUTA</b></button>
+        <button type="button" class="imp-card" onclick="abrirImportar()"><i class="ti ti-route"></i><b>TRAER UNA RUTA DE OTRA APP</b></button>
+      </div>
+      <p class="rutas-arriba-nota">Puedes traerla de Wikiloc, Strava, Komoot, Garmin Connect o AllTrails.</p>
       <div class="rutas-filtros">
         <button class="rutas-filtro active" onclick="filterRutas('all',this)">TODAS</button>
         <button class="rutas-filtro" onclick="filterRutas('verificada',this)"><i class="ti ti-circle-check"></i>VERIFICADAS</button>
@@ -595,7 +597,7 @@
 </div>
 
 <script src="mapa.js?v=1"></script>
-<script src="datos.js?v=1"></script>
+<script src="datos.js?v=2"></script>
 <script src="app.js?v=3"></script>
 <script src="video.js?v=2"></script>
 <script src="importar.js?v=1"></script>
