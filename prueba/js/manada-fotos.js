@@ -1,14 +1,15 @@
 // La Manada: el muro de fotos y momentos, dentro de la pestaña que antes era solo Paseos (tanda 4, 30/12/2026).
 // Mientras la base diga que esta cuenta no la tiene (manada_mi_cuenta → «no»), aquí no se dibuja nada y la pestaña
 // sigue siendo la de Paseos. Con la Manada, la pestaña lleva dos botones arriba: Fotos y Paseos.
-import { caratula } from './caratula.js?v=t4c';
-import * as C from './cumple.js?v=t4c';
-import * as V from './manada-avisos.js?v=t4c';
-import * as M from './manada-momentos.js?v=t4c';
-import * as S from './manada-social.js?v=t4c';
-import * as R from './ver.js?v=t4c';
-import { D, esc, dentro, listo, cuenta, carga, cargaMas, una, pon, quita, publica, prepara, rpc, falla, tira } from './manada-datos.js?v=t4c';
-import { hoja } from './manada-hoja.js?v=t4c';
+import { caratula } from './caratula.js?v=t4d';
+import * as C from './cumple.js?v=t4d';
+import * as V from './manada-avisos.js?v=t4d';
+import * as M from './manada-momentos.js?v=t4d';
+import * as S from './manada-social.js?v=t4d';
+import * as R from './ver.js?v=t4d';
+import { sale, imagen } from './manada-fuera.js?v=t4d';
+import { D, esc, dentro, listo, cuenta, carga, cargaMas, una, pon, quita, publica, prepara, rpc, falla, tira } from './manada-datos.js?v=t4d';
+import { hoja } from './manada-hoja.js?v=t4d';
 const A = () => window.PdliApp, CARA = './img/india-cara.webp';
 let vista = 'fotos', trayendo = null;
 const caja = () => document.getElementById('mn-muro');
@@ -31,14 +32,14 @@ const cuerpo = (f) => f.hito ? M.cuerpo(f) : f.aviso ? V.cuerpo(f) : f.cumple ? 
 const tarjeta = (f) => `<article class="fm-c" data-id="${f.id}">
     <header><span class="fm-av" data-so="familia" data-k="${f.autor}"><img src="${esc(f.avatar)}" alt=""></span><span class="fm-q" role="button" tabindex="0" data-so="familia" data-k="${f.autor}"><b>${esc(f.quien)}</b><small>${cuando(f.t)}</small></span>
     <button type="button" class="fm-m" data-fm="menu" aria-label="Opciones de esta publicación" aria-expanded="false"><i></i><i></i><i></i></button></header>
-    <div class="fm-op" hidden>${f.propia ? '<button type="button" data-fm="edita">Editar</button><button type="button" data-fm="borra">Borrar</button>' : '<button type="button" data-fm="avisa">Avisar al equipo</button>'}<button type="button" data-so="familia" data-k="${f.autor}">Ver perfil</button></div>
+    <div class="fm-op" hidden>${f.propia ? `<button type="button" data-fm="edita">Editar</button>${sale(f) ? '<button type="button" data-fm="saca">Compartir fuera</button>' : ''}<button type="button" data-fm="borra">Borrar</button>` : '<button type="button" data-fm="avisa">Avisar al equipo</button>'}<button type="button" data-so="familia" data-k="${f.autor}">Ver perfil</button></div>
     <div class="fm-f">${cuerpo(f)}</div>
     <footer>${pie(f)}</footer>${f.texto ? `<p>${esc(f.texto)}</p>` : ''}${S.bloque(f)}</article>`;
 // El consejo más nuevo va arriba del todo; el resto, por fecha.
 const enOrden = () => { const l = D.fotos.filter(V.sigue), c = l.find((f) => f.hito?.tipo === 'consejo'); return c ? [c, ...l.filter((f) => f !== c)] : l; };
 
 // ── La pestaña ──
-const NORMAS = ['Con respeto: aquí hay perros y familias en momentos muy distintos.', 'Las fotos, mejor sin otras personas ni el portal de casa. Nada de teléfonos ni direcciones.', 'Sin ventas ni adopciones.', 'Si se pierde tu perro, publícalo con una foto y dónde lo viste por última vez: la manada te ayuda a buscarlo.', 'Para las dudas de tu perro, escribe al equipo: cada perro lleva su propio plan.', 'Si ves algo que no está bien, toca «Avisar al equipo» y lo revisamos.'];
+const NORMAS = ['Con respeto: aquí hay perros y familias en momentos muy distintos.', 'Las fotos, mejor sin otras personas ni el portal de casa. Nada de direcciones ni teléfonos (el tuyo, solo si se pierde tu perro).', 'Sin ventas ni adopciones.', 'Si se pierde tu perro, publícalo con una foto, dónde lo viste por última vez y tu teléfono: la manada te ayuda a buscarlo.', 'Para las dudas de tu perro, escribe al equipo: cada perro lleva su propio plan.', 'Si ves algo que no está bien, toca «Avisar al equipo» y lo revisamos.'];
 const normas = () => `<ul class="fm-no">${NORMAS.map((n) => `<li>${n}</li>`).join('')}</ul>`;
 const entrada = () => { const n = D.nombre || '', con = A().state.perros.map((p) => p.nombre?.trim().split(' ')[0]).filter(Boolean).join(' y ');
     return `<section class="mv-pa fm-en"><pdli-india class="india-d" animo="encantada"></pdli-india><h2>Bienvenidos a la manada</h2><p>Fotos, rutas y avisos de las familias que entrenan con Perros de la Isla. Solo la ven ellas.</p>
@@ -136,6 +137,19 @@ const HACER = {
         A().toast(x ? si ? 'Gracias por confirmar' : 'Gracias por avisar' : 'Ya son tres «Ya no está»: aviso retirado', 'success');
     },
     async saluda(f, c, b) { const i = Number(b.dataset.i); await rpc('manada_saludar', { p_id: f.id, p_cual: i }); f.saludos = [...f.saludos.filter((s) => !s.mio), { de: D.yo.id, quien: miFirma(), cual: i, mio: true }]; pieDeNuevo(f); salta(c); },
+    // Sacar la foto propia a Instagram, WhatsApp… (Charly, 30/12). Primero se prepara y se enseña; el menú del móvil
+    // se abre con el toque siguiente, porque los móviles solo lo permiten justo después de tocar.
+    async saca(f) {
+        const { file, texto } = await imagen(f), u = URL.createObjectURL(file), puede = !!navigator.canShare?.({ files: [file] });
+        const h = hoja(`<h2 id="fm-ht">Compartir fuera</h2><img src="${u}" alt="Así se verá, con el logo de Perros de la Isla"><p>${puede ? 'Se abre el menú de tu móvil: elige Instagram, WhatsApp o donde quieras.' : 'Guarda la imagen y súbela donde quieras.'}${texto ? ' El texto se copia aparte, para pegarlo.' : ''}</p>
+        <button type="button" class="eg-btn" data-h="si">${puede ? 'Elegir dónde' : 'Guardar la imagen'}</button>${texto ? '<button type="button" class="eg-btn eg-btn--b" data-h="texto">Copiar el texto</button>' : ''}<button type="button" class="eg-btn eg-btn--b" data-h="no">Cerrar</button>`, async (q) => {
+            if (q === 'texto') { await navigator.clipboard.writeText(texto); A().toast('Texto copiado', 'success'); return false; }
+            if (!puede) { const a = document.createElement('a'); a.href = u; a.download = file.name; a.click(); return false; }
+            try { await navigator.share({ files: [file] }); } catch (e) { if (e.name !== 'AbortError') throw e; }
+            return false;
+        });
+        new MutationObserver((_m, o) => { if (!h.isConnected) { o.disconnect(); setTimeout(() => URL.revokeObjectURL(u), 60000); } }).observe(h.parentNode, { childList: true });
+    },
     // Solo el texto, como en Instagram: para cambiar la foto se borra y se sube otra (Charly, 30/12).
     edita(f, c) {
         const h = hoja(`<h2 id="fm-ht">Editar</h2><label>Texto<textarea id="fm-tx" maxlength="${f.tipo === 'consejo' ? 400 : 200}" rows="4">${esc(f.texto)}</textarea></label><p>La foto no se puede cambiar: para poner otra, borra la publicación y súbela de nuevo.</p>

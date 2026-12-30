@@ -1,13 +1,13 @@
 // Qué puede usar cada categoría (tanda 4, 30/12/2026). Reparto decidido por Charly el 28/12/2026, casilla por casilla.
 // Quién es cada cuenta y hasta cuándo lo dice la base (manada_mi_cuenta): aquí solo se traduce a lo que se ve.
 // Mientras la base conteste «no», nada de esto se dibuja y la app queda como estaba.
-//   Activo: todo; las guías completas, a mitad de su valor.
+//   Activo: todo; las cuatro guías de pago, a mitad de su valor. Las seis son completas: no llamar así solo a las de pago.
 //   Inactivo: Paseos, India, salud, mensajes, sus ejercicios y resúmenes. La manada, dos semanas. Sin podio.
 //   Cliente de antes, cargado del 28/12/2026 al 31/01/2027: figura inactivo, con dos meses como si fuera activo.
 //   Terminó las 8 clases: la manada y el podio, para siempre.
 // Los desafíos y el apoyo a la manada llegan después: hasta entonces no se nombran.
-import { indiaHTML } from './india.js?v=t4c';
-import { D } from './manada-datos.js?v=t4c';
+import { indiaHTML } from './india.js?v=t4d';
+import { D } from './manada-datos.js?v=t4d';
 const A = () => window.PdliApp, c = () => D.cuenta;
 const hay = () => c().nivel !== 'no', muro = () => c().nivel === 'muro', bienvenida = () => !!c().bienvenida;
 const cerrado = () => hay() && c().estado === 'inactivo' && !bienvenida();
@@ -38,10 +38,10 @@ const panel = () => `<section class="mv-pa">${indiaHTML('vamos')}<h2>La manada o
 // ── «Tu categoría»: qué incluye cada una ──
 const base = [['Entrenar con India', 'Tus ejercicios, uno a uno y con su ayuda'], ['Tus ejercicios y resúmenes', 'Lo que practicar y lo visto en cada clase'], ['El progreso de tu perro', 'Cómo avanza semana a semana'], ['India, a cualquier hora', 'Resuelve tus dudas de la rutina'],
     ['Mensajes con el equipo', 'Para lo que necesites contarnos'], ['Su salud y su bienestar', 'Recordatorios y evaluación'], ['Paseos', 'Rutas y avisos de peligros']];
-const MANADA = ['La manada', 'Fotos, comentarios y mensajes con otras familias'], PODIO = ['El podio', 'Los perros que más entrenan y las familias que más ayudan'], MITAD = ['Guías', 'Las dos gratuitas, y las cuatro completas a mitad de su valor'];
+const MANADA = ['La manada', 'Fotos, comentarios y mensajes con otras familias'], PODIO = ['El podio', 'Los perros que más entrenan y las familias que más ayudan'], MITAD = ['Guías', 'Las dos gratuitas, y las otras cuatro a mitad de su valor'];
 const incluye = (k) => k === 'inactivo' && bienvenida() ? [['Todo abierto', `Como en clases, hasta el ${dia(c().fin)}`], ...incluye('activo')] : ({
     activo: [...base, MANADA, PODIO, MITAD], veterano: [...base, ['La manada', 'Vuestra para siempre'], PODIO, MITAD],
-    inactivo: [...base, ['La manada', cerrado() ? muro() ? 'Se abre al volver a las clases' : `Abierta hasta el ${dia(c().fin)}` : 'Dos semanas más'], ['Guías', 'Las dos gratuitas. Las completas se pueden conseguir aparte']],
+    inactivo: [...base, ['La manada', cerrado() ? muro() ? 'Se abre al volver a las clases' : `Abierta hasta el ${dia(c().fin)}` : 'Dos semanas más'], ['Guías', 'Las dos gratuitas. Las otras cuatro se consiguen aparte']],
 })[k];
 const categoria = (k) => hay() && incluye(k) ? `<details class="cat-ac"><summary>Qué incluye</summary><ul>${incluye(k).map(([a, b]) => `<li><b>${a}</b>${b}</li>`).join('')}</ul></details>` : '';
 
@@ -51,7 +51,7 @@ function guias() {
     if (!hay()) return;
     document.getElementById('btn-guias-clasica')?.removeAttribute('hidden');
     if (!cerrado()) return;
-    const s = document.querySelector('#btn-guias-clasica .hs'), t = document.querySelector('#guias-pago .guias-seccion__titulo'); if (s) s.textContent = 'Dos gratuitas y cuatro completas'; if (t) t.textContent = 'Las guías completas';
+    const s = document.querySelector('#btn-guias-clasica .hs'), t = document.querySelector('#guias-pago .guias-seccion__titulo'); if (s) s.textContent = 'Dos gratuitas y cuatro más'; if (t) t.textContent = 'Las otras cuatro guías';
     document.querySelectorAll('#guias-pago [data-pago]:not([data-mia])').forEach((a) => { a.href = a.href.split('?')[0]; const v = a.closest('.guia-item').querySelector('.guia-item__precio'); if (v) v.innerHTML = `<strong>${ENTERO}</strong>`; });
 }
 const pintaMenu = () => document.getElementById('manada-perfil-btn')?.toggleAttribute('hidden', !['todo', 'quincena'].includes(c().nivel));
