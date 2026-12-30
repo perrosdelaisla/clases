@@ -9,11 +9,11 @@
 //   1) Vamos a entrenar  → ejercicio por ejercicio, con India.
 //   2) Ya hemos entrenado → una lista, se marca lo hecho y listo.
 // =====================================================================
-import { supabase } from './supabase.js?v=t2g';
-import { indiaHTML, PIEZAS } from './india.js?v=t2g';
+import { supabase } from './supabase.js?v=t2h';
+import { indiaHTML, PIEZAS } from './india.js?v=t2h';
 const animo = (a, texto) => { raiz?.querySelector('[data-india] pdli-india')?.setAttribute('animo', a); const g = raiz?.querySelector('[data-globo], .eg-globo p'); if (g && texto) g.textContent = texto; };
 const pausa = (ms) => new Promise((ok) => setTimeout(ok, ms));
-import { mueve, celebra, presentacion as corre, DURA } from './corre.js?v=t2g';
+import { mueve, celebra, presentacion as corre, DURA } from './corre.js?v=t2h';
 
 const $ = (s, r = document) => r.querySelector(s);
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -162,10 +162,11 @@ function cara() {
         <div class="eg-pie"><button type="button" class="eg-btn eg-btn--b" data-eg="cara" data-v="">No lo sé</button></div>`, 'piensa');
 }
 
+const hechoHoy = (f) => Number(prog(f.id).count_dia) || 0;
 function marcar() {
     S.paso = 'marcar';
     const fila = (f) => { const t = topado(f), on = S.marca.has(f.id);
-        return `<li><button type="button" class="eg-fila${on ? ' on' : ''}" data-eg="tilda" data-id="${esc(f.id)}" aria-pressed="${on}" ${t ? 'disabled' : ''}><span class="eg-caja">${OK}</span><span class="eg-fila__t"><b>${esc(f.ejercicios.nombre)}</b>${t ? '<small>Por hoy ya está</small>' : puntos(f)}</span></button></li>`; };
+        return `<li><button type="button" class="eg-fila${on ? ' on' : ''}" data-eg="tilda" data-id="${esc(f.id)}" aria-pressed="${on}" ${t ? 'disabled' : ''}><span class="eg-caja">${OK}</span><span class="eg-fila__t"><b>${esc(f.ejercicios.nombre)}</b>${t ? '<small>Por hoy ya está</small>' : `${hechoHoy(f) ? '<small>Ya apuntado hoy</small>' : ''}${puntos(f)}`}</span></button></li>`; };
     const n = S.marca.size;
     pinta(`<div class="eg-top"><button type="button" class="eg-x" data-eg="atras" aria-label="Volver"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M15 5l-7 7 7 7"/></svg></button></div>
         ${dice('¿Qué habéis hecho hoy?', 'Márcalo y listo.')}
@@ -173,6 +174,34 @@ function marcar() {
         <div class="eg-pie"><p class="eg-mini">¿Cómo ha estado ${esc(nombrePerro())}? <span>Opcional</span></p>
         <div class="eg-caras eg-caras--s">${CARAS.map((c, k) => `<button type="button" class="${S.trq === k + 1 ? 'on' : ''}" data-eg="trq" data-v="${k + 1}" aria-label="${k + 1} de 5" aria-pressed="${S.trq === k + 1}">${c}</button>`).join('')}</div>
         <button type="button" class="eg-btn" data-eg="guardar" ${n ? '' : 'disabled'}>${n ? `Guardar · ${n}` : 'Marca lo que hayáis hecho'}</button></div>`, 'hola');
+}
+
+// Lo marcado que ya estaba apuntado hoy: se pregunta antes de sumarlo otra vez.
+function repite(L) {
+    S.paso = 'repite';
+    const uno = L.length === 1;
+    pinta(`<div class="eg-top"><button type="button" class="eg-x" data-eg="marcar" aria-label="Volver"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M15 5l-7 7 7 7"/></svg></button></div>
+        ${dice(uno ? 'Este ya está apuntado hoy.' : 'Estos ya están apuntados hoy.', uno ? '¿Lo habéis vuelto a hacer?' : '¿Los habéis vuelto a hacer?')}
+        <ul class="eg-res">${L.map((f) => `<li><span>${esc(f.ejercicios.nombre)}</span>${puntos(f)}</li>`).join('')}</ul>
+        <div class="eg-pie"><button type="button" class="eg-btn" data-eg="otravez">Sí, apuntar otra vez</button><button type="button" class="eg-btn eg-btn--b" data-eg="noesta">No, dejarlo como está</button></div>`, 'piensa');
+}
+async function guardaMarcados() {
+    for (const x of [...S.marca]) { const f = busca(x); const reg = await guardar(f, S.trq); S.marca.delete(x); if (reg) S.hechos.push({ f, trq: S.trq, reg, t: Date.now() }); } /* si falla a medias, al reintentar no se repite lo guardado */
+    S.guiado = false; await fin();
+}
+// La base deja quitar lo propio durante diez minutos; el botón, un poco menos.
+const sePuedeQuitar = () => S.hechos.length > 0 && S.hechos.every((h) => h.reg && Date.now() - h.t < 9 * 60000);
+async function deshacer() {
+    const ids = S.hechos.map((h) => h.reg);
+    const { data, error } = await supabase.from('registros_ejercicio').delete().in('id', ids).select('id');
+    if (error) throw error;
+    const fuera = new Set((data || []).map((r) => r.id));
+    S.hechos = S.hechos.filter((h) => !fuera.has(h.reg));
+    await App().recarga();
+    const quedan = S.hechos.length;
+    S.paso = 'quitado';
+    pinta(`<div class="eg-fin">${quedan ? dice('No se ha podido quitar todo.', 'Escribid al equipo y lo quitamos.') : dice('Listo, quitado.', 'Lo que habíais apuntado antes sigue igual.')}</div>
+        <div class="eg-pie">${quedan ? '<button type="button" class="eg-btn eg-btn--b" data-eg="quitar-equipo">Escribir al equipo</button>' : ''}<button type="button" class="eg-btn" data-eg="salir">Terminar</button></div>`, quedan ? 'preocupada' : 'guino');
 }
 
 // Cuánto queda para completar la semana (solo lo que tiene objetivo semanal).
@@ -194,7 +223,7 @@ async function fin() {
     const s = !n ? 'No pasa nada. Aquí estaré.' : baja ? 'Cuéntaselo al equipo y lo vemos juntos. Ahora, a descansar.' : `${S.trq ? CARAS[S.trq - 1] + ' ' : ''}${n} ${n === 1 ? 'ejercicio apuntado' : 'ejercicios apuntados'} para ${esc(nombrePerro())}.`;
     pinta(`<div class="eg-fin">${dice(t, s)}
         ${n ? semana() : ''}${n ? `<ul class="eg-res">${S.hechos.map((h) => `<li><span>${esc(h.f.ejercicios.nombre)}</span>${puntos(h.f)}</li>`).join('')}</ul>` : ''}</div>
-        <div class="eg-pie">${baja ? '<button type="button" class="eg-btn eg-btn--b" data-eg="equipo">Escribir al equipo</button>' : ''}<button type="button" class="eg-btn" data-eg="salir">Terminar</button></div>`, !n ? 'hola' : baja ? 'descansa' : 'salta');
+        <div class="eg-pie">${baja ? '<button type="button" class="eg-btn eg-btn--b" data-eg="equipo">Escribir al equipo</button>' : ''}<button type="button" class="eg-btn" data-eg="salir">Terminar</button>${sePuedeQuitar() ? '<button type="button" class="eg-quita" data-eg="deshacer">Me he equivocado, quitarlo</button>' : ''}</div>`, !n ? 'hola' : baja ? 'descansa' : 'salta');
     if (n && !baja) {
         confeti();
         const s = $('[data-india]', raiz); s.innerHTML = ''; s.classList.add('eg-celebra');
@@ -222,7 +251,7 @@ async function toque(e) {
     if (a === 'tilda') { S.marca.has(id) ? S.marca.delete(id) : S.marca.add(id); marcar(); mantener(); $(`[data-id="${CSS.escape(id)}"]`, raiz)?.focus({ preventScroll: true }); return; }
     if (a === 'trq') { const v = Number(b.dataset.v); S.trq = S.trq === v ? null : v; marcar(); mantener(); return; }
     if (a === 'atras') return inicio();
-    if (a === "marcar") return marcar();
+    if (a === 'quitar-equipo') { await cerrar(); return App().escribeEquipo('Hoy he apuntado un entreno por error. ¿Podéis quitarlo? '); }
     if (a === 'empezar') { S.guiado = true; { const orden = [...new Set(entrenables().map((f) => App().pestana(f).nombre))]; S.cola = entrenables().filter((f) => S.sel.has(f.id)).sort((x, z) => orden.indexOf(App().pestana(x).nombre) - orden.indexOf(App().pestana(z).nombre)); } S.i = 0; return ejercicio(); }
     if (a === 'equipo') {
         const N = S.hechos.map((h) => h.f.ejercicios.nombre), lista = N.length > 1 ? `${N.slice(0, -1).join(', ')} y ${N.at(-1)}, y` : `${N[0]} y`;
@@ -234,7 +263,7 @@ async function toque(e) {
         if (a === 'saltar') { animo('guino', 'Sin problema, otro día.'); await pausa(850); if (raiz) siguiente(); }
         if (a === 'hecho') { const f = S.cola[S.i], reg = await guardar(f, null);
             if (!reg) { animo('guino', 'Este ya está por hoy.'); await pausa(1100); if (raiz) siguiente(); return; }
-            S.hechos.push({ f, trq: null, reg });
+            S.hechos.push({ f, trq: null, reg, t: Date.now() });
             b.classList.add('on'); $('.eg-huella__t', raiz).textContent = '¡Hecho!'; $('[data-globo]', raiz).textContent = '¡Muy bien!'; { const s = $('[data-india]', raiz); s.innerHTML = ''; s.classList.add('eg-salta'); mueve(s, celebra, { hasta: .86, encuadre: (p, w, h) => p.encuadra(w, h, h - 6, w / 860) }); }
             await new Promise((ok) => setTimeout(ok, 950)); if (raiz) siguiente(); }
         if (a === 'cara') {
@@ -251,7 +280,18 @@ async function toque(e) {
             }
             if (raiz) await fin();
         }
-        if (a === 'guardar') { for (const x of [...S.marca]) { const f = busca(x); const reg = await guardar(f, S.trq); S.marca.delete(x); if (reg) S.hechos.push({ f, trq: S.trq }); } /* si falla a medias, al reintentar no se repite lo guardado */ S.guiado = false; await fin(); }
+        if (a === 'marcar') { try { await App().recarga(); } catch (_e) { /* vale lo que ya había */ } if (raiz) marcar(); }
+        if (a === 'guardar') {
+            try { await App().recarga(); } catch (_e) { /* vale lo que ya había */ }
+            const L = [...S.marca].map(busca).filter((f) => f && hechoHoy(f) && !topado(f));
+            if (L.length) repite(L); else await guardaMarcados();
+        }
+        if (a === 'otravez') await guardaMarcados();
+        if (a === 'noesta') {
+            [...S.marca].forEach((x) => { if (hechoHoy(busca(x))) S.marca.delete(x); });
+            if (S.marca.size) await guardaMarcados(); else { App().toast('No se ha apuntado nada más'); await cerrar(); }
+        }
+        if (a === 'deshacer') await deshacer();
     } catch (err) { fallo(err); } finally { ocupado = false; }
 }
 

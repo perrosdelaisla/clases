@@ -9,8 +9,8 @@
 // instrucciones por WhatsApp.
 // =====================================================================
 
-import { getSupabase, getSessionConTimeout } from '../js/supabase.js?v=t2g';
-import { initJaime } from './jaime.js?v=t2g';
+import { getSupabase, getSessionConTimeout } from '../js/supabase.js?v=t2h';
+import { initJaime } from './jaime.js?v=t2h';
 const supabase = getSupabase('admin');
 
 const SCREENS = {
@@ -50,7 +50,7 @@ async function bootstrap() {
 
     const id = new URLSearchParams(window.location.search).get('id');
     if (!id) {
-        window.location.replace('./index.html');
+        window.location.replace('/clases/admin/index.html');
         return;
     }
 
@@ -64,7 +64,7 @@ async function bootstrap() {
     try {
         const { data: { session } } = await getSessionConTimeout(8000, 'admin');
         if (!session) {
-            window.location.replace('./index.html');
+            window.location.replace('/clases/admin/index.html');
             return;
         }
 
@@ -73,7 +73,7 @@ async function bootstrap() {
         const esAdmin = await verificarAdmin(session.user.id);
         if (!esAdmin) {
             await supabase.auth.signOut();
-            window.location.replace('./index.html');
+            window.location.replace('/clases/admin/index.html');
             return;
         }
 
@@ -789,7 +789,7 @@ function bindBackNavigation() {
         }
 
         // Sin modal: a Agenda, siempre (no se desanda el camino).
-        irAdmin('./index.html');
+        irAdmin('/clases/admin/index.html');
     });
 }
 

@@ -7,16 +7,16 @@
 // placeholders "Próximamente".
 // =====================================================================
 
-import { getSupabase, getSessionConTimeout } from '../js/supabase.js?v=t2g';
-import { CATEGORIA_LABEL } from './catalogo-labels.js?v=t2g';
-import { initSwipeTabs } from '../js/swipe-tabs.js?v=t2g';
-import { initJaime } from './jaime.js?v=t2g';
+import { getSupabase, getSessionConTimeout } from '../js/supabase.js?v=t2h';
+import { CATEGORIA_LABEL } from './catalogo-labels.js?v=t2h';
+import { initSwipeTabs } from '../js/swipe-tabs.js?v=t2h';
+import { initJaime } from './jaime.js?v=t2h';
 const supabase = getSupabase('admin');
 import {
     estadoChipFrecuencia,
     COLOR_CHIP_FRECUENCIA,
     textoChipFrecuencia,
-    warningMinSupeaTope, esEntreno, pasosSuperados, calcularCumplimiento } from '../js/frecuencia.js?v=t2g';
+    warningMinSupeaTope, esEntreno, pasosSuperados, calcularCumplimiento } from '../js/frecuencia.js?v=t2h';
 
 const SCREENS = {
     loading: document.getElementById('screen-loading'),
@@ -101,7 +101,7 @@ async function bootstrap() {
     const id = params.get('id');
 
     if (!id) {
-        window.location.replace('./index.html');
+        window.location.replace('/clases/admin/index.html');
         return;
     }
     if (!UUID_RE.test(id)) {
@@ -114,13 +114,13 @@ async function bootstrap() {
     try {
         const { data: { session } } = await getSessionConTimeout(8000, 'admin');
         if (!session) {
-            window.location.replace('./index.html');
+            window.location.replace('/clases/admin/index.html');
             return;
         }
         const esAdmin = await verificarAdmin(session.user.id);
         if (!esAdmin) {
             await supabase.auth.signOut();
-            window.location.replace('./index.html');
+            window.location.replace('/clases/admin/index.html');
             return;
         }
 
@@ -1513,7 +1513,7 @@ function bindBackNavigation() {
         // atrás siempre significa lo mismo — cerrar lo que esté abierto, o
         // volver una pantalla — y para cambiar de pestaña están las pestañas.
         saliendoDePerro = true;
-        irAdmin('./index.html');
+        irAdmin('/clases/admin/index.html');
     });
 }
 

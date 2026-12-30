@@ -6365,3 +6365,22 @@ body {
 .charlas-admin details{ border-top:1px solid color-mix(in srgb,currentColor 20%,transparent); } .charlas-admin summary{ padding:12px 0; font-weight:600; cursor:pointer; }
 .charlas-admin ul{ margin:0 0 12px; padding:0; list-style:none; } .charlas-admin li{ display:flex; flex-wrap:wrap; justify-content:space-between; gap:2px 14px; padding:6px 0; }
 .charlas-admin small{ font-weight:400; }
+
+/* ── Mensajes de la ficha del cliente: como un chat (30/12/2026) ──
+   Solo aspecto: el HTML y lo que hace cada botón no cambian. Lo del cliente
+   va a la izquierda y lo nuestro a la derecha. Los estilos de antes estaban
+   en el css de la app de clientes, que el panel no carga. */
+#admin-mensajes-feed{ display:flex; flex-direction:column; gap:8px; max-height:min(60vh,520px); padding:12px; border-radius:14px; background:#0D0D08; }
+#admin-mensajes-feed > :first-child{ margin-top:auto; }
+#admin-mensajes-feed .feed-date-row{ align-self:center; padding:6px 0; }
+#admin-mensajes-feed .feed-date-rule{ display:none; }
+#admin-mensajes-feed .feed-date-label{ display:block; padding:4px 12px; border-radius:99px; background:#2B281F; color:#C9C4B2; font:600 12px/1.3 var(--font-body); }
+#admin-mensajes-feed .admin-entry{ flex:none; margin:0; border:0; box-sizing:border-box; align-self:flex-start; display:flex; flex-wrap:wrap; align-items:center; column-gap:14px; max-width:84%; padding:9px 13px 6px; border-radius:18px 18px 18px 5px; background:#2B281F; color:#F5EFE0; box-shadow:0 1px 2px rgba(0,0,0,.3); }
+#admin-mensajes-feed .admin-entry--mio{ align-self:flex-end; border-radius:18px 18px 5px 18px; background:#414E1F; }
+#admin-mensajes-feed .admin-entry__body{ order:1; flex:1 0 100%; min-width:0; max-width:100%; font:400 15.5px/1.42 var(--font-body); white-space:pre-wrap; overflow-wrap:anywhere; }
+#admin-mensajes-feed .admin-entry__pin{ order:2; min-height:32px; margin:0 0 0 -6px; padding:0 6px; border:0; background:none; color:#C9C4B2; font:500 12.5px/1 var(--font-body); cursor:pointer; }
+#admin-mensajes-feed .admin-entry__pin .pin-ico{ display:none; }
+#admin-mensajes-feed .admin-entry.is-pinned .admin-entry__pin{ color:#B9D46A; font-weight:700; }
+#admin-mensajes-feed .admin-entry__pin:focus-visible{ outline:2px solid #B9D46A; border-radius:6px; }
+#admin-mensajes-feed .admin-entry__head{ order:3; display:flex; gap:8px; margin-left:auto; font:400 12px/1.6 var(--font-body); color:#C9C4B2; }
+#admin-mensajes-feed .admin-entry__tag:not(:has(.ex-name)){ display:none; }

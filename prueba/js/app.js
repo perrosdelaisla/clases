@@ -16,14 +16,14 @@
 // lo suyo en perros, planes_caso, ejercicios_asignados, citas, etc.
 // =====================================================================
 
-import { supabase, getSessionConTimeout, recuperarSesionDeStorage } from './supabase.js?v=t2g';
-import { initSwipeTabs } from './swipe-tabs.js?v=t2g';
+import { supabase, getSessionConTimeout, recuperarSesionDeStorage } from './supabase.js?v=t2h';
+import { initSwipeTabs } from './swipe-tabs.js?v=t2h';
 import {
     estadoChipFrecuencia,
     COLOR_CHIP_FRECUENCIA,
     textoChipFrecuencia,
-    textoObjetivoBajoNombre, esEntreno, pasosSuperados, calcularCumplimiento, lunesDe } from './frecuencia.js?v=t2g';
-import { activarNotificaciones, desactivarNotificaciones, estadoNotificaciones } from './push-cliente.js?v=t2g';
+    textoObjetivoBajoNombre, esEntreno, pasosSuperados, calcularCumplimiento, lunesDe } from './frecuencia.js?v=t2h';
+import { activarNotificaciones, desactivarNotificaciones, estadoNotificaciones } from './push-cliente.js?v=t2h';
 
 // Intro UCM: duración mínima del telón de arranque para que la animación se
 // vea entera aunque los datos carguen rápido.
@@ -1602,7 +1602,8 @@ function indiaPintaMarca() {
     window.PdliIndia?.trae(window.PdliIndiaTrae);
     document.getElementById('jaime-fab')?.setAttribute('aria-label', p ? 'India tiene un aviso para ti' : 'Abrir asistente India');
 }
-// aviso: { id, texto, ctaLabel, ctaAccion, unBoton, cada, urgente, alegre, soloSiToca, alVer, fijo }
+// aviso: { id, texto, ctaLabel, ctaAccion, unBoton, cada, urgente, alegre, soloSiToca, alVer, fijo, insiste }
+// insiste: sigue marcando cada día hasta que la abran (no caduca a los tres días).
 // fijo: la marca sigue puesta hasta que se haga lo que pide, y al tocar a India se va
 // directo a ello, sin globo (la charla de la semana).
 function indiaOfrece(aviso) {
@@ -1618,13 +1619,13 @@ function indiaOfrece(aviso) {
     const visto = m.v[aviso.id];
     if (visto && Math.round((Date.parse(hoy) - Date.parse(visto)) / 86400000) < (aviso.cada || Infinity)) return false;
     const marcado = m.m[aviso.id] || [];
-    if (marcado.length >= 3 && !marcado.includes(hoy)) {
+    if (!aviso.insiste && marcado.length >= 3 && !marcado.includes(hoy)) {
         m.v[aviso.id] = marcado[marcado.length - 1]; delete m.m[aviso.id]; indiaGuarda();
         return false;
     }
     if (!aviso.urgente && (m.dia === hoy || _jaimePendiente?.turno === _jaimeTurno)) return false;
     if (_jaimePendiente?.turno === _jaimeTurno && _jaimePendiente.urgente) return false;
-    if (!marcado.includes(hoy)) { m.m[aviso.id] = [...marcado, hoy]; indiaGuarda(); }
+    if (!aviso.insiste && !marcado.includes(hoy)) { m.m[aviso.id] = [...marcado, hoy]; indiaGuarda(); }
     _jaimePendiente = { ...aviso, turno: _jaimeTurno };
     indiaPintaMarca();
     return true;
@@ -2398,6 +2399,9 @@ async function cargarAvisoJaime() {
     if (grabacionPendiente()) mostrarAvisoGrabacion();
     // · Cumpleaños o aniversario de llegada (js/cumple.js): es de hoy.
     window.PdliCumple?.aviso();
+    // · Carlos ha respondido a un entreno: va antes que los demás del día.
+    await ofrecerRespuestas(perro, yo);
+    if (yo !== _jaimeTurno) return;
     // · Novedad del registro con la huella: solo a quien venía de antes.
     if (state.usuarioCliente && !novedadRegistroVista()) mostrarNovedadRegistro();
     // · Escalera nueva: Charly la monta en el admin y India la presenta.
@@ -2410,6 +2414,51 @@ async function cargarAvisoJaime() {
     if (yo !== _jaimeTurno) return;
     window.PdliCumple?.ficha();
     indiaCierraTurno();
+}
+
+// Respuestas del equipo a un entreno (comentario_admin). Una vez por respuesta y
+// por aparato; si la cambian, vuelve a avisar. Varias juntas van en un aviso. Las
+// anteriores a esta función no saltan. Lo leído se guarda en el móvil de cada uno.
+const RESPUESTAS_DESDE = '2026-12-29T22:00:00Z';
+let _respMemo = null, _verRegistroId = null;
+const respClave = (r) => { let h = 5381; for (const c of r.comentario_admin) h = ((h * 33) ^ c.codePointAt(0)) >>> 0; return `resp_${r.id}_${h.toString(36)}`; };
+async function ofrecerRespuestas(perro, yo) {
+    if (_respMemo?.perro !== perro.id || Date.now() - _respMemo.t > 60000) {
+        try {
+            const tope = new Date(Date.now() - 21 * 86400000).toISOString();
+            const { data, error } = await supabase.from('registros_ejercicio')
+                .select('id, comentario_admin, visto_en, ejercicio_asignado_id, ejercicios_asignados!inner(perro_id, activo, ejercicios(nombre))')
+                .eq('ejercicios_asignados.perro_id', perro.id)
+                .not('comentario_admin', 'is', null)
+                .gte('visto_en', tope > RESPUESTAS_DESDE ? tope : RESPUESTAS_DESDE)
+                .order('visto_en', { ascending: false }).limit(20);
+            if (error) throw error;
+            _respMemo = { perro: perro.id, t: Date.now(), L: (data || []).filter((r) => (r.comentario_admin || '').trim()) };
+        } catch (e) { console.warn('[india] sin respuestas:', e?.message || e); return; }
+    }
+    if (yo !== _jaimeTurno) return;
+    const L = _respMemo.L.filter((r) => !indiaMemo().v[respClave(r)]);
+    if (!L.length) return;
+    const nombre = (r) => r.ejercicios_asignados?.ejercicios?.nombre || 'un ejercicio';
+    const cita = (r, n) => { const t = r.comentario_admin.trim().replace(/\s+/g, ' '); return `«${t.length > n ? `${t.slice(0, n).trim()}…` : t}»`; };
+    const sigue = L.find((r) => r.ejercicios_asignados?.activo !== false);
+    indiaOfrece({
+        id: `resp_${L.map(respClave).join('|')}`, alegre: true, insiste: true, unBoton: !!sigue,
+        alVer: () => { const m = indiaMemo(); L.forEach((r) => { m.v[respClave(r)] = m.dia; }); delete m.v[`resp_${L.map(respClave).join('|')}`]; indiaGuarda(); },
+        texto: L.length === 1 ? `Carlos te ha respondido sobre ${nombre(L[0])}: ${cita(L[0], sigue ? 240 : 2000)}`
+            : `Carlos te ha respondido a ${L.length} entrenos. ${L.slice(0, 3).map((r) => `${nombre(r)}: ${cita(r, 110)}`).join(' ')}${L.length > 3 ? ' Las demás están en cada ejercicio, en «Mis entrenos».' : ''}`,
+        ctaLabel: sigue ? 'Ver el entreno' : '',
+        ctaAccion: sigue ? () => verEntreno(sigue) : null,
+    });
+}
+// Abre la ficha del ejercicio y baja hasta ese entreno.
+async function verEntreno(reg) {
+    showTab('rutina');
+    await Promise.race([_rutinaLista, new Promise((ok) => setTimeout(ok, 5000))]);
+    const fila = (state.rutinaFilas || []).find((f) => f.id === reg.ejercicio_asignado_id);
+    if (!fila) { toast('Ese ejercicio ya no está en la rutina'); return; }
+    _verRegistroId = reg.id;
+    abrirModalEjercicio(fila.ejercicios, fila.id);
 }
 
 // La charla de la semana (js/charla.js): la víspera de clase o el domingo. Solo si
@@ -11709,6 +11758,11 @@ async function cargarMisEntrenos(asignadoId) {
         lista.innerHTML = data.map(renderMiEntrenoItem).join('');
         lista.hidden = false;
         empty.hidden = true;
+        if (_verRegistroId) {
+            const li = lista.querySelector(`[data-reg="${CSS.escape(_verRegistroId)}"]`); _verRegistroId = null;
+            li?.classList.add('is-buscado');
+            setTimeout(() => (li || cont).scrollIntoView({ behavior: 'smooth', block: 'center' }), 350);
+        }
     } catch (e) {
         console.error('[mientreno] error cargando:', e);
         // Defensivo: ocultar la sección entera para no dejar UI rota.
@@ -11747,7 +11801,7 @@ function renderMiEntrenoItem(reg) {
         : '';
 
     return `
-        <li class="mientreno-item">
+        <li class="mientreno-item" data-reg="${escapeHTML(reg.id)}">
             <div class="mientreno-item__cab">
                 <span class="mientreno-item__fecha">${escapeHTML(fecha)}</span>
                 <span class="mientreno-item__hora">${escapeHTML(hora)}</span>

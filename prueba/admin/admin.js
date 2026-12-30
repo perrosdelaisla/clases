@@ -7,15 +7,15 @@
 // usuario logueado y deja pasar el SELECT a clientes/perros/admins.
 // =====================================================================
 
-import { getSupabase, getSessionConTimeout } from '../js/supabase.js?v=t2g';
-import * as agenda from './agenda/api.js?v=t2g';
-import * as stats from './stats/api.js?v=t2g';
-import * as catalogo from './catalogo/api.js?v=t2g';
-import { CATEGORIA_LABEL, ORDEN_CATEGORIAS } from './catalogo-labels.js?v=t2g';
-import { initSwipeTabs } from '../js/swipe-tabs.js?v=t2g';
-import { initAvisos, precargarBadgeAvisos } from './avisos.js?v=t2g';
-import { initAtencion, precargarBadgeAtencion } from './atencion.js?v=t2g';
-import { initJaime, jaimeEscuchando } from './jaime.js?v=t2g';
+import { getSupabase, getSessionConTimeout } from '../js/supabase.js?v=t2h';
+import * as agenda from './agenda/api.js?v=t2h';
+import * as stats from './stats/api.js?v=t2h';
+import * as catalogo from './catalogo/api.js?v=t2h';
+import { CATEGORIA_LABEL, ORDEN_CATEGORIAS } from './catalogo-labels.js?v=t2h';
+import { initSwipeTabs } from '../js/swipe-tabs.js?v=t2h';
+import { initAvisos, precargarBadgeAvisos } from './avisos.js?v=t2h';
+import { initAtencion, precargarBadgeAtencion } from './atencion.js?v=t2h';
+import { initJaime, jaimeEscuchando } from './jaime.js?v=t2h';
 const supabase = getSupabase('admin');
 // Chart.js cargado vía <script> UMD en index.html (window.Chart)
 const Chart = window.Chart;
@@ -34,7 +34,7 @@ const Chart = window.Chart;
 (async function prepararServiceWorkerAdmin() {
     if (!('serviceWorker' in navigator)) return;
     try {
-        const { migrarScopePush } = await import('./push.js?v=t2g');
+        const { migrarScopePush } = await import('./push.js?v=t2h');
         await migrarScopePush();
     } catch (e) {
         console.warn('[sw-admin] migración de scope:', e);

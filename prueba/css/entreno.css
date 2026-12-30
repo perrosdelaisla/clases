@@ -175,3 +175,5 @@ pdli-india{ display:block; position:relative; cursor:pointer; -webkit-tap-highli
 .guia-item__tuya{ font:600 14px Inter,sans-serif; color:#5E7A2E; }
 .guia-item__cta.is-mirando{ opacity:.45; } .guias-otra{ margin:0 0 12px; font:500 14px/1.5 Inter,sans-serif; } .guias-otra a{ display:inline-block; padding:6px 0; color:#4A5726; font-weight:700; text-underline-offset:3px; }
 .marca-donde{ margin:1.25rem 0; padding:.85rem 1rem; border-radius:14px; font:500 14.5px/1.5 Inter,sans-serif; color:var(--color-text); background:rgba(107,122,58,.14); } .marca-donde[hidden]{ display:none; }
+.eg-quita{ display:block; margin:6px auto 0; padding:12px 16px; border:0; background:none; font:600 15px Inter,sans-serif; color:inherit; text-decoration:underline; text-underline-offset:3px; cursor:pointer; }
+.mientreno-item.is-buscado{ outline:2px solid #6B7A3A; outline-offset:3px; border-radius:8px; }
