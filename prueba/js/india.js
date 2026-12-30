@@ -1,5 +1,5 @@
 // India, la asistente. Los gestos están en expresiva.js (<pdli-india animo="…">).
-import './expresiva.js?v=t4f';
+import './expresiva.js?v=t4g';
 export const PIEZAS = ['cola', 'pata', 'cuerpo', 'oi', 'od', 'lisa'];
 export const indiaHTML = (animo = 'contenta') => `<pdli-india class="india-d" animo="${animo}"></pdli-india>`;
 
