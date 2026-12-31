@@ -1,16 +1,16 @@
 // La Manada: el muro de fotos y momentos, dentro de la pestaña que antes era solo Paseos (tanda 4, 30/12/2026).
 // Mientras la base diga que esta cuenta no la tiene (manada_mi_cuenta → «no»), aquí no se dibuja nada y la pestaña
 // sigue siendo la de Paseos. Con la Manada, la pestaña lleva dos botones arriba: Fotos y Paseos.
-import { caratula } from './caratula.js?v=t4u';
-import * as C from './cumple.js?v=t4u';
-import * as V from './manada-avisos.js?v=t4u';
-import * as M from './manada-momentos.js?v=t4u';
-import * as S from './manada-social.js?v=t4u';
-import * as Q from './manada-desafios.js?v=t4u';
-import * as R from './ver.js?v=t4u';
-import { sale, imagen } from './manada-fuera.js?v=t4u';
-import { D, esc, dentro, listo, cuenta, carga, cargaMas, una, pon, quita, publica, prepara, portada, MAX_VIDEO, rpc, falla, tira } from './manada-datos.js?v=t4u';
-import { hoja } from './manada-hoja.js?v=t4u';
+import { caratula } from './caratula.js?v=t4v';
+import * as C from './cumple.js?v=t4v';
+import * as V from './manada-avisos.js?v=t4v';
+import * as M from './manada-momentos.js?v=t4v';
+import * as S from './manada-social.js?v=t4v';
+import * as Q from './manada-desafios.js?v=t4v';
+import * as R from './ver.js?v=t4v';
+import { sale, imagen } from './manada-fuera.js?v=t4v';
+import { D, esc, dentro, listo, cuenta, carga, cargaMas, una, pon, quita, publica, prepara, portada, MAX_VIDEO, rpc, falla, tira } from './manada-datos.js?v=t4v';
+import { hoja } from './manada-hoja.js?v=t4v';
 const A = () => window.PdliApp, CARA = './img/india-cara.webp';
 let vista = 'fotos', trayendo = null;
 const caja = () => document.getElementById('mn-muro');
@@ -49,7 +49,7 @@ const entrada = () => { const n = D.nombre || '', con = A().state.perros.map((p)
 function pinta() {
     const c = caja(), z = document.getElementById('mn-cab'); if (!c || !z || !hay()) return;
     const fuera = document.getElementById('tab-paseos'); fuera.classList.toggle('mn-paseos-on', vista === 'paseos');
-    z.innerHTML = `<div class="fm${vista === 'paseos' ? ' fm--p' : ''}"><header class="fm-h"><h1>La manada</h1>${listo() && vista === 'fotos' ? S.botonMenu() : ''}</header><div class="fm-seg" role="group" aria-label="La manada">${[['fotos', 'Feed'], ...(Q.hay() ? [['desafio', 'Desafíos']] : []), ['paseos', 'Paseos']].map(([k, n]) => `<button type="button" data-fm="ver" data-v="${k}" aria-pressed="${vista === k}">${n}</button>`).join('')}</div></div>`;
+    z.innerHTML = `<div class="fm${vista === 'paseos' ? ' fm--p' : ''}"><header class="fm-h"><h1>La manada</h1>${listo() && vista === 'fotos' ? S.botonMenu() : ''}</header><div class="fm-seg" role="group" aria-label="La manada">${[['fotos', 'Feed'], ...(Q.hay() ? [['desafio', 'Desafíos']] : []), ['paseos', 'Paseos']].map(([k, n]) => `<button type="button" data-fm="ver" data-v="${k}" aria-pressed="${vista === k}">${n}${k === 'desafio' && Q.pendientes() ? `<b class="so-n" aria-label="${Q.pendientes()} por jugar">${Q.pendientes()}</b>` : ''}</button>`).join('')}</div></div>`;
     document.getElementById('mn-paseos').hidden = vista !== 'paseos'; c.hidden = vista === 'paseos'; S.marca();
     if (vista === 'paseos') return;
     if (muro()) { c.innerHTML = `<div class="fm">${window.PdliManada.panel()}</div>`; return; }
@@ -223,7 +223,7 @@ document.addEventListener('change', async (e) => {
     }).observe(modal, { attributes: true, attributeFilter: ['hidden'] });
 }
 Q.inicia({ repinta: pinta });
-S.inicia({ consejo: () => M.consejo({ publica: comparte }), recarga: async () => { await carga(); pinta(); }, normas: () => hoja(`<h2 id="fm-ht">Normas de la manada</h2>${normas()}<button type="button" class="eg-btn eg-btn--b" data-h="no">Cerrar</button>`), ver: (f) => { pon(f); const c = irAlMuro(f.id); if (c) R.toca(c, true); } });
+S.inicia({ duelo: async (id) => { sinCaratula = true; vista = 'desafio'; monta(); if (A().state.currentTab !== 'paseos') A().irA('paseos'); sinCaratula = false; scrollTo({ top: 0 }); await Q.duelo(id); }, consejo: () => M.consejo({ publica: comparte }), recarga: async () => { await carga(); pinta(); }, normas: () => hoja(`<h2 id="fm-ht">Normas de la manada</h2>${normas()}<button type="button" class="eg-btn eg-btn--b" data-h="no">Cerrar</button>`), ver: (f) => { pon(f); const c = irAlMuro(f.id); if (c) R.toca(c, true); } });
 
 // Al entrar en la app se pregunta una vez qué tiene esta cuenta. Si no contesta, todo queda como estaba.
 let yendo = null, deQuien = null;

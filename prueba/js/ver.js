@@ -4,7 +4,7 @@
 const pila = []; let consumir = 0;
 let misma = false;
 function abre(cierra) { if (!misma) history.pushState({ pdli: 'ver' }, ''); pila.push(cierra); }
-export function pagina(el) { document.getElementById('screen-app').append(el); abre(() => el.remove()); }
+export function pagina(el, al) { document.getElementById('screen-app').append(el); abre(() => { el.remove(); al?.(); }); }
 // Pasa de una pantalla completa a otra sin sumar otro paso al "Atrás".
 export function cambia(abrir) { if (!pila.length) return abrir(); pila.pop()(); misma = true; abrir(); misma = false; if (!pila.length) { consumir++; history.back(); } }
 export function cierraTodo() { const n = pila.length; if (!n) return; while (pila.length) pila.pop()(); consumir++; history.go(-n); }

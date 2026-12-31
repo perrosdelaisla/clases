@@ -7,16 +7,16 @@
 // placeholders "Próximamente".
 // =====================================================================
 
-import { getSupabase, getSessionConTimeout } from '../js/supabase.js?v=t4u';
-import { CATEGORIA_LABEL } from './catalogo-labels.js?v=t4u';
-import { initSwipeTabs } from '../js/swipe-tabs.js?v=t4u';
-import { initJaime } from './jaime.js?v=t4u';
+import { getSupabase, getSessionConTimeout } from '../js/supabase.js?v=t4v';
+import { CATEGORIA_LABEL } from './catalogo-labels.js?v=t4v';
+import { initSwipeTabs } from '../js/swipe-tabs.js?v=t4v';
+import { initJaime } from './jaime.js?v=t4v';
 const supabase = getSupabase('admin');
 import {
     estadoChipFrecuencia,
     COLOR_CHIP_FRECUENCIA,
     textoChipFrecuencia,
-    warningMinSupeaTope, esEntreno, pasosSuperados, calcularCumplimiento } from '../js/frecuencia.js?v=t4u';
+    warningMinSupeaTope, esEntreno, pasosSuperados, calcularCumplimiento } from '../js/frecuencia.js?v=t4v';
 
 const SCREENS = {
     loading: document.getElementById('screen-loading'),

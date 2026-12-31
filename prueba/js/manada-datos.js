@@ -2,12 +2,12 @@
 // Es el único archivo de la Manada que habla con la base, siempre por funciones (manada_*) y con la sesión de cada
 // persona. Las tablas no se leen directamente. Las fotos y los vídeos están en un cubo privado: se piden con un
 // enlace que caduca y solo se da a quien puede verlos.
-import { supabase } from './supabase.js?v=t4u';
+import { supabase } from './supabase.js?v=t4v';
 const CUBO = 'manada', VIVE = 6 * 3600, CARA = './img/india-cara.webp';
 export const esc = (t) => String(t ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
 
 // cuenta.nivel: 'todo' | 'quincena' (dos semanas) | 'muro' (se ve cerrada) | 'no' (no existe para esta cuenta).
-export const D = { cuenta: { nivel: 'no' }, yo: null, nombre: '', normas: 1, fotos: [], mas: false, piden: [], sinLeer: [], cuando: 0 };
+export const D = { cuenta: { nivel: 'no' }, yo: null, nombre: '', normas: 1, fotos: [], mas: false, piden: [], sinLeer: [], duelos: [], cuando: 0 };
 export const dentro = () => ['todo', 'quincena'].includes(D.cuenta.nivel);
 export const listo = () => dentro() && !!D.yo && D.yo.normas >= D.normas;
 
@@ -96,12 +96,12 @@ export async function tarjetas(l) {
 }
 
 export const cuenta = async () => { D.cuenta = await rpc('manada_mi_cuenta') || { nivel: 'no' }; return D.cuenta; };
-export async function pendientes() { if (!listo()) return; const p = await rpc('manada_pendientes'); D.piden = p.piden || []; D.sinLeer = p.sinLeer || []; }
+export async function pendientes() { if (!listo()) return; const p = await rpc('manada_pendientes'); D.piden = p.piden || []; D.sinLeer = p.sinLeer || []; D.duelos = p.duelos || []; }
 export async function carga() {
     const r = await rpc('manada_datos', { p_antes: null });
     D.cuenta = r.cuenta || { nivel: 'no' }; D.yo = r.yo || null; D.nombre = r.yo?.nombre || r.nombre || ''; D.normas = r.normas || D.normas; D.cuando = Date.now();
     if (!r.yo) { D.fotos = []; return D; }
-    D.piden = r.pendientes?.piden || []; D.sinLeer = r.pendientes?.sinLeer || [];
+    D.piden = r.pendientes?.piden || []; D.sinLeer = r.pendientes?.sinLeer || []; D.duelos = r.pendientes?.duelos || [];
     await firma([r.yo.foto, ...D.piden.map((p) => p.foto)]);
     D.fotos = await tarjetas(r.fotos); D.mas = r.mas;
     return D;

@@ -3,11 +3,11 @@
 // escribirse y mandarse vídeos. Solo se ve el ejercicio en común, nunca el protocolo ni el problema del perro.
 // Reglas: el equipo puede quitar cualquier comentario, cada persona borra los suyos y los de sus publicaciones, y todas
 // pueden avisar; solo se escriben quienes aceptaron la invitación; se puede bloquear. Todo va por persona, no por familia.
-import * as R from './ver.js?v=t4u';
-import * as T from './manada-regalos.js?v=t4u';
-import { D, esc, rpc, falla, listo, firma, caraDe, url, tarjetas, pendientes, sube, prepara, tira, quita, MAX_VIDEO } from './manada-datos.js?v=t4u';
-import { hoja, cierraHoja } from './manada-hoja.js?v=t4u';
-import { video } from './manada-momentos.js?v=t4u';
+import * as R from './ver.js?v=t4v';
+import * as T from './manada-regalos.js?v=t4v';
+import { D, esc, rpc, falla, listo, firma, caraDe, url, tarjetas, pendientes, sube, prepara, tira, quita, MAX_VIDEO } from './manada-datos.js?v=t4v';
+import { hoja, cierraHoja } from './manada-hoja.js?v=t4v';
+import { video } from './manada-momentos.js?v=t4v';
 const A = () => window.PdliApp, MIN = 6e4;
 let app = {};
 export function inicia(x) { app = x; T.inicia({ chat, abrirCharla, marca }); }
@@ -21,13 +21,13 @@ const comunesDe = (p) => (p.comunes || []).map((e) => e.nombre).join(', ');
 const punto = (n) => n ? `<b class="so-n" aria-label="${n} pendientes">${n}</b>` : '';
 const arriba = (attr, t, d, n = 0) => `<button type="button" class="so-menu" ${attr} aria-label="${t}">${svg(d)}${punto(n)}</button>`;
 // Un solo menú para la Manada (Charly, 27/12: «no agregues botones por todos lados»). Lo que se sume, va aquí.
-export const botonMenu = () => `<span class="so-top">${arriba('data-fm="sube"', 'Publicar una foto o un vídeo', 'M12 5v14M5 12h14')}${arriba('data-so="avisos"', 'Avisos', 'M18 16V11a6 6 0 0 0-12 0v5l-2 2h16ZM10 21h4', D.piden.length)}${arriba('data-so="mensajes"', 'Mensajes', 'M4 5h16v11H9l-5 4Z', D.sinLeer.length)}${arriba('data-so="menumanada"', 'Menú de la Manada', 'M4 7h16M4 12h16M4 17h16')}</span>`;
+export const botonMenu = () => `<span class="so-top">${arriba('data-fm="sube"', 'Publicar una foto o un vídeo', 'M12 5v14M5 12h14')}${arriba('data-so="avisos"', 'Avisos', 'M18 16V11a6 6 0 0 0-12 0v5l-2 2h16ZM10 21h4', D.piden.length + D.duelos.length)}${arriba('data-so="mensajes"', 'Mensajes', 'M4 5h16v11H9l-5 4Z', D.sinLeer.length)}${arriba('data-so="menumanada"', 'Menú de la Manada', 'M4 7h16M4 12h16M4 17h16')}</span>`;
 // El punto rojo en la pestaña, visible desde cualquier parte de la app, y los numeritos de arriba.
 export function marca() {
     const b = document.querySelector('.bottom-nav__btn[data-tab-target="paseos"]'); if (!b) return;
     let x = b.querySelector('.bottom-nav__badge'); if (!x) { x = document.createElement('span'); x.className = 'bottom-nav__badge'; b.append(x); }
-    x.hidden = !listo() || !(D.piden.length + D.sinLeer.length);
-    [['avisos', D.piden.length], ['mensajes', D.sinLeer.length]].forEach(([so, n]) => { const m = document.querySelector(`.so-top [data-so="${so}"]`); if (!m) return; m.querySelector('.so-n')?.remove(); m.insertAdjacentHTML('beforeend', punto(n)); });
+    x.hidden = !listo() || !(D.piden.length + D.duelos.length + D.sinLeer.length);
+    [['avisos', D.piden.length + D.duelos.length], ['mensajes', D.sinLeer.length]].forEach(([so, n]) => { const m = document.querySelector(`.so-top [data-so="${so}"]`); if (!m) return; m.querySelector('.so-n')?.remove(); m.insertAdjacentHTML('beforeend', punto(n)); });
 }
 export async function mira() { if (!listo()) return; try { await pendientes(); await firma(D.piden.map((p) => p.foto)); marca(); notifica(); if (document.getElementById('so-msj')) pintaLista(); } catch (_e) { /* a la próxima */ } }
 
@@ -39,21 +39,23 @@ function menumanada() {
         <li><a href="https://instagram.com/perrosdelaisla" target="_blank" rel="noopener"><span>Instagram<small>@perrosdelaisla</small></span><i aria-hidden="true">›</i></a></li></ul>${CERRAR}`);
 }
 const frase = (p) => `<b>${esc(p.nombre)}</b>${p.quien?.startsWith(`${p.nombre} con `) ? `, con ${esc(p.quien.slice(p.nombre.length + 5))},` : ''} te invita a entrenar en compañía: ${esc(comunesDe(p))}`;
+const fraseDuelo = (x) => (x.que === 'reto' ? `<b>${esc(x.nombre)}</b> te reta a un duelo de preguntas` : `Ya se sabe quién ha ganado tu duelo con <b>${esc(x.nombre)}</b>`);
 async function avisos() {
     try { await pendientes(); await firma(D.piden.map((p) => p.foto)); marca(); } catch (_e) { /* se enseña lo que ya había */ }
     let ch = []; if (D.sinLeer.length) try { ch = (await rpc('manada_mis_charlas')).filter((c) => c.nuevo); } catch (e) { return falla(e); }
-    const l = [...D.piden.map((p) => `<button type="button" data-so="familia" data-k="${p.id}"><span>${frase(p)}</span><i>›</i></button>`),
+    const l = [...D.piden.map((p) => `<button type="button" data-so="familia" data-k="${p.id}"><span>${frase(p)}</span><i>›</i></button>`), ...D.duelos.map((x) => `<button type="button" data-so="duelo" data-k="${x.duelo}"><span>${fraseDuelo(x)}</span><i>›</i></button>`),
         ...ch.map((c) => `<button type="button" data-so="chat" data-k="${c.id}"><span>Mensaje de <b>${esc(c.otro.quien)}</b>${c.anuncio ? `, por ${esc(c.anuncio.titulo)}` : ''}</span><i>›</i></button>`)];
     hoja(`<h2 id="fm-ht">Avisos</h2>${l.length ? `<ul class="so-mm">${l.map((x) => `<li>${x}</li>`).join('')}</ul>` : '<p>No tienes avisos nuevos.</p>'}${CERRAR}`);
 }
 // Como la notificación del móvil: sale una sola vez por invitación, no cada vez que se abre la app.
 const VISTAS = 'pdli_manada_avisadas', vistas = () => { try { return JSON.parse(localStorage.getItem(VISTAS)) || []; } catch (_e) { return []; } };
 function notifica() {
-    const p = D.piden.find((x) => !vistas().includes(x.id)), z = document.getElementById('screen-app');
-    if (!p || !z?.offsetHeight || document.getElementById('so-push')) return;
-    try { localStorage.setItem(VISTAS, JSON.stringify([...vistas(), p.id].slice(-60))); } catch (_e) { /* modo privado */ }
+    // Nunca encima de una pregunta: taparía el reloj.
+    const l = [...D.piden.map((p) => [p.id, 'familia', p.id, frase(p)]), ...D.duelos.map((x) => [x.duelo + x.que, 'duelo', x.duelo, fraseDuelo(x)])], p = l.find((x) => !vistas().includes(x[0])), z = document.getElementById('screen-app');
+    if (!p || !z?.offsetHeight || document.getElementById('so-push') || document.getElementById('du-pg')) return;
+    try { localStorage.setItem(VISTAS, JSON.stringify([...vistas(), p[0]].slice(-60))); } catch (_e) { /* modo privado */ }
     const n = document.createElement('div'); n.id = 'so-push'; n.setAttribute('role', 'status');
-    n.innerHTML = `<button type="button" data-so="familia" data-k="${p.id}"><img src="./img/logo.png" alt=""><span><small>Perros de la Isla · ahora</small>${frase(p)}</span></button><button type="button" aria-label="Cerrar el aviso">×</button>`;
+    n.innerHTML = `<button type="button" data-so="${p[1]}" data-k="${p[2]}"><img src="./img/logo.png" alt=""><span><small>Perros de la Isla · ahora</small>${p[3]}</span></button><button type="button" aria-label="Cerrar el aviso">×</button>`;
     n.onclick = () => n.remove(); z.append(n); setTimeout(() => n.remove(), 9000);
 }
 
@@ -212,6 +214,7 @@ const HACER = {
     amigos, familia, gustan, chat, edita, menumanada, avisos, mensajes,
     escribe: (k) => abrirCharla(k, null),
     normas: () => app.normas(),
+    async duelo(id) { cierraHoja(); R.cierraTodo(); await app.duelo(id); },
     async entregado(id) { await T.entrega(id); await refrescaChat(); },
     miperfil: () => familia(D.yo.id),
     trueque() { cierraHoja(); T.abrir(); },

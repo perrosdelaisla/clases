@@ -2,16 +2,23 @@
 // Un desafío en marcha por ejercicio; dura siete días y las subidas cierran 24 horas antes. Lo ve quien trabaja ese ejercicio.
 // Los resultados no llegan aquí hasta que el equipo publica el podio: la base solo manda los de casa. Cada vídeo se guarda tres
 // veces: el original con sonido, que solo ve el equipo; entero y acelerado, con el reloj; y un adelanto de cuatro segundos.
-import { D, esc, rpc, falla, firma, url, sube, tira, caraDe, listo } from './manada-datos.js?v=t4u';
-import { hoja } from './manada-hoja.js?v=t4u';
-import { RETOS, COMIDA, COMUNES, reto, reloj, marca, plural } from './manada-retos.js?v=t4u';
+import { D, esc, rpc, falla, firma, url, sube, tira, listo } from './manada-datos.js?v=t4v';
+import { hoja } from './manada-hoja.js?v=t4v';
+import * as P from './manada-duelos.js?v=t4v';
+import { dia, hora, nomMes, plaza, cuadro } from './manada-podio.js?v=t4v';
+import { RETOS, COMIDA, COMUNES, reto, reloj, marca, plural } from './manada-retos.js?v=t4v';
 const A = () => window.PdliApp, ADEL = 4, DIA = 864e5, SEMANA = 7 * DIA, MAX_SEG = 625, CARA = './img/india-cara.webp';
-let R = { puede: false }, abierto = null, cuando = 0, repinta = () => {}, plegado = true, cabe = 12;
-export const inicia = (o) => { repinta = o.repinta; };
-export const hay = () => !!R.puede && !!(R.ejercicios?.length || R.desafios?.length);
+let R = { puede: false }, abierto = null, cuando = 0, repinta = () => {}, plegado = true, cabe = 12, modo = 'ejercicios';
+export const inicia = (o) => { repinta = o.repinta; P.inicia(o); };
+const conEj = () => !!(R.ejercicios?.length || R.desafios?.length || R.historico?.length);
+export const hay = () => !!R.puede && (conEj() || P.hay());
+export const pendientes = () => (hay() ? P.pendientes() : 0);
+// Desde la campana: «te ha retado» o el resultado de un duelo.
+export const duelo = (id) => { abierto = null; modo = 'preguntas'; return P.desdeAviso(id); };
 export const lista = () => { abierto = null; };
 export async function trae() {
-    if (!listo()) return; const r = await rpc('manada_retos'); if (!r?.puede) { R = { puede: false }; return; }
+    // Los duelos van aparte: si fallan, los desafíos de ejercicios siguen igual.
+    if (!listo()) return; const [r] = await Promise.all([rpc('manada_retos'), P.trae().catch((e) => console.warn('[duelos]', e?.message || e))]); if (!r?.puede) { R = { puede: false }; return; }
     await firma([...r.desafios.flatMap((d) => d.videos.map((v) => v.portada)), ...r.mes.map((x) => x.foto)]);
     const h = R.desafios?.find((d) => d.vieja && d.id === abierto && r.historico.some((x) => x.id === d.id)); if (h) r.desafios.push(h); // el del histórico que se está mirando
     R = r; cuando = Date.now();
@@ -20,8 +27,6 @@ export const viejo = () => Date.now() - cuando > 20000;
 
 // ── Fechas y nombres ──
 const Z = { timeZone: 'Europe/Madrid' };
-const dia = (t) => new Date(t).toLocaleDateString('es-ES', { weekday: 'long', day: 'numeric', month: 'long', ...Z }).replace(',', '');
-const hora = (t) => { const h = new Date(t).toLocaleTimeString('es-ES', { hour: 'numeric', minute: '2-digit', ...Z }); return `${dia(t)} a la${/^1:/.test(h) ? '' : 's'} ${h}`; };
 const hace = (t) => { const h = Math.floor((Date.now() - new Date(t)) / 36e5); return h < 1 ? 'Hace un momento' : h < 24 ? `Hace ${plural(h, 'hora', 'horas')}` : h < 48 ? 'Ayer' : `Hace ${Math.floor(h / 24)} días`; };
 const juntos = (l) => (l.length < 2 ? l.join('') : `${l.slice(0, -1).join(', ')} y ${l[l.length - 1]}`);
 const corto = (t) => String(t || '').trim().split(' ')[0];
@@ -66,7 +71,6 @@ function espera() {
 const turno = (desde, n) => dia(Math.max(Date.now(), +new Date(desde || 0)) + (n - 1) * SEMANA);
 
 // ── Podios ──
-const plaza = (n, g, m, nota) => `<li class="ds-pl ds-pl--${n}${g ? '' : ' ds-pl--no'}">${g ? `<span class="ds-pf">${g.slice(0, 3).map((x) => `<img src="${esc(x.src)}" alt="">`).join('')}${g.length > 3 ? `<i>+${g.length - 3}</i>` : ''}</span><b>${g.slice(0, 3).map((x) => esc(x.quien)).join(', ')}${g.length > 3 ? ` y ${g.length - 3} más` : ''}</b><small>${esc(m(g[0]))}</small>${nota || ''}` : '<small>Libre</small>'}<span class="ds-pb"><span class="ds-oc">Puesto </span>${n}</span></li>`;
 // El orden que publicó el equipo. Si alguien ya no está, su sitio queda vacío y nadie cambia de puesto.
 const orden = (d) => (d.orden || []).map((g) => g.map((id) => d.videos.find((v) => v.id === id)).filter(Boolean));
 const puesto = (d, v) => orden(d).findIndex((g) => g.includes(v)) + 1;
@@ -74,11 +78,10 @@ function podio(d) {
     const r = reto(d), g = orden(d), m = (v) => marca(r, v), pon = (l) => (l?.length ? l.map((v) => ({ ...v, src: cara(v) })) : null), casa = [...new Set(g.slice(0, 3).flat().filter((v) => v.casa).map((v) => v.perro))];
     return `<section class="ds-rr ds-pd"><h3>El podio de este desafío</h3><ol>${[1, 2, 3].map((n) => plaza(n, pon(g[n - 1]), m, n === 1 && /^Elegido/.test(d.nota) ? '<small class="ds-el">Elegido por el equipo</small>' : '')).join('')}</ol>${d.nota ? `<p class="ds-eq"><b>${esc(d.nota)}.</b>${d.por ? ` ${esc(d.por)}` : ''}</p>` : ''}<p>${casa.length ? `<b>¡${esc(juntos(casa))} ${casa.length > 1 ? 'están' : 'está'} en el podio!</b> ` : ''}Primero entra el mejor vídeo de cada familia. Si sobra un puesto, lo ocupa otro vídeo de una familia que ya está.</p></section>`;
 }
-function mes() {
-    const g = []; R.mes.forEach((x) => { const u = g[g.length - 1], y = { ...x, src: caraDe(x) }; if (u && u[0].puntos === x.puntos) u.push(y); else g.push([y]); });
-    const nom = new Date().toLocaleDateString('es-ES', { month: 'long', ...Z }), resto = g.slice(3).flatMap((l, i) => l.map((x) => ({ ...x, p: i + 4 })));
-    return `<section class="ds-rr ds-pd"><h3>Podio de ${nom}</h3><ol>${[1, 2, 3].map((n) => plaza(n, g[n - 1], (x) => plural(x.puntos, 'punto', 'puntos'))).join('')}</ol>${resto.length ? `<ul class="ds-pt">${resto.map((x) => `<li class="${x.yo ? 'yo' : ''}"><b>${x.p}</b><span>${esc(x.quien)}</span><b>${x.puntos}</b></li>`).join('')}</ul>` : ''}<p>Al terminar cada desafío: 4 puntos el primer puesto, 3 el segundo y 2 el tercero. Quien participa con un vídeo bien hecho y no llega al podio suma 1. El día 1 empieza de cero.</p><p>Este podio lo ve toda la manada: solo los nombres y los puntos.</p></section>`;
-}
+const mes = () => cuadro(`Podio de ejercicios · ${nomMes()}`, R.mes, '<p>Al terminar cada desafío: 4 puntos el primer puesto, 3 el segundo y 2 el tercero. Quien participa con un vídeo bien hecho y no llega al podio suma 1. El día 1 empieza de cero.</p>');
+// El general suma ejercicios y preguntas, y va arriba del todo (Carlos, 28/12).
+const general = () => (P.general() ? `${cuadro(`Podio general · ${nomMes()}`, P.general(), '', true)}<details class="du-d po-d"><summary>Cómo se suman los puntos</summary><dl class="ds-q du-q"><div><dt>Ejercicios</dt><dd>Al terminar cada desafío: 4 puntos el primer puesto, 3 el segundo y 2 el tercero. Quien participa con un vídeo bien hecho y no llega al podio suma 1.</dd></div>${P.hay() ? '<div><dt>Preguntas</dt><dd>1 punto por jugar un duelo. Si ganas, 3 más. Si empatáis, 1 más. Suma un duelo al día.</dd></div>' : ''}<div><dt>De quién son</dt><dd>De cada persona. El día 1 empieza de cero.</dd></div></dl><p>El podio general lo ve toda la manada: solo los nombres y los puntos.</p></details>` : '');
+const tipos = () => { const n = P.pendientes(); return P.hay() ? `<div class="du-ta" role="group" aria-label="Tipo de desafío">${[['ejercicios', 'Ejercicios'], ['preguntas', 'Preguntas']].map(([k, t]) => `<button type="button" data-ds="tipo" data-t="${k}" aria-pressed="${modo === k}">${t}${k === 'preguntas' && n ? `<i aria-label="${n} por jugar">${n}</i>` : ''}</button>`).join('')}</div>` : ''; };
 
 // ── Un desafío por dentro ──
 function bloque(d, p) {
@@ -106,9 +109,9 @@ function dentro(c, d) {
 export function pinta(c) {
     if (!cuando) { c.innerHTML = '<div class="fm"><p class="fm-fin">Cargando…</p></div>'; return; }
     if ([...c.querySelectorAll('video')].some((v) => !v.paused)) return;
-    const d = abierto && R.desafios.find((x) => x.id === abierto); if (d) return dentro(c, d); abierto = null;
+    const d = abierto && R.desafios.find((x) => x.id === abierto); if (d) return dentro(c, d); abierto = null; const cab = general() + tipos(); if (P.hay() && (modo === 'preguntas' || !conEj())) { modo = 'preguntas'; return P.pinta(c, cab); }
     const l = R.desafios.filter((d) => !d.vieja).sort((a, b) => fin(a) - fin(b));
-    c.innerHTML = `<div class="fm"><section class="ds-in"><h2>Desafíos de la semana</h2><p>Una familia desafía con su vídeo y las demás suben el suyo. Cada desafío dura una semana. Aquí salen los de los ejercicios de ${esc(mios())}.</p></section>
+    c.innerHTML = `<div class="fm">${cab}<section class="ds-in"><h2>Desafíos de la semana</h2><p>Una familia desafía con su vídeo y las demás suben el suyo. Cada desafío dura una semana. Aquí salen los de los ejercicios de ${esc(mios())}.</p></section>
         ${espera()}${l.map(cartel).join('') || '<p class="ds-na">Ahora no hay ningún desafío de tus ejercicios. Puedes proponer el primero.</p>'}
         ${R.ejercicios.length ? `<section class="ds-t ds-t2 ds-po"><div><h3>¿Y si lo propones tú?</h3><p>Elige un ejercicio de ${esc(mios())} y sube tu vídeo haciéndolo. Sale en el momento, con su foto y tu nombre. Si ya hay uno de ese ejercicio, el tuyo queda en la lista de espera.</p></div><button type="button" class="eg-btn" data-ds="propone">Proponer un desafío</button></section>` : ''}
         ${historico()}${mes()}<p class="fm-fin">Cada desafío solo lo ven las familias que trabajan ese ejercicio.</p></div>`;
@@ -221,6 +224,7 @@ const HACER = {
         const id = b.dataset.id; if (!R.desafios.some((d) => d.id === id)) { const d = await rpc('manada_reto_uno', { p_id: id }); if (!d) return A().toast('Este desafío ya no está.', 'error'); await firma(d.videos.map((v) => v.portada)); R.desafios.push({ ...d, vieja: true }); }
         abierto = id; repinta(); scrollTo({ top: 0 }); document.querySelector('.ds-vo')?.focus({ preventScroll: true });
     },
+    tipo: (b) => { modo = b.dataset.t; repinta(); document.querySelector(`.du-ta [data-t=${modo}]`)?.focus({ preventScroll: true }); if (viejo()) return trae().then(repinta); },
     mas: () => { const n = cabe; cabe += 12; repinta(); document.querySelectorAll('.ds-hi [data-id]')[n]?.focus({ preventScroll: true }); },
     lista: () => { document.querySelectorAll('#mn-muro video').forEach((v) => v.pause()); const de = abierto; abierto = null; repinta(); const f = document.querySelector(`[data-ds=abre][data-id="${de}"]`); f?.scrollIntoView({ block: 'center' }); f?.focus({ preventScroll: true }); },
     propone, como: () => como(actual()), sube: (b) => { const d = actual(); otro(d, ej(d.codigo).perros.find((p) => p.id === b.dataset.p)); },
