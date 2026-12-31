@@ -3545,8 +3545,18 @@ function abrirLaIsla() {
     url.searchParams.set('perro_id', perro.id);
     url.searchParams.set('cliente_id', state.cliente.id);
     url.searchParams.set('origen', 'cliente_activo');
+    _enLaIsla = perro.id;
     window.open(url.toString(), '_blank', 'noopener');
 }
+
+// La evaluación se hace en una ventana encima: al volver, que ya se vea la nueva.
+let _enLaIsla = null;
+document.addEventListener('visibilitychange', () => {
+    if (document.visibilityState !== 'visible' || !_enLaIsla) return;
+    const id = _enLaIsla; _enLaIsla = null;
+    if (id !== state.perroSeleccionadoId) return;
+    if (state.currentTab === 'salud') cargarTabSalud(); else precargarBloqueoEvaluacion(id);
+});
 
 async function cargarTabSalud() {
     // Al (re)entrar al tab Salud, arrancar siempre en Bienestar.
