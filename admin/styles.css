@@ -6384,3 +6384,7 @@ body {
 #admin-mensajes-feed .admin-entry__pin:focus-visible{ outline:2px solid #B9D46A; border-radius:6px; }
 #admin-mensajes-feed .admin-entry__head{ order:3; display:flex; gap:8px; margin-left:auto; font:400 12px/1.6 var(--font-body); color:#C9C4B2; }
 #admin-mensajes-feed .admin-entry__tag:not(:has(.ex-name)){ display:none; }
+
+/* La manada se modera en su propia página: se entra desde la cabecera de Seguimiento (30/12/2026). */
+.seguimiento-cab{ display:flex; align-items:center; justify-content:space-between; gap:12px; }
+.seguimiento-manada{ display:inline-flex; align-items:center; min-height:40px; color:var(--color-text); text-decoration:none; }

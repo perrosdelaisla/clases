@@ -223,7 +223,7 @@ async function fin() {
     const s = !n ? 'No pasa nada. Aquí estaré.' : baja ? 'Cuéntaselo al equipo y lo vemos juntos. Ahora, a descansar.' : `${S.trq ? CARAS[S.trq - 1] + ' ' : ''}${n} ${n === 1 ? 'ejercicio apuntado' : 'ejercicios apuntados'} para ${esc(nombrePerro())}.`;
     pinta(`<div class="eg-fin">${dice(t, s)}
         ${n ? semana() : ''}${n ? `<ul class="eg-res">${S.hechos.map((h) => `<li><span>${esc(h.f.ejercicios.nombre)}</span>${puntos(h.f)}</li>`).join('')}</ul>` : ''}</div>
-        <div class="eg-pie">${baja ? '<button type="button" class="eg-btn eg-btn--b" data-eg="equipo">Escribir al equipo</button>' : ''}<button type="button" class="eg-btn" data-eg="salir">Terminar</button>${sePuedeQuitar() ? '<button type="button" class="eg-quita" data-eg="deshacer">Me he equivocado, quitarlo</button>' : ''}</div>`, !n ? 'hola' : baja ? 'descansa' : 'salta');
+        <div class="eg-pie">${baja ? '<button type="button" class="eg-btn eg-btn--b" data-eg="equipo">Escribir al equipo</button>' : n && window.PdliFotos?.listo() ? '<button type="button" class="eg-btn eg-btn--b" data-eg="comparte">Compartir con la manada</button>' : ''}<button type="button" class="eg-btn" data-eg="salir">Terminar</button>${sePuedeQuitar() ? '<button type="button" class="eg-quita" data-eg="deshacer">Me he equivocado, quitarlo</button>' : ''}</div>`, !n ? 'hola' : baja ? 'descansa' : 'salta');
     if (n && !baja) {
         confeti();
         const s = $('[data-india]', raiz); s.innerHTML = ''; s.classList.add('eg-celebra');
@@ -253,6 +253,12 @@ async function toque(e) {
     if (a === 'atras') return inicio();
     if (a === 'quitar-equipo') { await cerrar(); return App().escribeEquipo('Hoy he apuntado un entreno por error. ¿Podéis quitarlo? '); }
     if (a === 'empezar') { S.guiado = true; { const orden = [...new Set(entrenables().map((f) => App().pestana(f).nombre))]; S.cola = entrenables().filter((f) => S.sel.has(f.id)).sort((x, z) => orden.indexOf(App().pestana(x).nombre) - orden.indexOf(App().pestana(z).nombre)); } S.i = 0; return ejercicio(); }
+    if (a === 'comparte') {
+        b.disabled = true; b.textContent = 'Compartiendo…';
+        try { await window.PdliFotos.progreso({ n: S.hechos.length, ...cifras() }); b.textContent = 'Compartido con la manada'; }
+        catch (e) { b.disabled = false; b.textContent = 'Compartir con la manada'; App().toast(e?.visible ? e.message : 'No hemos podido compartirlo. Inténtalo de nuevo.', 'error'); }
+        return;
+    }
     if (a === 'equipo') {
         const N = S.hechos.map((h) => h.f.ejercicios.nombre), lista = N.length > 1 ? `${N.slice(0, -1).join(', ')} y ${N.at(-1)}, y` : `${N[0]} y`;
         const t = `Hoy hemos entrenado ${lista} a ${nombrePerro()} le ha costado un poco. Os cuento: `;

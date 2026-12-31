@@ -9,7 +9,7 @@
 
 import { getSupabase, getSessionConTimeout } from '../js/supabase.js';
 import * as agenda from './agenda/api.js?v=17';
-import * as stats from './stats/api.js?v=6';
+import * as stats from './stats/api.js?v=7';
 import * as catalogo from './catalogo/api.js?v=6';
 import { CATEGORIA_LABEL, ORDEN_CATEGORIAS } from './catalogo-labels.js';
 import { initSwipeTabs } from '../js/swipe-tabs.js';
@@ -484,7 +484,7 @@ function renderClienteCard(c) {
     const estadoRaw = (c.estado || '').toLowerCase();
     const badgeClass = badgeClassFor(estadoRaw);
     const badgeLabel = estadoRaw
-        ? estadoRaw.charAt(0).toUpperCase() + estadoRaw.slice(1)
+        ? (ESTADO_NOMBRE[estadoRaw] || estadoRaw.charAt(0).toUpperCase() + estadoRaw.slice(1))
         : 'Sin estado';
 
     return `
@@ -500,6 +500,9 @@ function renderClienteCard(c) {
         </li>
     `;
 }
+
+// En la base sigue siendo 'veterano'; a la vista es el título que se gana (30/12/2026).
+const ESTADO_NOMBRE = { veterano: 'Perro de la Isla', ex_cliente: 'Ex cliente' };
 
 function badgeClassFor(estado) {
     switch (estado) {
@@ -3699,7 +3702,7 @@ async function cargarTodoStats() {
         cargarDoughnut('modalidad', () => stats.obtenerDistribucionModalidad(rango), 'chart-modalidad', 'tabla-modalidad'),
         cargarDoughnut('origen',    () => stats.obtenerDistribucionOrigen(rango),    'chart-origen',    'tabla-origen'),
         cargarDoughnut('guias',     () => stats.obtenerDistribucionGuias(rango),     'chart-guias',     'tabla-guias'),
-        cargarDoughnut('clientes',  () => stats.obtenerDistribucionClientes(),       'chart-clientes'),
+        cargarDoughnut('clientes',  async () => (await stats.obtenerDistribucionClientes()).map((x) => ({ ...x, label: ESTADO_NOMBRE[x.label] || x.label })),       'chart-clientes'),
         cargarBarrasCitasMes(),
         cargarLlamadasStats(rango),
         cargarVickyStats(rango),

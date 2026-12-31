@@ -24,6 +24,8 @@ export const hoy = () => (A()?.state?.perros || []).flatMap((p) => fiestas(p));
 function aviso() {
     hoy().forEach((f) => A().ofreceAviso({
         id: `cumple_${f.perroId}_${new Date().getFullYear()}_${f.tipo}`, urgente: true, alegre: true, unBoton: true, ctaLabel: '', ctaAccion: null,
+        // Al abrirlo, y no antes: la Manada puede tardar unos segundos en contestar.
+        prepara: (p) => { if (window.PdliFotos?.listo() && !window.PdliFotos.cumpleCompartido(f)) { p.ctaLabel = 'Compartir en La manada'; p.ctaAccion = () => { A().cierraAviso(); window.PdliFotos.compartirCumple(f); }; } },
         texto: f.tipo === 'nac' ? `¡Hoy ${f.perro} cumple ${anios(f.anios)}! Felicidades a toda la casa.`
             : `Hoy hace ${anios(f.anios)} que ${f.perro} llegó a casa. Felicidades: todo lo que habéis construido desde entonces empezó ese día.`,
     }));

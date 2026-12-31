@@ -284,6 +284,7 @@ async function arrancarSesion(session) {
         ]);
         state.perros = perros;
         state.citas = citas;
+        window.PdliFotos?.arranca(); // qué tiene esta cuenta en la Manada; si no contesta, la app sigue igual
 
         // Recuperar perro seleccionado de sesión previa si sigue siendo válido
         const guardado = sessionStorage.getItem(STORAGE_PERRO_KEY);
@@ -510,6 +511,7 @@ function bindEventos() {
     // badge VETERANO en la barra Manada), edición de mis datos discreta en esa
     // barra, y vuelta a la Manada desde la rutina clásica del veterano.
     document.getElementById('hero-categoria-chip')?.addEventListener('click', abrirModalCategoria);
+    document.getElementById('hero-cats')?.addEventListener('click', (e) => { if (e.target.closest('[data-cat]')) abrirModalCategoria(); });
     document.getElementById('hero-badge-veterano')?.addEventListener('click', abrirModalCategoria);
     // #hero-editar-manada ahora es ítem del menú del avatar → lo maneja
     // ejecutarItemAvatar('hero-editar-manada'). Sin binding directo (evita doble).
@@ -1179,6 +1181,7 @@ async function cerrarSesion() {
     }
     cerrarMenuAvatar();
     showScreen('login');
+    if (window.PdliFotos?.hay()) location.reload(); // que no quede nada de la Manada para quien entre después
 }
 
 function toggleMenuAvatar() {
@@ -1216,6 +1219,7 @@ function ejecutarItemAvatar(id) {
     }
     else if (id === 'hero-editar-manada') { cerrarMenuAvatar(); abrirModalEditarMisDatos(); }
     else if (id === 'avisos-btn') alternarAvisos();
+    else if (id === 'manada-perfil-btn') { cerrarMenuAvatar(); window.PdliFotos?.perfil(); }
     // "Ver el tutorial" (lo monta tutorial.js dentro del menú): abre el tour.
     else if (id === 'btn-tutorial') { cerrarMenuAvatar(); window.PdliTour?.abrir?.(0); }
 }
@@ -1649,6 +1653,7 @@ function indiaAbre() {
     const p = _jaimePendiente;
     if (p?.fijo) { p.ctaAccion(); return; }
     _jaimeAvisoActual = p || _jaimeRespaldo;
+    _jaimeAvisoActual?.prepara?.(_jaimeAvisoActual);
     if (p) {
         const m = indiaMemo();
         m.dia = formatearFechaLocal(new Date());
@@ -4483,12 +4488,12 @@ function renderManada() {
             </div>
             <div class="mn-card" role="button" tabindex="0" data-mn-card="guias">
                 <span class="mn-card__ic">${IC_GUIAS}</span>
-                <span class="mn-card__tx"><span class="mn-card__t">Guías para entender a tu perro</span><span class="mn-card__s">Las gratuitas, y ventaja de la Manada en el resto</span></span>
+                <span class="mn-card__tx"><span class="mn-card__t">Guías para entender a tu perro</span><span class="mn-card__s">${window.PdliManada?.prestadas() ? 'Las seis, abiertas durante dos meses' : window.PdliManada?.hay() ? 'Las gratuitas, y el resto a mitad de su valor' : 'Las gratuitas, y ventaja de la Manada en el resto'}</span></span>
                 <span class="mn-card__arr" aria-hidden="true">${IC_ARROW}</span>
             </div>
         </div>
 
-        <div class="mn-sep"><span class="mn-sep__l"></span><span class="mn-sep__t">Incluido · Acceso de lanzamiento</span><span class="mn-sep__l"></span></div>
+        ${window.PdliManada?.hay() ? window.PdliManada.bloque() : `<div class="mn-sep"><span class="mn-sep__l"></span><span class="mn-sep__t">Incluido · Acceso de lanzamiento</span><span class="mn-sep__l"></span></div>
 
         <div class="mn-cards mn-cards--soon">
             <div class="mn-card mn-card--soon">
@@ -4506,7 +4511,7 @@ function renderManada() {
                 <span class="mn-card__tx"><span class="mn-card__t">Clase online de mantenimiento</span><span class="mn-card__s">Una cada tres meses, incluida</span></span>
                 <span class="mn-badge mn-badge--soon">PRÓXIMAMENTE</span>
             </div>
-        </div>
+        </div>`}
 
         <div class="mn-foot">TU PERRO MERECE SER FELIZ <span class="mn-foot__hoy">HOY</span></div>
     `;
@@ -4515,6 +4520,7 @@ function renderManada() {
     // handlers DELEGADOS bound una sola vez sobre #manada-home (ver bindEventos),
     // no aquí — así renderManada puede re-ejecutarse sin acumular listeners ni
     // romper el desplegable.
+    window.PdliTitulo?.pinta();
     cont.querySelectorAll('[data-mn-card]').forEach((el) => {
         el.addEventListener('keydown', (ev) => {
             if (ev.key === 'Enter' || ev.key === ' ') {
@@ -4527,6 +4533,7 @@ function renderManada() {
 }
 
 function onManadaCard(kind) {
+    if (window.PdliManada?.CARTAS.includes(kind)) return window.PdliManada.abre(kind);
     if (kind === 'entreno') return entrarRutinaClasica();
     if (kind === 'bienestar') return showTab('salud');
     if (kind === 'reservar') return showTab('reservar');
@@ -4571,20 +4578,24 @@ const CATEGORIA_PASOS = [
     { key: 'inactivo', t: 'INACTIVO',  s: 'Protocolo a medias — se puede retomar' },
     { key: 'veterano', t: 'VETERANO',  s: 'Protocolo completado. Bienvenido a la Manada' },
 ];
+// Con la Manada, «veterano» pasa a verse como el título que se gana (Charly, 27/12). En la base sigue siendo 'veterano'.
+const CATEGORIA_TITULO = { t: 'SOY UN PERRO DE LA ISLA', s: 'Al completar las 8 clases' };
 const CATEGORIA_LABEL_CLIENTE = { consulta: 'Consulta', activo: 'Activo', inactivo: 'Inactivo', veterano: 'Veterano' };
 
 function abrirModalCategoria() {
     const actual = state.cliente?.estado || 'activo';
     const cont = document.getElementById('modal-categoria-camino');
     if (cont) {
+        const hay = window.PdliManada?.hay();
         cont.innerHTML = CATEGORIA_PASOS.map((p) => {
             const on = p.key === actual;
+            if (hay && p.key === 'veterano') p = { ...p, ...CATEGORIA_TITULO };
             return `
                 <div class="cat-step${on ? ' is-now' : ''}">
                     <span class="cat-step__dot" aria-hidden="true"></span>
                     <span class="cat-step__tx">
                         <span class="cat-step__t">${p.t}${on ? ' <span class="cat-step__now">AHORA</span>' : ''}</span>
-                        <span class="cat-step__s">${p.s}</span>
+                        <span class="cat-step__s">${p.s}</span>${hay ? window.PdliManada.categoria(p.key) : ''}
                     </span>
                 </div>`;
         }).join('');
@@ -4597,7 +4608,19 @@ function abrirModalCategoria() {
 function renderCategoriaAcceso() {
     const chip = document.getElementById('hero-categoria-chip');
     if (!chip) return;
-    const est = state.cliente?.estado;
+    const est = state.cliente?.estado, cats = document.getElementById('hero-cats');
+    if (cats) cats.hidden = true;
+    if (window.PdliManada?.hay()) {
+        chip.hidden = true;
+        const insignia = document.getElementById('hero-badge-veterano'); if (insignia) insignia.textContent = CATEGORIA_TITULO.t;
+        if (cats) {
+            // Quien ya terminó no lleva ninguna encendida: manda el título.
+            cats.innerHTML = ['activo', 'inactivo'].map((k) => `<button type="button" data-cat="${k}"${k === est ? ' class="on" aria-current="true"' : ''}>${CATEGORIA_LABEL_CLIENTE[k]}</button>`).join('');
+            cats.hidden = false;
+        }
+        window.PdliTitulo?.pinta();
+        return;
+    }
     if (esVeterano() || esExCliente() || !est) { chip.hidden = true; return; }
     chip.textContent = CATEGORIA_LABEL_CLIENTE[est] || 'Tu categoría';
     chip.hidden = false;
@@ -4678,7 +4701,7 @@ async function renderRutinaPerroSeleccionado() {
     // Entrada "Guías": accesible para clientes activos y veteranos.
     const est = state.cliente?.estado;
     document.getElementById('btn-guias-clasica')?.toggleAttribute('hidden',
-        !(est === 'activo' || est === 'veterano'));
+        !(est === 'activo' || est === 'veterano' || window.PdliManada?.hay()));
 
     // Foto
     if (perro.foto_url) {
@@ -5105,6 +5128,7 @@ async function escaleraAvanzar(asignadoId) {
         if (state.rutinaModo === 'progreso') renderAnilloProgreso();
         const esc = _escaleraCache.get(asignadoId);
         toast(esc && esc.completa ? '🎉 ¡Escalera completa!' : '🌴 Peldaño superado. ¡Un paso más!');
+        if (esc) window.PdliFotos?.paso({ hecho: esc.completa ? esc.total : esc.paso_actual.orden - 1, total: esc.total, completa: !!esc.completa });
     } catch (e) {
         console.error('[escalera] avanzar:', e);
         toast('No hemos podido avanzar. Inténtalo de nuevo.', 'error');
@@ -6556,7 +6580,7 @@ function stRenderPodio(data, perro) {
     const card = document.getElementById('st-card-podio');
     const cont = document.getElementById('st-podio');
     if (!card || !cont) return;
-    if (!data) { card.hidden = true; return; }
+    if (!data || window.PdliManada?.cerrado()) { card.hidden = true; return; }
 
     const top = Array.isArray(data.top) ? data.top : [];
     // Nadie ha entrenado todavía en este periodo: un podio vacío del todo no
@@ -8630,6 +8654,7 @@ async function onSubmitAgregarPerro(ev) {
 
         cerrarModal('modal-agregar-perro');
         toast('Perro añadido');
+        if (window.PdliFotos?.listo()) window.PdliFotos.presentar();
     } catch (e) {
         console.error('[agregar-perro] error:', e);
         if (err) {
@@ -11206,7 +11231,7 @@ async function prepararVideoGrande() {
     await procesarVideoFile(comprimido.size < file.size ? comprimido : file, true);
 }
 
-async function comprimirVideo(file, onProgreso) {
+async function comprimirVideo(file, onProgreso, maxSeg = VIDEO_MAX_SEG, bps = VIDEO_COMPRIMIR_BPS) {
     const url = URL.createObjectURL(file);
     const video = document.createElement('video');
     video.preload = 'auto';
@@ -11292,7 +11317,7 @@ async function comprimirVideo(file, onProgreso) {
             'video/webm',
         ];
         const mime = candidatos.find((m) => { try { return MediaRecorder.isTypeSupported(m); } catch (_) { return false; } }) || '';
-        const opciones = { videoBitsPerSecond: VIDEO_COMPRIMIR_BPS, audioBitsPerSecond: 64000 };
+        const opciones = { videoBitsPerSecond: bps, audioBitsPerSecond: 64000 };
         if (mime) opciones.mimeType = mime;
         rec = new MediaRecorder(stream, opciones);
 
@@ -11320,7 +11345,7 @@ async function comprimirVideo(file, onProgreso) {
         pintar();
 
         // Red de seguridad: si el video se atasca, cortamos igual.
-        guardia = setTimeout(() => { try { rec.stop(); } catch (_) {} }, (VIDEO_MAX_SEG + 15) * 1000);
+        guardia = setTimeout(() => { try { rec.stop(); } catch (_) {} }, (maxSeg + 15) * 1000);
         await fin;
         if (onProgreso) onProgreso(1);
 
@@ -12572,11 +12597,15 @@ window.PdliApp = {
         if (!ta.value.trim()) ta.value = t; // si ya tenía algo escrito, no se pisa
         ta.dispatchEvent(new Event('input')); ta.style.height = 'auto'; ta.style.height = Math.min(ta.scrollHeight, 170) + 'px'; ta.scrollTop = ta.scrollHeight; ta.focus({ preventScroll: true }); ta.setSelectionRange(ta.value.length, ta.value.length);
     },
+    video: { comprime: comprimirVideo, puede: soportaCompresionVideo, dura: leerDuracionVideo, directo: VIDEO_DIRECTO_MAX_BYTES, tope: VIDEO_COMPRIMIR_MAX_BYTES },
     // Desde Paseos: abre Mi progreso en el podio de ayudas.
     verPodio: (tipo) => {
+        if (window.PdliManada?.cerrado()) return toast('El podio se abre al volver a las clases');
         _podioCache.clear(); showTab('rutina'); cambiarRutinaModo('progreso'); document.querySelector(`[data-pd="${tipo}"]`)?.click();
         setTimeout(() => document.getElementById('st-card-podio')?.scrollIntoView({ block: 'center' }), 400);
     },
+    // Lo que cambia al saber qué tiene la cuenta en la Manada, sin mover a nadie de donde está.
+    categorias: () => { renderCategoriaAcceso(); if (!document.getElementById('manada-home').hidden) renderManada(); if (state.rutinaModo === 'progreso') stPodio(); }, rutina: entrarRutinaClasica,
     repinta: renderRutinaPerroSeleccionado, irA: showTab, chat: () => abrirChatJaime(), tutor: primerNombreTutor,
     chatIndia: { abre: () => abrirChatJaime(true), pinta: pintarMsgJaime, escribe: mostrarEscribiendoJaime, calla: quitarEscribiendoJaime, botones: botonesChatJaime },
     // Hecha la charla: fuera la zapatilla, y por hoy ningún otro aviso que no sea urgente.

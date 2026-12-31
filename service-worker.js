@@ -13,7 +13,7 @@
 // resuelve cada request al SW del scope más específico.
 // =====================================================================
 
-const CACHE_VERSION = 'v384';
+const CACHE_VERSION = 'v385';
 const CACHE_NAME = `clases-${CACHE_VERSION}`;
 
 const PRECACHE_URLS = [
@@ -31,6 +31,27 @@ const PRECACHE_URLS = [
     '/clases/js/india.js',
     '/clases/js/expresiva.js',
     '/clases/js/corre.js',
+    '/clases/css/manada.css',
+    '/clases/css/desafios.css',
+    '/clases/js/manada.js',
+    '/clases/js/titulo.js',
+    '/clases/js/ver.js',
+    '/clases/js/caratula.js',
+    '/clases/js/cumple.js',
+    '/clases/js/manada-datos.js',
+    '/clases/js/manada-hoja.js',
+    '/clases/js/manada-momentos.js',
+    '/clases/js/manada-avisos.js',
+    '/clases/js/manada-social.js',
+    '/clases/js/manada-regalos.js',
+    '/clases/js/manada-fotos.js',
+    '/clases/js/manada-fuera.js',
+    '/clases/js/sin-descarga.js',
+    '/clases/js/manada-retos.js',
+    '/clases/js/manada-desafios.js',
+    '/clases/js/manada-duelos.js',
+    '/clases/js/manada-podio.js',
+    '/clases/img/india-d3.webp',
     '/clases/img/india-cara.webp',
     '/clases/img/india-cara-duerme.webp',
     '/clases/img/ip-cabeza.webp',

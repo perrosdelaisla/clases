@@ -19,7 +19,7 @@ async function rpc(nombre, args) {
 
 const s = document.createElement('style');
 s.textContent = `#ps-marco{ display:block; width:calc(100% + 32px); margin:0 -16px; border:0; background:var(--c-bg, #F5EFE0); }
-body:has(#tab-paseos:not([hidden])) :is(.jaime-fab, .jaime-burbuja){ display:none !important; }
+body:not(.con-manada):has(#tab-paseos:not([hidden])) :is(.jaime-fab, .jaime-burbuja), body.con-manada:has(#tab-paseos:not([hidden]) #mn-paseos:not([hidden])) :is(.jaime-fab, .jaime-burbuja){ display:none !important; }
 #ps-priv{ margin:0 -16px; padding:12px 16px; background:var(--c-surface, #FBF7EC); color:var(--c-text, #1A1A1A); border-bottom:1px solid var(--c-hair, rgba(26,26,26,.1)); font:400 14px/1.45 Inter, sans-serif; }
 #ps-priv p{ margin:0 0 8px; } #ps-priv div{ display:flex; gap:8px; }
 #ps-priv button{ flex:1; min-height:44px; padding:8px 12px; border-radius:12px; border:1px solid var(--c-text, #1A1A1A); background:none; color:inherit; font:600 14px Inter, sans-serif; }
@@ -39,16 +39,33 @@ addEventListener('resize', alto);
 
 window.PdliPaseos = {
     puede: () => ['activo', 'inactivo', 'veterano'].includes(A()?.state.cliente?.estado),
-    abre() {
-        if (!marco()) document.getElementById('tab-paseos').innerHTML = '<iframe id="ps-marco" src="./paseos/index.html" title="Paseos Seguros" allow="geolocation"></iframe>';
+    // Con la Manada, la pestaña es de las dos: abre la parte que toque (js/manada-fotos.js).
+    abre() { if (window.PdliFotos?.hay()) window.PdliFotos.abre(); else this.marco(); },
+    marco() {
+        if (!marco()) (document.getElementById('mn-paseos') || document.getElementById('tab-paseos')).innerHTML = '<iframe id="ps-marco" src="./paseos/index.html" title="Paseos Seguros" allow="geolocation"></iframe>';
         // La política promete avisar antes de aplicar un cambio importante: se dice aquí, antes de que nadie publique nada.
         if (!localStorage.getItem(LEIDO) && !document.getElementById('ps-priv')) {
             marco().insertAdjacentHTML('beforebegin', '<div id="ps-priv" role="note"><p>Lo que publiques en Paseos lo ven los demás clientes con tu nombre, sin apellidos, y el de tu perro. Puedes ocultarlo en tu perfil de Paseos. Lo hemos sumado a la política de privacidad.</p><div><button type="button" data-privacidad>Leerla</button><button type="button" id="ps-priv-ok">Entendido</button></div></div>');
             document.getElementById('ps-priv-ok').onclick = () => { localStorage.setItem(LEIDO, '1'); document.getElementById('ps-priv').remove(); alto(); };
         }
+        else if (window.PdliFotos?.hay()) try { marco().contentWindow.alVolver?.(); } catch (_e) { /* aún cargando */ }
         scrollTo({ top: 0 }); requestAnimationFrame(alto);
     },
-    atras: () => { try { return !!marco()?.contentWindow.atras?.(); } catch (_e) { return false; } },
+    // Desde una publicación de la Manada: lleva a ese aviso o a esa ruta, cuando el marco termina de cargar.
+    async ensena(tipo, id) {
+        const sel = tipo === 'ruta' ? '.ruta-card' : '.avist-item';
+        for (let i = 0, modo = false; i < 60; i++) {
+            const w = marco()?.contentWindow, d = w?.document;
+            if (d?.readyState === 'complete' && w.showTabByName) {
+                if (!d.querySelector('#mapa.active')) w.showTabByName('mapa');
+                else if (w.map?.closePopup && !modo) { w.switchMapModeByName(tipo === 'ruta' ? 'rutas' : 'avistamientos'); modo = true; }
+                else if (modo && d.querySelector(`${sel}[data-id="${id}"]`)) return w.goToCard(id, sel);
+            }
+            await new Promise((ok) => setTimeout(ok, 200));
+        }
+        A().toast('Ese aviso ya no está en Paseos');
+    },
+    atras: () => { try { return !!marco()?.offsetParent && !!marco().contentWindow.atras?.(); } catch (_e) { return false; } },
     podio: () => A().verPodio('ayuda'),
 
     async datos() {
