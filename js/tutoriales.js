@@ -27,6 +27,7 @@ const quita = () => { marco()?.remove(); viendo = -1; antes?.isConnected && ante
 function atras() { if (!marco()) return; consume++; viendo < 0 ? quita() : lista(); history.back(); }
 function abre() {
     if (marco()) return;
+    try { localStorage.setItem('pdli_tutorial_invitado', '1'); } catch (_e) { /* India lo invitará igual */ } // ya los conoce: India no insiste
     const app = document.getElementById('screen-app'); antes = document.getElementById('avatar-btn');
     const d = document.createElement('div'); d.id = ID; d.setAttribute('role', 'dialog'); d.setAttribute('aria-modal', 'true'); d.setAttribute('aria-labelledby', 'tu-t');
     if (app?.dataset.theme === 'oscuro') d.className = 'osc';

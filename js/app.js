@@ -310,7 +310,7 @@ async function arrancarSesion(session) {
         await esperarIntro();
         showScreen('app');
         showTab(tabRecordada() || state.currentTab);
-        window.PdliPrivacidad?.edad(supabase); // solo mayores de 18: se confirma una vez
+        _edadLista = Promise.resolve(window.PdliPrivacidad?.edad(supabase)); // solo mayores de 18: se confirma una vez
     } catch (err) {
         // Error transitorio (red, timeout, un 401 que no llego a recuperarse):
         // NO es un problema de la cuenta, asi que no mandamos a error-vinculo.
@@ -1580,7 +1580,7 @@ function formatearFechaLocal(d) {
 // India está callada (Charly, 29/12/2026: «está todo el tiempo con algún
 // mensaje»): si tiene algo que decir trae algo en la boca (zapatilla: algo
 // pendiente; hueso: buena noticia) y la burbuja se abre solo al tocarla. La única que se abre sola es la bienvenida,
-// una vez en la vida.
+// una vez en la vida, y la invitación a los vídeos del tutorial, otra.
 // ───────────────────────────────────────────────────────────
 const JAIME_BIENVENIDA_KEY = 'jaime_bienvenida_vista';
 let _jaimeAvisoActual = null;   // { texto, ctaLabel, ctaAccion } o null
@@ -1713,10 +1713,47 @@ function mostrarBienvenidaJaime(perro) {
     // nueva), y las escaleras que tenga se las explica Charly en la clase.
     marcarNovedadRegistroVista();
     _escaleraCache.forEach((esc, id) => marcarEscaleraPresentada(id));
-    // Se abre sola esta única vez, y es el aviso de hoy.
+    // Se abre sola esta única vez, y es el aviso de hoy. Ya ofrece el tutorial.
     marcarBienvenidaJaimeVista();
+    marcarInvitacionTutorialVista();
     indiaMemo().dia = formatearFechaLocal(new Date());
     indiaGuarda();
+    abrirBurbujaJaime();
+}
+
+// Los cinco vídeos del tutorial (Charly, 31/12/2026: «un aviso en India, así los
+// manda al tutorial la primera vez que entran»). Se abre sola una vez por
+// aparato, a quien ya usaba la app. Si ya abrió el tutorial por su cuenta
+// (js/tutoriales.js guarda la misma clave), no sale.
+const TUTORIAL_INVITA_KEY = 'pdli_tutorial_invitado';
+let _tutorialInvitado = false, _tutorialEspera = false;
+var _edadLista;   // la pregunta de mayores de 18 (js/privacidad.js), pedida cuando la app ya está a la vista
+function invitacionTutorialVista() {
+    // Si localStorage falla, devolvemos true para no repetirla en cada entrada.
+    try { return _tutorialInvitado || localStorage.getItem(TUTORIAL_INVITA_KEY) === '1'; } catch (_e) { return true; }
+}
+function marcarInvitacionTutorialVista() {
+    _tutorialInvitado = true;
+    try { localStorage.setItem(TUTORIAL_INVITA_KEY, '1'); } catch (_e) { /* vale para esta sesión */ }
+}
+async function mostrarInvitacionTutorial() {
+    if (_tutorialEspera) return;
+    _tutorialEspera = true;
+    // Nunca debajo de la pantalla de mayores de 18: al tocarla, la burbuja se
+    // cierra sola y la invitación se perdería. Se espera a que contesten.
+    while (!_edadLista) await new Promise((ok) => setTimeout(ok, 400));   // la rutina se pinta antes de que se vea la app
+    try { await Promise.race([_edadLista, new Promise((ok) => setTimeout(ok, 6000))]); } catch (_e) { /* igual */ }
+    while (document.getElementById('pv-edad')) await new Promise((ok) => setTimeout(ok, 400));
+    _tutorialEspera = false;
+    // Si ya están en otra cosa, no se da por vista: sale en la próxima vuelta.
+    if (invitacionTutorialVista() || !document.getElementById('jaime-burbuja')?.hasAttribute('hidden')
+        || document.querySelector('.modal-pdli:not([hidden]), #tu-marco, #pv-marco, #gu-marco, #eg') || !document.getElementById('tab-rutina')?.offsetParent) return;
+    const nom = primerNombreTutor();
+    _jaimeAvisoActual = {
+        texto: `${nom ? `¡Hola, ${nom}!` : '¡Hola!'} ¿Sabéis todo lo que podéis hacer en la app? Os lo enseñamos en cinco vídeos cortos. Los tendréis siempre en el menú de vuestra inicial, arriba a la derecha.`,
+        ctaLabel: 'Ver los vídeos', ctaAccion: () => window.PdliTutoriales?.abre(),
+    };
+    marcarInvitacionTutorialVista();
     abrirBurbujaJaime();
 }
 
@@ -2416,6 +2453,9 @@ async function cargarAvisoJaime() {
         mostrarBienvenidaJaime(perro);
         return;
     }
+    // Invitación a los vídeos del tutorial (una vez). No corta: lo que venga
+    // detrás solo deja la marca y se lee al cerrar esta burbuja.
+    if (state.usuarioCliente && !invitacionTutorialVista()) mostrarInvitacionTutorial();
 
     // Se ofrecen por orden y gana el primero que pueda marcar; los urgentes
     // pasan por delante. Ninguno corta el paso a los siguientes.
