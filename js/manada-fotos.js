@@ -153,6 +153,8 @@ const HACER = {
     async entrar(_f, _c, b) {
         const n = document.getElementById('fm-no').value.trim(); if (!n) return A().toast('Escribe cómo quieres que te llamen', 'error');
         b.disabled = true; try { await rpc('manada_entrar', { p_nombre: n, p_normas: D.normas }); await carga(); pinta(); scrollTo({ top: 0 }); window.PdliManada.pintaMenu(); entra(); } finally { b.disabled = false; }
+        // Hasta aceptar las normas no se sabe qué desafíos tiene: sin esto, la pestaña «Desafíos» no salía hasta volver a abrir la app.
+        try { await Q.trae(); if (Q.hay() && A().state.currentTab === 'paseos') pinta(); } catch (e) { console.warn('[desafíos]', e?.message || e); }
     },
     reintenta: () => trae(true),
     async mas(_f, _c, b) { b.disabled = true; b.textContent = 'Cargando…'; try { await cargaMas(); } finally { pinta(); } },
