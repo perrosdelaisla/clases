@@ -1,6 +1,6 @@
 // La hoja que sube desde abajo, común a toda la Manada. Los botones llevan data-h; «no» cierra.
 // Si lo que hace el botón tarda (subir una foto), la hoja espera y avisa; si falla, no se pierde lo escrito.
-import { falla } from './manada-datos.js?v=ap1';
+import { falla } from './manada-datos.js?v=ap2';
 export const cierraHoja = () => document.getElementById('fm-hoja')?.remove();
 export function hoja(html, al) {
     cierraHoja();

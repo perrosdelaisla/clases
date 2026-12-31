@@ -1,10 +1,10 @@
 // El apoyo mensual a la manada (tanda 4, parte 3, 31/12/2026). Tono de Charly: se apoya a la manada, no se compra material.
 // La base dice si esta cuenta puede apoyar (cuenta.puedeApoyar); mientras diga que no, aquí no se dibuja nada.
 // El cobro es de Stripe: la app solo lleva hasta su página y vuelve. Nadie escribe su tarjeta aquí.
-import { supabase } from './supabase.js?v=ap1';
-import { indiaHTML } from './india.js?v=ap1';
-import { D, cuenta } from './manada-datos.js?v=ap1';
-import { hoja } from './manada-hoja.js?v=ap1';
+import { supabase } from './supabase.js?v=ap2';
+import { indiaHTML } from './india.js?v=ap2';
+import { D, cuenta } from './manada-datos.js?v=ap2';
+import { hoja } from './manada-hoja.js?v=ap2';
 export const VALOR = '4,99 €';
 const A = () => window.PdliApp, c = () => D.cuenta, a = () => c().apoyo || {};
 const dia = (t) => new Date(t).toLocaleDateString('es-ES', { day: 'numeric', month: 'long', timeZone: 'Europe/Madrid' });
@@ -30,7 +30,7 @@ export function invita() {
         <ul class="mv-l">${quePasa().map(li).join('')}</ul>
         <p class="ap-c">Se renueva cada mes, hasta que lo dejes. Puedes dejarlo cuando quieras desde la app, en el menú de la manada, y lo tendréis abierto hasta que termine el mes pagado. Si cambias de idea en los primeros 14 días, te devolvemos lo que pagaste.</p>
         <button type="button" class="eg-btn" data-h="si">Apoyar por ${VALOR} al mes</button><button type="button" class="eg-btn eg-btn--b" data-h="no">Ahora no</button>
-        <p class="ap-c">El pago se hace en la página segura de Stripe, que figura como vendedor con el nombre Link: así saldrá en tu banco y en los recibos. La app es de Carlos Antonio Acevedo, Perros de la Isla. ${siempre()}</p>`,
+        <p class="ap-c">El pago se hace en la página segura de Stripe, que figura como vendedor con el nombre Link: así saldrá en tu banco y en los recibos. La app es de Carlos Antonio Acevedo, Perros de la Isla. Para cualquier duda o para echarte atrás sin entrar en la app, escribe a clasesperrosdelaisla@gmail.com. ${siempre()}</p>`,
     async () => { location.href = (await pide('empezar')).url; return new Promise(() => {}); });
 }
 export function gestiona() {

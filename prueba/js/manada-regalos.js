@@ -1,8 +1,8 @@
 // Regalar o intercambiar (Charly, 27/12): juguetes, arneses que quedaron pequeños... Abierto a toda la manada.
 // Sin ventas, sin animales y sin collares de castigo, comida ni medicamentos: lo comprueba también la base.
-import * as R from './ver.js?v=ap1';
-import { D, esc, rpc, falla, firma, url, sube, prepara, tira } from './manada-datos.js?v=ap1';
-import { hoja, cierraHoja } from './manada-hoja.js?v=ap1';
+import * as R from './ver.js?v=ap2';
+import { D, esc, rpc, falla, firma, url, sube, prepara, tira } from './manada-datos.js?v=ap2';
+import { hoja, cierraHoja } from './manada-hoja.js?v=ap2';
 const A = () => window.PdliApp, MAX = 4;
 let app = {}, L = [];
 export function inicia(x) { app = x; }

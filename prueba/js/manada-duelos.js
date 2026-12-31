@@ -3,10 +3,10 @@
 // familia, y solo entra quien se apunta. Se enseña el tema, nunca qué ejercicios hace cada perro.
 // Aquí nunca llega la respuesta buena antes de contestar, ni lo que acertó la otra persona hasta que termina el duelo: lo guarda la base,
 // que también cuenta el minuto. Se contesta de memoria: salir de la pregunta o de la aplicación la da por fallada.
-import { D, esc, rpc, falla, firma, caraDe, listo } from './manada-datos.js?v=ap1';
-import { hoja, cierraHoja } from './manada-hoja.js?v=ap1';
-import { hora, nomMes, pts, cuadro } from './manada-podio.js?v=ap1';
-import * as R from './ver.js?v=ap1';
+import { D, esc, rpc, falla, firma, caraDe, listo } from './manada-datos.js?v=ap2';
+import { hoja, cierraHoja } from './manada-hoja.js?v=ap2';
+import { hora, nomMes, pts, cuadro } from './manada-podio.js?v=ap2';
+import * as R from './ver.js?v=ap2';
 const A = () => window.PdliApp, SEG = 60, N = 5;
 let Y = { puede: false }, repinta = () => {};
 export const inicia = (o) => { repinta = o.repinta; };

@@ -1,7 +1,7 @@
 // Los podios de puntos de la Manada (tanda 4, 31/12/2026): el general, el de ejercicios y el de preguntas se dibujan igual.
 // Por persona y de cero cada mes; en la base, los puntos quedan guardados con su fecha.
-import { esc, caraDe } from './manada-datos.js?v=ap1';
-import { plural } from './manada-retos.js?v=ap1';
+import { esc, caraDe } from './manada-datos.js?v=ap2';
+import { plural } from './manada-retos.js?v=ap2';
 const Z = { timeZone: 'Europe/Madrid' };
 export const dia = (t) => new Date(t).toLocaleDateString('es-ES', { weekday: 'long', day: 'numeric', month: 'long', ...Z }).replace(',', '');
 export const hora = (t) => { const h = new Date(t).toLocaleTimeString('es-ES', { hour: 'numeric', minute: '2-digit', ...Z }); return `${dia(t)} a la${/^1:/.test(h) ? '' : 's'} ${h}`; };

@@ -2,11 +2,11 @@
 // Un desafío en marcha por ejercicio; dura siete días y las subidas cierran 24 horas antes. Lo ve quien trabaja ese ejercicio.
 // Los resultados no llegan aquí hasta que el equipo publica el podio: la base solo manda los de casa. Cada vídeo se guarda tres
 // veces: el original con sonido, que solo ve el equipo; entero y acelerado, con el reloj; y un adelanto de cuatro segundos.
-import { D, esc, rpc, falla, firma, url, sube, tira, listo } from './manada-datos.js?v=ap1';
-import { hoja } from './manada-hoja.js?v=ap1';
-import * as P from './manada-duelos.js?v=ap1';
-import { dia, hora, nomMes, plaza, cuadro } from './manada-podio.js?v=ap1';
-import { RETOS, COMIDA, COMUNES, reto, reloj, marca, plural } from './manada-retos.js?v=ap1';
+import { D, esc, rpc, falla, firma, url, sube, tira, listo } from './manada-datos.js?v=ap2';
+import { hoja } from './manada-hoja.js?v=ap2';
+import * as P from './manada-duelos.js?v=ap2';
+import { dia, hora, nomMes, plaza, cuadro } from './manada-podio.js?v=ap2';
+import { RETOS, COMIDA, COMUNES, reto, reloj, marca, plural } from './manada-retos.js?v=ap2';
 const A = () => window.PdliApp, ADEL = 4, DIA = 864e5, SEMANA = 7 * DIA, MAX_SEG = 625, CARA = './img/india-cara.webp';
 let R = { puede: false }, abierto = null, cuando = 0, repinta = () => {}, plegado = true, cabe = 12, modo = 'ejercicios';
 export const inicia = (o) => { repinta = o.repinta; P.inicia(o); };

@@ -1,7 +1,7 @@
 // Moderar la Manada (tanda 4): lo que avisan las familias y lo último que se publicó. Todo pasa por funciones de la
 // base que comprueban que quien pregunta es del equipo. De una conversación privada solo llega lo que alguien avisó.
-import { getSupabase, getSessionConTimeout } from '../js/supabase.js?v=ap1';
-import * as Q from './desafios.js?v=ap1';
+import { getSupabase, getSessionConTimeout } from '../js/supabase.js?v=ap2';
+import * as Q from './desafios.js?v=ap2';
 const supabase = getSupabase('admin'), $ = (i) => document.getElementById(i);
 const esc = (t) => String(t ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
 const dia = (t) => new Date(t).toLocaleString('es-ES', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit', timeZone: 'Europe/Madrid' });

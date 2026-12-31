@@ -1,7 +1,7 @@
 // Los desafíos en el panel (Charly, 30/12/2026): la app ordena los vídeos por su resultado y propone el podio; el equipo los mira,
 // corrige lo que esté mal, cambia el orden si no está de acuerdo y publica. Nada se publica solo. Todo pasa por funciones de la
 // base que comprueban que quien pregunta es del equipo. Las reglas son las mismas que ven las familias: ../js/manada-retos.js.
-import { reto, puestos as ordena, rellena, valor, marca, plural, COMUNES } from '../js/manada-retos.js?v=ap1';
+import { reto, puestos as ordena, rellena, valor, marca, plural, COMUNES } from '../js/manada-retos.js?v=ap2';
 const DIA = 864e5, Z = { timeZone: 'Europe/Madrid' }, CARA = '../img/india-cara.webp', $ = (i) => document.getElementById(i);
 const esc = (t) => String(t ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
 let R = null, url = {}, H = {}, seg = 'marcha', abre = null, suyo = {}, por = {}, plegado = true; // suyo: el orden que ha cambiado el equipo, todavía sin publicar. abre: { id, q }, la caja abierta de un vídeo

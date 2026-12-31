@@ -6,8 +6,8 @@
 // Es el único valor que hay que cambiar: todo lo demás se reparte en proporción.
 export const DURA = 4;
 
-import { crea, presentacion, E, lim, mezcla, quieta, gira, ANCLA, ALTO, S } from './corre.js?v=ap1';
-import { PIEZAS } from './india.js?v=ap1';
+import { crea, presentacion, E, lim, mezcla, quieta, gira, ANCLA, ALTO, S } from './corre.js?v=ap2';
+import { PIEZAS } from './india.js?v=ap2';
 const { sin, PI, min, max } = Math;
 const ROJO = '#D91B1D', OLIVA = '#6B7A3A', NEGRO = '#1A1A1A', CREMA = '#F5EFE0';
 const esc = (t) => String(t ?? '').replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);

@@ -6,9 +6,9 @@
 //   Cliente de antes, cargado del 28/12/2026 al 31/01/2027: figura inactivo, con dos meses como si fuera activo.
 //   Terminó las 8 clases: la manada y el podio, para siempre.
 //   Apoya y ya hizo clases (js/apoyo.js): todo, con las seis guías mientras apoye. Si la base no deja apoyar, no se nombra.
-import { indiaHTML } from './india.js?v=ap1';
-import { D } from './manada-datos.js?v=ap1';
-import { puede, apoya, vuelta, VALOR } from './apoyo.js?v=ap1';
+import { indiaHTML } from './india.js?v=ap2';
+import { D } from './manada-datos.js?v=ap2';
+import { puede, apoya, vuelta, VALOR } from './apoyo.js?v=ap2';
 const A = () => window.PdliApp, c = () => D.cuenta;
 const hay = () => c().nivel !== 'no', muro = () => c().nivel === 'muro', bienvenida = () => !!c().bienvenida;
 const cerrado = () => hay() && c().estado === 'inactivo' && !bienvenida() && !apoya();
