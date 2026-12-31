@@ -136,6 +136,13 @@ function presentar(antes) { if (!listo()) return ver('fotos'); const p = perro()
 function paso(x) { if (listo() && perro()) M.compartir('¿Lo contamos a la manada?', M.cuerpo(base({ tipo: 'paso', ...x })), { tipo: 'paso', perroId: perro().id, datos: x }, envio); }
 const progreso = (p) => publica({ tipo: 'progreso', perroId: perro()?.id, datos: p });
 const fin = () => (listo() ? M.fin(base({ tipo: 'fin' }), { tipo: 'fin', perroId: perro()?.id }, envio) : ver('fotos'));
+// Desde Salud: lo que ha subido el bienestar (Charly, 31/12). Solo se ofrece si algo subió, y nunca se dice lo que no.
+const hayMejora = (evs) => dentro() && M.mejorasDe(evs).length > 0;
+function mejora(evs) {
+    const p = perro(); if (!p) return; if (!listo()) return ver('fotos');
+    const otra = D.fotos.some((f) => f.propia && f.tipo === 'mejora' && f.perroId === p.id);
+    M.compartir(`¿Compartimos la mejora de ${C.corto(p)}?`, M.cuerpo(base({ tipo: 'mejora', mejoras: M.mejorasDe(evs) })), { tipo: 'mejora', perroId: p.id }, { ...envio, nota: ` Solo sale lo que ha mejorado, sin vuestras respuestas.${otra ? ' Sustituye a la que ya habíais compartido.' : ''}` });
+}
 // Desde Paseos: un peligro o una ruta que la familia puede compartir.
 const compartePaseo = (x) => { if (listo()) V.hoja(x, envio); };
 function verEnPaseos(a) { R.cierraTodo(); vista = 'paseos'; pinta(); window.PdliPaseos.marco(); window.PdliPaseos.ensena(a.tipo, a.ref); }
@@ -242,5 +249,5 @@ async function empieza() {
 // Con la Manada delante se mira cada 12 segundos; en el resto de la app, cada minuto.
 let vuelta = 0; setInterval(() => { vuelta += 1; if (!document.hidden && (A().state.currentTab === 'paseos' || vuelta % 5 === 0)) S.mira(); }, 12000);
 document.addEventListener('visibilitychange', () => { if (!document.hidden) S.mira(); });
-window.PdliFotos = { hay, abre, arranca, atras: () => false, listo, ver, enPaseos: () => vista === 'paseos', perfil: () => (listo() ? S.familia(D.yo.id) : ver('fotos')), compartirCumple, cumpleCompartido, presentar, paso, progreso, fin, compartePaseo, compartido: (ref) => D.fotos.some((f) => f.propia && f.aviso?.ref === ref), finPuesto: () => D.fotos.some((f) => f.propia && f.hito?.tipo === 'fin' && f.perroId === perro()?.id) };
+window.PdliFotos = { hay, abre, arranca, atras: () => false, listo, ver, enPaseos: () => vista === 'paseos', perfil: () => (listo() ? S.familia(D.yo.id) : ver('fotos')), compartirCumple, cumpleCompartido, presentar, paso, progreso, fin, hayMejora, mejora, compartePaseo, compartido: (ref) => D.fotos.some((f) => f.propia && f.aviso?.ref === ref), finPuesto: () => D.fotos.some((f) => f.propia && f.hito?.tipo === 'fin' && f.perroId === perro()?.id) };
 if (A()?.state.cliente) arranca();

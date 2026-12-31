@@ -4,26 +4,30 @@ import { supabase } from './supabase.js';
 import { esc, prepara, MAX_VIDEO } from './manada-datos.js';
 import { hoja } from './manada-hoja.js';
 const A = () => window.PdliApp;
-export const SALUDOS = { hola: ['¡Bienvenidos!', '¡Qué alegría veros!', '¡A disfrutar!'], fin: ['¡Enhorabuena!', '¡Qué equipo!', '¡Seguid así!'] };
+export const SALUDOS = { hola: ['¡Bienvenidos!', '¡Qué alegría veros!', '¡A disfrutar!'], fin: ['¡Enhorabuena!', '¡Qué equipo!', '¡Seguid así!'], mejora: ['¡Enhorabuena!', '¡Qué equipo!', '¡Seguid así!'] };
 const DIMS = [['fisica', 'Física'], ['emocional', 'Emocional'], ['social', 'Social'], ['cognitiva', 'Cognitiva']];
 export const PAPEL = Array.from({ length: 16 }, (_, i) => `<i style="left:${(i * 37 + 5) % 97}%;top:${(i * 23 + 4) % 58}%;--g:${i * 47}deg;--k:${['#E8B62D', '#D91B1D', '#fff', '#F5EFE0'][i % 4]}"></i>`).join('');
 // #t=0.1: así el iPhone enseña el primer fotograma y no un cuadro negro.
 export const video = (u, portada) => (u ? `<video controls playsinline preload="metadata"${portada ? ` poster="${esc(portada)}"` : ''} src="${esc(u)}#t=0.1"></video>` : '<p class="fm-novideo">El vídeo no se ha podido cargar.</p>');
 
+const suben = (l) => (l?.length ? `<div class="fin-m"><b>Lo que hemos mejorado</b>${l.map(([n, x]) => `<span>${esc(n)} <em>+${esc(x)}</em></span>`).join('')}</div>` : '');
+// Lo que subió entre la primera evaluación y la última. «evs» viene de la más nueva a la más vieja.
+export const mejorasDe = (evs) => { const u = evs?.[0], p = evs?.[evs.length - 1]; return evs?.length > 1 ? DIMS.map(([k, n]) => [n, Math.round((Number(u[`score_${k}`]) || 0) - (Number(p[`score_${k}`]) || 0))]).filter(([, x]) => x > 0) : []; };
 export function cuerpo(f) {
     const h = f.hito, p = esc(f.perro);
     if (h.tipo === 'consejo') return `<div class="co"><span class="co-s">Consejo de la semana</span>${f.video ? video(f.video) : f.src ? `<img src="${esc(f.src)}" alt="Foto del consejo">` : ''}</div>`;
     if (h.tipo === 'paso') { const fin = h.completa; return `<div class="fm-l${fin ? ' fm-l--ya' : ''}">${fin ? PAPEL : ''}<pdli-india solo animo="${fin ? 'encantada' : 'orgullosa'}"></pdli-india><h2>${fin ? '¡Escalera completa!' : '¡Paso superado!'}</h2><p>${p} ha superado ${fin ? `los ${h.total} pasos` : `el paso ${h.hecho} de ${h.total}`}</p><span class="fm-ba"><i style="width:${Math.min(100, h.hecho / (h.total || 1) * 100)}%"></i></span></div>`; }
     if (h.tipo === 'hola') return `<div class="fm-l fm-l--ya">${PAPEL}<img class="fm-cu" src="${esc(f.cara)}" alt="Foto de ${p}"><h2>¡Hola, manada!</h2><p>Os presentamos a ${p}</p></div>`;
-    return `<div class="fm-l fm-l--ya">${PAPEL}<img class="fm-cu" src="${esc(f.cara)}" alt="Foto de ${p}"><h2>¡Soy un Perro de la Isla!</h2><p>${p} y su familia han completado las 8 clases</p>${h.mejoras?.length ? `<div class="fin-m"><b>Lo que hemos mejorado</b>${h.mejoras.map(([n, x]) => `<span>${esc(n)} <em>+${esc(x)}</em></span>`).join('')}</div>` : ''}</div>`;
+    if (h.tipo === 'mejora') return `<div class="fm-l">${PAPEL}<img class="fm-cu" src="${esc(f.cara)}" alt="Foto de ${p}"><h2>¡Mirad cómo mejoramos!</h2><p>El bienestar de ${p}, desde su primera evaluación</p>${suben(h.mejoras)}</div>`;
+    return `<div class="fm-l fm-l--ya">${PAPEL}<img class="fm-cu" src="${esc(f.cara)}" alt="Foto de ${p}"><h2>¡Soy un Perro de la Isla!</h2><p>${p} y su familia han completado las 8 clases</p>${suben(h.mejoras)}</div>`;
 }
 const CAMPO = '<label>Cuenta algo <em>(si quieres)</em><input id="fm-tx" maxlength="90" autocomplete="off" placeholder="Escribe algo corto"></label>';
 const BOTONES = '<button type="button" class="eg-btn" data-h="si">Compartir en La manada</button><button type="button" class="eg-btn eg-btn--b" data-h="no">Ahora no</button>';
 const texto = (h) => h.querySelector('#fm-tx').value.trim();
 
 // Se ve cómo va a quedar y la familia decide. «vista» es el dibujo; «pub», lo que se guarda.
-export function compartir(titulo, vista, pub, { quien, publica }) {
-    return hoja(`<h2 id="fm-ht">${esc(titulo)}</h2><div class="av-pv">${vista}</div>${CAMPO}<p>La verán otras familias como <b>${esc(quien)}</b>.</p>${BOTONES}`,
+export function compartir(titulo, vista, pub, { quien, publica, nota = '' }) {
+    return hoja(`<h2 id="fm-ht">${esc(titulo)}</h2><div class="av-pv">${vista}</div>${CAMPO}<p>La verán otras familias como <b>${esc(quien)}</b>.${nota}</p>${BOTONES}`,
         (_b, h) => publica({ ...pub, texto: texto(h) }));
 }
 
@@ -32,8 +36,7 @@ export function compartir(titulo, vista, pub, { quien, publica }) {
 export async function fin(f, pub, { quien, publica }) {
     let evs = [];
     try { evs = (await supabase.rpc('listar_evaluaciones_perro', { p_perro_id: pub.perroId })).data || []; } catch (_e) { /* sin evaluaciones */ }
-    const ult = evs[0], pri = evs[evs.length - 1];
-    const mejoras = evs.length > 1 ? DIMS.map(([k, n]) => [n, Math.round((Number(ult[`score_${k}`]) || 0) - (Number(pri[`score_${k}`]) || 0))]).filter(([, x]) => x > 0) : [];
+    const mejoras = mejorasDe(evs);
     const ve = (con) => cuerpo({ ...f, hito: { tipo: 'fin', mejoras: con ? mejoras : [] } });
     const h = hoja(`<h2 id="fm-ht">¿Compartimos el título?</h2><div class="av-pv">${ve(true)}</div>
         ${mejoras.length ? '<label class="fin-c"><input type="checkbox" id="fin-ev" checked> Enseñar lo que hemos mejorado</label>' : ''}

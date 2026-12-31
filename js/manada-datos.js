@@ -84,7 +84,7 @@ export function tarjeta(f) {
     if (f.tipo === 'cumple') { x.cumple = { tipo: d.tipo === 'casa' ? 'casa' : 'nac', anios: n(d.anios) }; x.src = x.cara; }
     if (f.tipo === 'paso') x.hito = { tipo: 'paso', hecho: n(d.hecho), total: n(d.total), completa: !!d.completa };
     if (f.tipo === 'hola' || f.tipo === 'consejo') x.hito = { tipo: f.tipo };
-    if (f.tipo === 'fin') x.hito = { tipo: 'fin', mejoras: (d.mejoras || []).map(([k, v]) => [String(k), n(v)]) };
+    if (f.tipo === 'fin' || f.tipo === 'mejora') x.hito = { tipo: f.tipo, mejoras: (d.mejoras || []).map(([k, v]) => [String(k), n(v)]) };
     if (f.aviso) x.aviso = { ...f.aviso, zona: d.zona || 'Mallorca', foto: urlAviso(f.aviso.foto) };
     return x;
 }
@@ -124,7 +124,7 @@ export async function publica({ tipo, texto = '', perroId = null, foto = null, v
         if (foto) f = await sube(foto); if (video) v = await sube(video);
         const id = await rpc('manada_publicar', { p: { tipo, texto, perro_id: perroId, foto: f, video: v, datos, ref } });
         const x = await una(id).catch(() => null); if (x) pon(x); else await carga();
-        if (['fin', 'hola', 'peligro', 'ruta'].includes(tipo)) D.fotos = D.fotos.filter((y) => y.id === id || !(y.propia && y.tipo === tipo && (ref ? y.aviso?.ref === ref : y.perroId === perroId)));
+        if (['fin', 'mejora', 'hola', 'peligro', 'ruta'].includes(tipo)) D.fotos = D.fotos.filter((y) => y.id === id || !(y.propia && y.tipo === tipo && (ref ? y.aviso?.ref === ref : y.perroId === perroId)));
         return id;
     } catch (e) { tira(f, v); throw e; }
 }

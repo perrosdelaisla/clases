@@ -499,6 +499,7 @@ function bindEventos() {
     document.getElementById('btn-iniciar-evaluacion')?.addEventListener('click', abrirLaIsla);
     document.getElementById('btn-iniciar-evaluacion-empty')?.addEventListener('click', abrirLaIsla);
     document.getElementById('btn-nueva-evaluacion')?.addEventListener('click', abrirLaIsla);
+    document.getElementById('btn-compartir-mejora')?.addEventListener('click', () => _evsSalud && window.PdliFotos?.mejora(_evsSalud.evs));
 
     // Foto del perro
     const fotoBtn = document.getElementById('perro-foto-btn');
@@ -3618,7 +3619,16 @@ async function cargarTabSalud() {
         </li>
     `).join('');
 
+    _evsSalud = { perro: perro.id, evs: data };
+    ofrecerMejora();
     contentEl.removeAttribute('hidden');
+}
+
+// «Compartir la mejora» en la Manada: solo con dos evaluaciones o más, si algo subió y la cuenta puede entrar.
+let _evsSalud = null;
+function ofrecerMejora() {
+    const b = document.getElementById('btn-compartir-mejora');
+    if (b) b.hidden = !(_evsSalud?.perro === state.perroSeleccionadoId && window.PdliFotos?.hayMejora?.(_evsSalud.evs));
 }
 
 function formatearFechaSalud(iso) {
@@ -12615,7 +12625,7 @@ window.PdliApp = {
         setTimeout(() => document.getElementById('st-card-podio')?.scrollIntoView({ block: 'center' }), 400);
     },
     // Lo que cambia al saber qué tiene la cuenta en la Manada, sin mover a nadie de donde está.
-    categorias: () => { renderCategoriaAcceso(); if (!document.getElementById('manada-home').hidden) renderManada(); if (state.rutinaModo === 'progreso') stPodio(); }, rutina: entrarRutinaClasica,
+    categorias: () => { renderCategoriaAcceso(); ofrecerMejora(); if (!document.getElementById('manada-home').hidden) renderManada(); if (state.rutinaModo === 'progreso') stPodio(); }, rutina: entrarRutinaClasica,
     repinta: renderRutinaPerroSeleccionado, irA: showTab, chat: () => abrirChatJaime(), tutor: primerNombreTutor,
     chatIndia: { abre: () => abrirChatJaime(true), pinta: pintarMsgJaime, escribe: mostrarEscribiendoJaime, calla: quitarEscribiendoJaime, botones: botonesChatJaime },
     // Hecha la charla: fuera la zapatilla, y por hoy ningún otro aviso que no sea urgente.

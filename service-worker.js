@@ -13,7 +13,7 @@
 // resuelve cada request al SW del scope más específico.
 // =====================================================================
 
-const CACHE_VERSION = 'v387';
+const CACHE_VERSION = 'v388';
 const CACHE_NAME = `clases-${CACHE_VERSION}`;
 
 const PRECACHE_URLS = [
@@ -164,6 +164,8 @@ async function networkFirstHTML(req) {
         red,
         new Promise((r) => setTimeout(() => r(null), HTML_ESPERA_MS)),
     ]);
+    // La copia de prueba, cuando ya no está: a la app. La home servida en esa dirección no encuentra sus archivos y se quedaba en la portada.
+    if (ganador && ganador.status === 404 && new URL(req.url).pathname.startsWith('/clases/prueba/')) return Response.redirect('/clases/', 302);
     return (ganador && ganador.ok) ? ganador : cached;
 }
 
