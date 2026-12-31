@@ -310,6 +310,7 @@ async function arrancarSesion(session) {
         await esperarIntro();
         showScreen('app');
         showTab(tabRecordada() || state.currentTab);
+        window.PdliPrivacidad?.edad(supabase); // solo mayores de 18: se confirma una vez
     } catch (err) {
         // Error transitorio (red, timeout, un 401 que no llego a recuperarse):
         // NO es un problema de la cuenta, asi que no mandamos a error-vinculo.
@@ -2100,9 +2101,11 @@ function mostrarAvisoGrabacion() {
 function grabacionPendiente() {
     return state.cliente?.grabacion_estado === 'solicitado' && esPrincipal();
 }
+// Con el permiso dado también se queda en el menú, para poder retirarlo (31/12/2026).
+const grabacionDada = () => state.cliente?.grabacion_estado === 'concedido' && esPrincipal();
 function pintarMenuGrabacion() {
     const b = document.getElementById('grabacion-btn');
-    if (b) b.hidden = !grabacionPendiente();
+    if (b) b.hidden = !(grabacionPendiente() || grabacionDada());
 }
 
 function abrirModalGrabacion() {
@@ -2110,31 +2113,44 @@ function abrirModalGrabacion() {
     const btn = document.getElementById('grab-autorizar');
     if (chk) chk.checked = false;
     if (btn) btn.disabled = true;
+    const dado = grabacionDada();
+    document.getElementById('grab-pedir').hidden = dado;
+    document.getElementById('grab-dado').hidden = !dado;
     abrirModal('modal-grabacion');
 }
 
+// Versión del texto que se enseña arriba, en index.html: se guarda con la respuesta. Si el texto cambia, sube.
+const GRABACION_TEXTO = 2;
 async function responderGrabacion(nuevo) {
+    const retira = grabacionDada();
     const btnAut = document.getElementById('grab-autorizar');
     const btnNo = document.getElementById('grab-nogracias');
     if (btnAut) btnAut.disabled = true;
     if (btnNo) btnNo.disabled = true;
+    const btnRet = document.getElementById('grab-retirar');
+    if (btnRet) btnRet.disabled = true;
     try {
-        const { error } = await supabase.rpc('set_grabacion_consentimiento', { nuevo });
+        const { error } = await supabase.rpc('responder_grabacion', { p_si: nuevo === 'concedido', p_version: GRABACION_TEXTO });
         if (error) throw error;
         if (state.cliente) state.cliente.grabacion_estado = nuevo;
         cerrarModal('modal-grabacion');
         cerrarBurbujaJaime();
         cargarAvisoJaime();
         if (nuevo === 'concedido') segToast('¡Gracias! Ya podemos preparar tu resumen después de la clase.');
+        else if (retira) segToast('Permiso retirado. Ya no grabaremos tus clases.');
+        pintarMenuGrabacion();
     } catch (e) {
         console.error('[grabacion] no se pudo guardar el permiso:', e);
         segToast('No se pudo guardar. Inténtalo de nuevo.');
         if (btnAut) btnAut.disabled = false;
+    } finally {
         if (btnNo) btnNo.disabled = false;
+        if (btnRet) btnRet.disabled = false;
     }
 }
 
 function bindGrabacionCliente() {
+    document.getElementById('grab-retirar')?.addEventListener('click', () => responderGrabacion('rechazado'));
     const chk = document.getElementById('grab-check-input');
     const btnAut = document.getElementById('grab-autorizar');
     const btnNo = document.getElementById('grab-nogracias');

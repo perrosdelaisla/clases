@@ -152,7 +152,7 @@ body.vr{ overflow:hidden; }
 .tpc b{ font:400 16px/1.02 'Bebas Neue',sans-serif; text-wrap:balance; }
 .tpc > span{ display:flex; align-items:center; gap:5px; } .tpc .tp-b{ flex:1; margin:0; gap:2px; } .tpc .tp-b i{ height:4px; background:rgba(245,239,224,.3); } .tpc .tp-b i.on{ background:#E8B62D; } .tpc--si .tp-b i.on{ background:#fff; }
 .tpc em{ font:800 10px/1 Inter,sans-serif; font-style:normal; letter-spacing:0; }
-.home .dBp .cover:not(.is-manada):has(.tpc) .cover-fotobtn{ top:14px; bottom:auto; left:14px; right:auto; }
+.home .dBp .cover:not(.is-manada):has(.tpc) .cover-fotobtn{ z-index:6; top:62px; bottom:auto; right:18px; }
 .tp{ display:block; width:100%; min-height:0; height:auto; margin:0; padding:11px 14px; border:2px solid #E8B62D; border-radius:16px; background:rgba(20,18,14,.88); color:#F5EFE0; text-align:left; text-transform:none; letter-spacing:0; }
 .home .dBp .cover .cbot .cats .tp.tp--si{ display:flex; border-color:#F5EFE0; background:#D91B1D; }
 .home .dBp .cover .cbot .cats .tp small{ color:#F5EFE0; margin-top:5px; } .home .dBp .cover .cbot .cats .tp .tp-f em{ color:#E8B62D; }

@@ -18,8 +18,8 @@
     <link rel="stylesheet" href="./css/home.css?v=39">
     <link rel="stylesheet" href="./css/home-bridge.css?v=55">
     <link rel="stylesheet" href="./css/seguimiento.css?v=5">
-    <link rel="stylesheet" href="./css/entreno.css?v=8">
-    <link rel="stylesheet" href="./css/manada.css?v=1">
+    <link rel="stylesheet" href="./css/entreno.css?v=9">
+    <link rel="stylesheet" href="./css/manada.css?v=2">
     <link rel="stylesheet" href="./css/desafios.css?v=1">
 </head>
 <body class="app-cliente">
@@ -1113,13 +1113,23 @@
                 <svg viewBox="0 0 24 24" stroke="currentColor" fill="none" stroke-width="2" stroke-linecap="round" aria-hidden="true"><line x1="6" y1="6" x2="18" y2="18"/><line x1="18" y1="6" x2="6" y2="18"/></svg>
             </button>
             <h2 id="modal-grabacion-titulo">Permiso para grabar la clase</h2>
-            <p class="modal-pdli__lead">Para poder dejarte un resumen escrito de todo lo que trabajamos, tu adiestrador graba la clase. La grabación recoge sobre todo su voz, aunque puede oírse también lo que se diga a su alrededor. Usamos el audio solo para transcribirlo y lo eliminamos en cuanto tu resumen está listo. La transcripción, sin tu nombre ni tus datos, nos sirve además para formar a nuestro equipo. Este permiso cubre todas las clases de tu pack y puedes retirarlo cuando quieras.</p>
-            <label class="grab-check" style="display:flex;gap:10px;align-items:flex-start;cursor:pointer;margin:8px 0 18px">
-                <input type="checkbox" id="grab-check-input" style="margin-top:3px;flex:none">
-                <span>He leído lo anterior y doy mi permiso para grabar las clases de mi pack.</span>
-            </label>
-            <button type="button" class="btn btn-primary" id="grab-autorizar" disabled>Autorizar</button>
-            <button type="button" id="grab-nogracias" style="display:block;margin:14px auto 0;background:none;border:none;color:#6b7280;text-decoration:underline;cursor:pointer;font:inherit">No, gracias</button>
+            <div id="grab-pedir">
+                <p class="modal-pdli__lead">Tu adiestrador graba la clase con un micrófono que lleva él, para dejarte un resumen escrito y anotar tus objetivos en la rutina. Puede oírse también a quienes estéis cerca.</p>
+                <p class="modal-pdli__lead">Pasamos el audio a texto y preparamos el resumen con ayuda de inteligencia artificial (Claude, de Anthropic), y lo revisa una persona. El audio se elimina después. El texto se guarda en tu ficha y no se muestra en la app.</p>
+                <p class="modal-pdli__lead">Avisa a quien vaya a estar en la clase. Si alguien no quiere, dínoslo y no grabamos. Es opcional: si dices que no, tus clases siguen igual. Vale para las clases de tu pack y puedes retirarlo aquí mismo cuando quieras. <a href="#" role="button" data-privacidad style="color:#B5161A">Política de privacidad</a></p>
+                <label class="grab-check" style="display:flex;gap:10px;align-items:flex-start;cursor:pointer;margin:8px 0 18px">
+                    <input type="checkbox" id="grab-check-input" style="margin-top:3px;flex:none">
+                    <span>He leído lo anterior y doy mi permiso para grabar y transcribir las clases de mi pack.</span>
+                </label>
+                <button type="button" class="btn btn-primary" id="grab-autorizar" disabled>Autorizar</button>
+                <button type="button" id="grab-nogracias" style="display:block;min-height:44px;margin:6px auto 0;background:none;border:none;color:#6b7280;text-decoration:underline;cursor:pointer;font:inherit">No, gracias</button>
+            </div>
+            <div id="grab-dado" hidden>
+                <p class="modal-pdli__lead"><b>Nos diste permiso para grabar tus clases.</b> Si lo retiras, dejamos de grabarlas desde ahora. Tus clases y los resúmenes que ya tienes siguen igual.</p>
+                <p class="modal-pdli__lead">Si quieres que borremos también las transcripciones que ya tenemos, escríbenos por Mensajes.</p>
+                <button type="button" class="btn btn-primary" id="grab-retirar">Retirar el permiso</button>
+                <button type="button" data-close style="display:block;min-height:44px;margin:6px auto 0;background:none;border:none;color:#6b7280;text-decoration:underline;cursor:pointer;font:inherit">Dejarlo como está</button>
+            </div>
         </div>
     </div>
 
@@ -1678,6 +1688,7 @@
 
             <div class="familia-invitar">
                 <h3 class="familia-invitar__titulo">Invitar a un familiar</h3>
+                <p class="familia-nota">Solo mayores de 18 años. Usamos su nombre y su correo para enviarle el acceso.</p>
                 <div class="form-field">
                     <label class="form-field__label" for="familia-inv-nombre">Nombre *</label>
                     <input type="text" class="input-pdli" id="familia-inv-nombre" maxlength="120" autocapitalize="words" placeholder="Nombre del familiar">
@@ -1963,7 +1974,7 @@
     <div class="toast" id="toast" hidden role="status" aria-live="polite"></div>
 
     <script src="./js/vendor/supabase.umd.js?v=2"></script>
-    <script type="module" src="./js/app.js?v=230"></script>
+    <script type="module" src="./js/app.js?v=231"></script>
     <script src="./js/sin-descarga.js?v=1"></script>
     <script src="./js/gira-yt.js?v=2"></script>
     <script type="module" src="./js/novedades.js?v=1"></script>
@@ -1972,7 +1983,7 @@
     <script type="module" src="./js/charla.js?v=1"></script>
     <script type="module" src="./js/cumple.js?v=2"></script>
     <script type="module" src="./js/pack.js?v=1"></script>
-    <script type="module" src="./js/privacidad.js?v=4"></script>
+    <script type="module" src="./js/privacidad.js?v=5"></script>
     <script type="module" src="./js/guias.js?v=5"></script>
     <script type="module" src="./js/paseos.js?v=2"></script>
     <script type="module" src="./js/manada.js?v=1"></script>

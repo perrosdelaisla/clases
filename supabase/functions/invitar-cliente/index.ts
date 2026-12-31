@@ -88,6 +88,8 @@ async function enviarCorreo(email: string, nombre: string, codigo: string): Prom
         '',
         'Si no recibes bien el correo, revisa la carpeta de spam.',
         'Si no has solicitado esto, puedes ignorar este mensaje.',
+        'Usamos tu nombre y tu correo para darte acceso a la app. La app es solo para mayores de 18 años.',
+        `Qué hacemos con tus datos: ${APP_URL}#privacidad`,
         '',
         'Un saludo,',
         'El equipo de Perros de la Isla',
@@ -121,8 +123,8 @@ async function enviarCorreo(email: string, nombre: string, codigo: string): Prom
       .step-row td.num-cell { width: 44px !important; }
       .step-num { width: 36px !important; height: 36px !important; line-height: 36px !important; font-size: 18px !important; }
     }
-    a { color: #C8102E; }
-    .code-num::selection { background: #C8102E; color: #F5EFE0; }
+    a { color: #D91B1D; }
+    .code-num::selection { background: #D91B1D; color: #F5EFE0; }
   </style>
 </head>
 <body style="margin:0; padding:0; background-color:#F5EFE0; -webkit-text-size-adjust:100%; -ms-text-size-adjust:100%;">
@@ -148,7 +150,7 @@ async function enviarCorreo(email: string, nombre: string, codigo: string): Prom
           <!-- Brand lockup -->
           <tr>
             <td align="center" style="padding: 0 24px 6px 24px;">
-              <p style="margin:0; font-family: Arial, Helvetica, sans-serif; font-size:22px; line-height:1.1; font-weight:700; letter-spacing:3px; text-transform:uppercase; color:#C8102E;">
+              <p style="margin:0; font-family: Arial, Helvetica, sans-serif; font-size:22px; line-height:1.1; font-weight:700; letter-spacing:3px; text-transform:uppercase; color:#D91B1D;">
                 Perros de la Isla
               </p>
             </td>
@@ -164,7 +166,7 @@ async function enviarCorreo(email: string, nombre: string, codigo: string): Prom
           <!-- Red accent line -->
           <tr>
             <td align="center" style="padding: 0 24px 24px 24px;">
-              <table role="presentation" cellpadding="0" cellspacing="0" border="0"><tr><td style="width:36px; height:2px; background-color:#C8102E; font-size:0; line-height:0;">&nbsp;</td></tr></table>
+              <table role="presentation" cellpadding="0" cellspacing="0" border="0"><tr><td style="width:36px; height:2px; background-color:#D91B1D; font-size:0; line-height:0;">&nbsp;</td></tr></table>
             </td>
           </tr>
 
@@ -192,7 +194,7 @@ async function enviarCorreo(email: string, nombre: string, codigo: string): Prom
               <table role="presentation" class="step-row" width="100%" cellpadding="0" cellspacing="0" border="0">
                 <tr>
                   <td class="num-cell" valign="top" width="56" style="width:56px;">
-                    <div class="step-num" style="width:40px; height:40px; line-height:40px; background-color:#C8102E; color:#F5EFE0; font-family: Arial, Helvetica, sans-serif; font-size:20px; font-weight:700; text-align:center; border-radius:999px;">1</div>
+                    <div class="step-num" style="width:40px; height:40px; line-height:40px; background-color:#D91B1D; color:#F5EFE0; font-family: Arial, Helvetica, sans-serif; font-size:20px; font-weight:700; text-align:center; border-radius:999px;">1</div>
                   </td>
                   <td valign="top" style="padding:4px 0 0 0;">
                     <p style="margin:0 0 6px 0; font-family: Arial, Helvetica, sans-serif; font-size:13px; font-weight:700; letter-spacing:1.5px; text-transform:uppercase; color:#6B7A3A;">Paso 1</p>
@@ -229,7 +231,7 @@ async function enviarCorreo(email: string, nombre: string, codigo: string): Prom
               <table role="presentation" class="step-row" width="100%" cellpadding="0" cellspacing="0" border="0">
                 <tr>
                   <td class="num-cell" valign="top" width="56" style="width:56px;">
-                    <div class="step-num" style="width:40px; height:40px; line-height:40px; background-color:#C8102E; color:#F5EFE0; font-family: Arial, Helvetica, sans-serif; font-size:20px; font-weight:700; text-align:center; border-radius:999px;">2</div>
+                    <div class="step-num" style="width:40px; height:40px; line-height:40px; background-color:#D91B1D; color:#F5EFE0; font-family: Arial, Helvetica, sans-serif; font-size:20px; font-weight:700; text-align:center; border-radius:999px;">2</div>
                   </td>
                   <td valign="top" style="padding:4px 0 0 0;">
                     <p style="margin:0 0 6px 0; font-family: Arial, Helvetica, sans-serif; font-size:13px; font-weight:700; letter-spacing:1.5px; text-transform:uppercase; color:#6B7A3A;">Paso 2</p>
@@ -248,15 +250,15 @@ async function enviarCorreo(email: string, nombre: string, codigo: string): Prom
             <td class="px" align="center" style="padding: 20px 40px 0 96px;">
               <table role="presentation" class="btn" width="100%" cellpadding="0" cellspacing="0" border="0" style="border-collapse:separate;">
                 <tr>
-                  <td align="center" bgcolor="#C8102E" style="background-color:#C8102E; border-radius:10px; mso-padding-alt:0;">
+                  <td align="center" bgcolor="#D91B1D" style="background-color:#D91B1D; border-radius:10px; mso-padding-alt:0;">
                     <!--[if mso]>
-                    <v:roundrect xmlns:v="urn:schemas-microsoft-com:vml" xmlns:w="urn:schemas-microsoft-com:office:word" href="${inviteLink}" style="height:56px;v-text-anchor:middle;width:420px;" arcsize="18%" stroke="f" fillcolor="#C8102E">
+                    <v:roundrect xmlns:v="urn:schemas-microsoft-com:vml" xmlns:w="urn:schemas-microsoft-com:office:word" href="${inviteLink}" style="height:56px;v-text-anchor:middle;width:420px;" arcsize="18%" stroke="f" fillcolor="#D91B1D">
                       <w:anchorlock/>
                       <center style="color:#FFFFFF;font-family:Arial,Helvetica,sans-serif;font-size:18px;font-weight:700;">Abrir la app</center>
                     </v:roundrect>
                     <![endif]-->
                     <!--[if !mso]><!-- -->
-                    <a href="${inviteLink}" target="_blank" style="display:block; padding:20px 28px; font-family: Arial, Helvetica, sans-serif; font-size:18px; font-weight:700; line-height:1; color:#FFFFFF; text-decoration:none; border-radius:10px; background-color:#C8102E; mso-hide:all;">
+                    <a href="${inviteLink}" target="_blank" style="display:block; padding:20px 28px; font-family: Arial, Helvetica, sans-serif; font-size:18px; font-weight:700; line-height:1; color:#FFFFFF; text-decoration:none; border-radius:10px; background-color:#D91B1D; mso-hide:all;">
                       Abrir la app
                     </a>
                     <!--<![endif]-->
@@ -276,7 +278,7 @@ async function enviarCorreo(email: string, nombre: string, codigo: string): Prom
               <table role="presentation" class="step-row" width="100%" cellpadding="0" cellspacing="0" border="0">
                 <tr>
                   <td class="num-cell" valign="top" width="56" style="width:56px;">
-                    <div class="step-num" style="width:40px; height:40px; line-height:40px; background-color:#C8102E; color:#F5EFE0; font-family: Arial, Helvetica, sans-serif; font-size:20px; font-weight:700; text-align:center; border-radius:999px;">3</div>
+                    <div class="step-num" style="width:40px; height:40px; line-height:40px; background-color:#D91B1D; color:#F5EFE0; font-family: Arial, Helvetica, sans-serif; font-size:20px; font-weight:700; text-align:center; border-radius:999px;">3</div>
                   </td>
                   <td valign="top" style="padding:4px 0 0 0;">
                     <p style="margin:0 0 6px 0; font-family: Arial, Helvetica, sans-serif; font-size:13px; font-weight:700; letter-spacing:1.5px; text-transform:uppercase; color:#6B7A3A;">Paso 3</p>
@@ -298,8 +300,11 @@ async function enviarCorreo(email: string, nombre: string, codigo: string): Prom
               <p style="margin:0 0 10px 0; font-family: Arial, Helvetica, sans-serif; font-size:14px; line-height:1.55; color:#5B5B5B;">
                 Si no recibes bien el correo, revisa la carpeta de spam.
               </p>
-              <p style="margin:0; font-family: Arial, Helvetica, sans-serif; font-size:14px; line-height:1.55; color:#5B5B5B;">
+              <p style="margin:0 0 10px 0; font-family: Arial, Helvetica, sans-serif; font-size:14px; line-height:1.55; color:#5B5B5B;">
                 Si no has solicitado esto, puedes ignorar este mensaje.
+              </p>
+              <p style="margin:0; font-family: Arial, Helvetica, sans-serif; font-size:14px; line-height:1.55; color:#5B5B5B;">
+                Usamos tu nombre y tu correo para darte acceso a la app. La app es solo para mayores de 18 años. <a href="${APP_URL}#privacidad" style="color:#D91B1D;">Qué hacemos con tus datos</a>.
               </p>
             </td>
           </tr>
@@ -319,7 +324,7 @@ async function enviarCorreo(email: string, nombre: string, codigo: string): Prom
           <!-- FOOTER -->
           <tr>
             <td class="px" align="center" style="padding: 0 40px;">
-              <table role="presentation" cellpadding="0" cellspacing="0" border="0"><tr><td style="width:24px; height:2px; background-color:#C8102E; font-size:0; line-height:0;">&nbsp;</td></tr></table>
+              <table role="presentation" cellpadding="0" cellspacing="0" border="0"><tr><td style="width:24px; height:2px; background-color:#D91B1D; font-size:0; line-height:0;">&nbsp;</td></tr></table>
             </td>
           </tr>
           <tr><td style="font-size:0; line-height:0; height:14px;">&nbsp;</td></tr>
