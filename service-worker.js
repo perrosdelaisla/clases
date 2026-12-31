@@ -13,7 +13,7 @@
 // resuelve cada request al SW del scope más específico.
 // =====================================================================
 
-const CACHE_VERSION = 'v389';
+const CACHE_VERSION = 'v390';
 const CACHE_NAME = `clases-${CACHE_VERSION}`;
 
 const PRECACHE_URLS = [
@@ -24,8 +24,6 @@ const PRECACHE_URLS = [
     '/clases/css/seguimiento.css',
     '/clases/js/app.js',
     '/clases/js/supabase.js',
-    '/clases/js/tutorial-pasos.js',
-    '/clases/js/tutorial.js',
     '/clases/js/novedades.js',
     '/clases/js/vendor/supabase.umd.js',
     '/clases/js/india.js',

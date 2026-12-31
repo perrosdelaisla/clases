@@ -1221,8 +1221,6 @@ function ejecutarItemAvatar(id) {
     else if (id === 'hero-editar-manada') { cerrarMenuAvatar(); abrirModalEditarMisDatos(); }
     else if (id === 'avisos-btn') alternarAvisos();
     else if (id === 'manada-perfil-btn') { cerrarMenuAvatar(); window.PdliFotos?.perfil(); }
-    // "Ver el tutorial" (lo monta tutorial.js dentro del menú): abre el tour.
-    else if (id === 'btn-tutorial') { cerrarMenuAvatar(); window.PdliTour?.abrir?.(0); }
 }
 
 // ── Avisos: un solo sitio ────────────────────────────────────────────
@@ -1692,8 +1690,6 @@ function mostrarNovedadRegistro() {
     indiaOfrece({
         id: 'novedad_registro', alVer: marcarNovedadRegistroVista,
         texto: `${hola} Hemos cambiado cómo se registra la rutina. Los cambios de rutina ya se marcan con la huella, igual que los ejercicios. Las herramientas se contestan desde la propia tarjeta y puedes mandarnos una foto. Y lo que no se entrena sino que se usa cuando tu perro lo necesita, lo tienes arriba del todo para anotarlo de un toque.`,
-        ctaLabel: 'Ver cómo funciona',
-        ctaAccion: () => { cerrarBurbujaJaime(); window.PdliTour?.abrir?.(0); },
     });
 }
 // Primer nombre del tutor (la primera palabra de usuarioCliente.nombre).
@@ -1704,15 +1700,14 @@ function primerNombreTutor() {
 }
 
 // Burbuja de bienvenida (primera vez). Auto-abierta, con prioridad sobre el
-// aviso normal. Botones: "Hablar con India" (existente) y "Ver el tutorial".
+// aviso normal. Lleva el botón "Hablar con India". El recorrido de seis pasos se quitó el 31/12/2026
+// (estaba desactualizado, a pedido de Charly); aquí irán los vídeos que lo reemplazan.
 function mostrarBienvenidaJaime(perro) {
     const nom = primerNombreTutor();
     const nombrePerro = perro?.nombre || 'tu perro';
     const saludo = nom ? `¡Hola, ${nom}!` : '¡Hola!';
-    const texto = `${saludo} Soy India, la asistente de Perros de la Isla. Estoy aquí para ayudarte con la app y con la rutina de ${nombrePerro}: pregúntame lo que necesites, como registrar una clase o ver el progreso. ¿Te enseño cómo funciona la app?`;
-    // En bienvenida no usamos el CTA normal; mostramos chat + "Ver el tutorial".
+    const texto = `${saludo} Soy India, la asistente de Perros de la Isla. Estoy aquí para ayudarte con la app y con la rutina de ${nombrePerro}: pregúntame lo que necesites, como registrar una clase o ver el progreso.`;
     _jaimeAvisoActual = { texto, ctaLabel: '', ctaAccion: null };
-    document.getElementById('jaime-burbuja__tutorial')?.removeAttribute('hidden');
     // Tutor nuevo: la novedad del registro no aplica (ya estrena la versión
     // nueva), y las escaleras que tenga se las explica Charly en la clase.
     marcarNovedadRegistroVista();
@@ -2405,8 +2400,6 @@ async function cargarAvisoJaime() {
         mostrarBienvenidaJaime(perro);
         return;
     }
-    // Fuera de la bienvenida, el botón "Ver el tutorial" nunca se muestra.
-    document.getElementById('jaime-burbuja__tutorial')?.setAttribute('hidden', '');
 
     // Se ofrecen por orden y gana el primero que pueda marcar; los urgentes
     // pasan por delante. Ninguno corta el paso a los siguientes.
@@ -2829,13 +2822,6 @@ function bindJaimeChat() {
     const abrirBtn = document.getElementById('jaime-burbuja__chat');
     if (abrirBtn) abrirBtn.onclick = () => { cerrarBurbujaJaime(); abrirChatJaime(); };
 
-    // "Ver el tutorial" (solo visible en la bienvenida): lanza el tour.
-    const tutBtn = document.getElementById('jaime-burbuja__tutorial');
-    if (tutBtn) tutBtn.onclick = () => {
-        cerrarBurbujaJaime();
-        try { window.PdliTour?.abrir(); } catch (_e) { console.error('[jaime] no se pudo abrir el tour:', _e); }
-    };
-
     const cerrarBtn = document.getElementById('jaime-chat__cerrar');
     if (cerrarBtn) cerrarBtn.onclick = cerrarChatJaime;
 
@@ -3017,7 +3003,7 @@ function cerrarChatJaime() {
 // ───────────────────────────────────────────────────────────
 // India habla (TTS). Voz masculina en español elegida por dispositivo
 // (Jorge/Pablo/Raúl/Google…), tono joven. Reusa la Web Speech API,
-// igual que el tutorial. Si el navegador no soporta TTS, no pasa nada.
+// con la voz del navegador. Si el navegador no soporta TTS, no pasa nada.
 // ───────────────────────────────────────────────────────────
 const _JAIME_VOZ_MASC = /jorge|pablo|raul|raúl|diego|carlos|juan|enrique|miguel|álvaro|alvaro|male|hombre|masculino/i;
 let _jaimeVoz = null;
