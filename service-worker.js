@@ -13,7 +13,7 @@
 // resuelve cada request al SW del scope más específico.
 // =====================================================================
 
-const CACHE_VERSION = 'v391';
+const CACHE_VERSION = 'v392';
 const CACHE_NAME = `clases-${CACHE_VERSION}`;
 
 const PRECACHE_URLS = [
@@ -45,6 +45,7 @@ const PRECACHE_URLS = [
     '/clases/js/manada-fotos.js',
     '/clases/js/manada-fuera.js',
     '/clases/js/sin-descarga.js',
+    '/clases/js/tutoriales.js',
     '/clases/js/manada-retos.js',
     '/clases/js/manada-desafios.js',
     '/clases/js/manada-duelos.js',
@@ -101,6 +102,8 @@ self.addEventListener('fetch', (event) => {
     // assets de terceros.
     if (url.origin !== self.location.origin) return;
     if (!url.pathname.startsWith('/clases/')) return;
+    // Los vídeos del tutorial van directos a la red: se piden por trozos y no se guardan.
+    if (url.pathname.startsWith('/clases/tutorial/')) return;
 
     // Navegación / HTML → NetworkFirst con fallback a la home cacheada.
     const esNavegacion =

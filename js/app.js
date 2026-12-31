@@ -1211,6 +1211,7 @@ function ejecutarItemAvatar(id) {
     if (id === 'familia-btn') abrirModalFamilia();
     else if (id === 'logout-btn') cerrarSesion();
     else if (id === 'privacidad-btn') { cerrarMenuAvatar(); window.PdliPrivacidad?.abre(); }
+    else if (id === 'tutorial-btn') { cerrarMenuAvatar(); window.PdliTutoriales?.abre(); }
     else if (id === 'grabacion-btn') { cerrarMenuAvatar(); abrirModalGrabacion(); }
     // Tema y "editar mis datos" ahora viven dentro del menú del avatar
     // (hero despejado). Se manejan acá para no duplicar con bindings directos.
@@ -1701,14 +1702,13 @@ function primerNombreTutor() {
 }
 
 // Burbuja de bienvenida (primera vez). Auto-abierta, con prioridad sobre el
-// aviso normal. Lleva el botón "Hablar con India". El recorrido de seis pasos se quitó el 31/12/2026
-// (estaba desactualizado, a pedido de Charly); aquí irán los vídeos que lo reemplazan.
+// aviso normal. Botones: "Ver el tutorial" (los cuatro vídeos, js/tutoriales.js) y "Hablar con India".
 function mostrarBienvenidaJaime(perro) {
     const nom = primerNombreTutor();
     const nombrePerro = perro?.nombre || 'tu perro';
     const saludo = nom ? `¡Hola, ${nom}!` : '¡Hola!';
-    const texto = `${saludo} Soy India, la asistente de Perros de la Isla. Estoy aquí para ayudarte con la app y con la rutina de ${nombrePerro}: pregúntame lo que necesites, como registrar una clase o ver el progreso.`;
-    _jaimeAvisoActual = { texto, ctaLabel: '', ctaAccion: null };
+    const texto = `${saludo} Soy India, la asistente de Perros de la Isla. Estoy aquí para ayudarte con la app y con la rutina de ${nombrePerro}: pregúntame lo que necesites, como registrar una clase o ver el progreso. ¿Te enseño cómo funciona la app?`;
+    _jaimeAvisoActual = { texto, ctaLabel: 'Ver el tutorial', ctaAccion: () => window.PdliTutoriales?.abre() };
     // Tutor nuevo: la novedad del registro no aplica (ya estrena la versión
     // nueva), y las escaleras que tenga se las explica Charly en la clase.
     marcarNovedadRegistroVista();
