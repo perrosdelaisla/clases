@@ -1,18 +1,19 @@
-// «Ver el tutorial»: cuatro vídeos, uno por parte de la app (31/12/2026, aprobados por Charly). Reemplazan al recorrido de seis pasos.
+// «Ver el tutorial»: cinco vídeos, uno por parte de la app (31/12/2026, aprobados por Charly). Reemplazan al recorrido de seis pasos.
 // Si se regraba uno, se cambia el archivo en /tutorial/ y se sube V, para que los móviles no se queden con el viejo.
-const V = 2, ID = 'tu-marco';
+const V = 3, ID = 'tu-marco';
 const LISTA = [
-    ['rutina', 'Rutina', 'Entrenar, marcar lo hecho y ver el progreso', '2:23'],
-    ['salud', 'Salud', 'El test de bienestar y los recordatorios', '1:19'],
-    ['manada', 'La Manada', 'El feed, los desafíos y los paseos', '1:35'],
-    ['reservar', 'Reservar, citas y mensajes', 'Tus clases y cómo escribirnos', '0:44'],
+    ['rutina', 'Rutina', 'Entrenar, marcar lo hecho y ver el progreso', '2:34'],
+    ['salud', 'Salud', 'El test de bienestar y los recordatorios', '1:27'],
+    ['manada', 'La Manada', 'El feed, los desafíos y los paseos', '2:19'],
+    ['reservar', 'Reservar, citas y mensajes', 'Tus clases y cómo escribirnos', '1:01'],
+    ['cuenta', 'India y vuestra cuenta', 'Cómo os avisa India y qué hay en el menú de vuestra inicial', '2:11'],
 ];
 const ruta = (id, ext) => `./tutorial/${id}.${ext}?v=${V}`;
 let antes, consume = 0, viendo = -1;
 const marco = () => document.getElementById(ID);
 function lista() {
     const de = viendo; viendo = -1; const s = marco().querySelector('.tu-s'); marco().classList.remove('tu-ve');
-    s.innerHTML = `<h1 id="tu-t" tabindex="-1">Cómo funciona la app</h1><p>Cuatro vídeos cortos, uno por cada parte. Empieza por el que quieras.</p><ul>${LISTA.map(([id, t, d, m], i) => `<li><button type="button" data-v="${i}"><img src="${ruta(id, 'jpg')}" alt="" loading="lazy"><span><b>${t}</b><small>${d}</small><i>${m} min</i></span></button></li>`).join('')}</ul>`;
+    s.innerHTML = `<h1 id="tu-t" tabindex="-1">Cómo funciona la app</h1><p>Cinco vídeos cortos, uno por cada parte. Empieza por el que quieras.</p><ul>${LISTA.map(([id, t, d, m], i) => `<li><button type="button" data-v="${i}"><img src="${ruta(id, 'jpg')}" alt="" loading="lazy"><span><b>${t}</b><small>${d}</small><i>${m} min</i></span></button></li>`).join('')}</ul>`;
     (s.querySelector(`[data-v="${de}"]`) || s.querySelector('#tu-t')).focus({ preventScroll: true });
 }
 function ve(i) {

@@ -1702,7 +1702,7 @@ function primerNombreTutor() {
 }
 
 // Burbuja de bienvenida (primera vez). Auto-abierta, con prioridad sobre el
-// aviso normal. Botones: "Ver el tutorial" (los cuatro vídeos, js/tutoriales.js) y "Hablar con India".
+// aviso normal. Botones: "Ver el tutorial" (los cinco vídeos, js/tutoriales.js) y "Hablar con India".
 function mostrarBienvenidaJaime(perro) {
     const nom = primerNombreTutor();
     const nombrePerro = perro?.nombre || 'tu perro';
