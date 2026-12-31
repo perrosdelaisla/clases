@@ -1,8 +1,8 @@
 // «Ver el tutorial»: cuatro vídeos, uno por parte de la app (31/12/2026, aprobados por Charly). Reemplazan al recorrido de seis pasos.
 // Si se regraba uno, se cambia el archivo en /tutorial/ y se sube V, para que los móviles no se queden con el viejo.
-const V = 1, ID = 'tu-marco';
+const V = 2, ID = 'tu-marco';
 const LISTA = [
-    ['rutina', 'Rutina', 'Entrenar, marcar lo hecho y ver el progreso', '2:14'],
+    ['rutina', 'Rutina', 'Entrenar, marcar lo hecho y ver el progreso', '2:23'],
     ['salud', 'Salud', 'El test de bienestar y los recordatorios', '1:19'],
     ['manada', 'La Manada', 'El feed, los desafíos y los paseos', '1:35'],
     ['reservar', 'Reservar, citas y mensajes', 'Tus clases y cómo escribirnos', '0:44'],
