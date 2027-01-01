@@ -30,7 +30,19 @@ const LEE = 'https://perrosdelaisla.es/guias/abrir.html?p=';
 // Mientras se mira, «Conseguir» espera: así nadie paga otra vez una guía que ya tiene.
 const lista = document.getElementById('modal-guias');
 let mirando = 0;
+// Valor desde el 1 de febrero de 2027 a las 00:00 de Madrid: 9,90 €, y 4,95 € por ser de la manada. Cambia a la vez lo que
+// se lee y el enlace de pago, que cobra ese valor. Hasta entonces no toca nada. Para volver atrás: cambiar SUBE (y ENTERO en manada.js).
+// Lo mismo, para la web, en guias/valor.js del repositorio web.
+const SUBE = Date.parse('2027-02-01T00:00:00+01:00'), NUEVOS = { '4gMeVcdGub190ux5CHdQQ00': 'dRm00i6e24CL6SVc15dQQ04', '14AfZgbym9X5dhjc15dQQ03': 'fZufZg45Ufhpgtv9SXdQQ05', 'aFaaEW8ma6KT7WZ1mrdQQ01': '8x228q8ma1qzfprc15dQQ07', '4gM9AS7i65GP1yB0indQQ02': '6oU4gyfOCd9h6SV5CHdQQ08' };
+function valores() {
+    if (Date.now() < SUBE) return;
+    document.querySelectorAll('[data-pago]:not([data-mia])').forEach((a) => {
+        const u = new URL(a.href), n = NUEVOS[u.pathname.slice(1)], v = a.closest('.guia-item').querySelector('.guia-item__precio'); if (!n) return;
+        u.pathname = '/' + n; a.href = u.href; if (v) v.innerHTML = `<strong>${u.search ? '4,95 €' : '9,90 €'}</strong>`;
+    });
+}
 async function compradas() {
+    valores();
     const P = [...document.querySelectorAll('[data-pago]')]; if (!P.length) return;
     const yo = ++mirando; P.forEach((a) => { if (!a.dataset.mia) a.classList.add('is-mirando'); });
     let mias = null, prestadas = [];
@@ -64,6 +76,7 @@ async function compradas() {
 }
 document.addEventListener('click', (e) => {
     const a = e.target.closest('[data-pago]'); if (!a) return;
+    valores();
     if (a.classList.contains('is-mirando')) return e.preventDefault();
     if (!a.dataset.mia || location.hostname !== 'app.perrosdelaisla.es') return;
     e.preventDefault(); abre(a.dataset.pago, { titulo: a.closest('.guia-item').querySelector('.guia-item__nombre').textContent.trim(), url: a.href });

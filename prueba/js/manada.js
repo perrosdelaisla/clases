@@ -57,14 +57,14 @@ const deApoyo = () => apoya() ? `${lista('apoya', 'Qué incluye tu apoyo')}<butt
 const categoria = (k) => hay() && incluye(k) ? `${lista(k, k === 'veterano' && (puede() || apoya()) ? 'Qué incluye al completar las 8 clases' : undefined)}${k === 'veterano' ? deApoyo() : ''}` : '';
 
 // ── Guías ── las gratuitas son para todos. La ventaja por ser de la manada, para quien la tiene.
-const ENTERO = '5,90 €';
+const ENTERO = () => Date.now() < Date.parse('2027-02-01T00:00:00+01:00') ? '5,90 €' : '9,90 €';
 function guias() {
     if (!hay()) return;
     document.getElementById('btn-guias-clasica')?.removeAttribute('hidden');
     if (prestadas()) { const s = document.querySelector('#btn-guias-clasica .hs'); if (s) s.textContent = textoGuias(); }
     if (!cerrado()) return;
     const s = document.querySelector('#btn-guias-clasica .hs'), t = document.querySelector('#guias-pago .guias-seccion__titulo'); if (s) s.textContent = 'Dos gratuitas y cuatro más'; if (t) t.textContent = 'Las otras cuatro guías';
-    document.querySelectorAll('#guias-pago [data-pago]:not([data-mia])').forEach((a) => { a.href = a.href.split('?')[0]; const v = a.closest('.guia-item').querySelector('.guia-item__precio'); if (v) v.innerHTML = `<strong>${ENTERO}</strong>`; });
+    document.querySelectorAll('#guias-pago [data-pago]:not([data-mia])').forEach((a) => { a.href = a.href.split('?')[0]; const v = a.closest('.guia-item').querySelector('.guia-item__precio'); if (v) v.innerHTML = `<strong>${ENTERO()}</strong>`; });
 }
 const pintaMenu = () => document.getElementById('manada-perfil-btn')?.toggleAttribute('hidden', !['todo', 'quincena'].includes(c().nivel));
 // Ya se sabe qué tiene esta cuenta: se pone al día lo que ya estaba dibujado.
